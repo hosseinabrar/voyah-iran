@@ -6,17 +6,17 @@ object VehiclePlatform {
         listOf(android.os.Build.DEVICE, android.os.Build.PRODUCT, android.os.Build.MODEL,
             android.os.Build.BOARD, android.os.Build.FINGERPRINT)
             .any { Regex("(?i)(?<![a-z0-9])h97[cx](?![a-z0-9])").containsMatchIn(it) }
-    val isH97a: Boolean get() = listOf(android.os.Build.DEVICE, android.os.Build.PRODUCT,
-        android.os.Build.MODEL, android.os.Build.BOARD, android.os.Build.FINGERPRINT)
-        .any { it.contains("h97a", ignoreCase = true) }
-    val launcherDrawer: Boolean by lazy {
-        com.abrar.voyahiran.feature.launcher.LauncherFallbackPolicy.requiresDrawer(
-            android.os.Build.DEVICE, android.os.Build.PRODUCT, android.os.Build.MODEL,
-            android.os.Build.BOARD, android.os.Build.FINGERPRINT)
+    private val identifiers: Array<String> by lazy {
+        arrayOf(android.os.Build.DEVICE, android.os.Build.PRODUCT, android.os.Build.MODEL,
+            android.os.Build.BOARD, android.os.Build.FINGERPRINT,
+            runCatching {
+                Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
+                    .invoke(null, "ro.vendor.build.fingerprint") as String
+            }.getOrDefault(""))
     }
-    val localProfileTest: Boolean get() = listOf(android.os.Build.DEVICE, android.os.Build.PRODUCT,
-        android.os.Build.MODEL, android.os.Build.BOARD, android.os.Build.FINGERPRINT)
-        .any { Regex("(?i)(?<![a-z0-9])h97[ac](?![a-z0-9])").containsMatchIn(it) }
+    val isH97a: Boolean get() = VehicleIdentity.isH97a(*identifiers)
+    val launcherDrawer: Boolean get() = VehicleIdentity.isH97aOrC(*identifiers)
+    val localProfileTest: Boolean get() = VehicleIdentity.isH97aOrC(*identifiers)
     val screenSwap: Boolean get() = com.abrar.voyahiran.core.bridge.ScreenSwapContract.forSdk(android.os.Build.VERSION.SDK_INT) != null
     val frameworkHooks: Boolean get() = android.os.Build.VERSION.SDK_INT == 30
     // Separate from OEM launcher/screen-swap hooks, which still use Android 11 contracts.

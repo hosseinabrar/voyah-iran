@@ -3,9 +3,8 @@ package com.abrar.voyahiran.feature.launcher
 object LauncherFallbackPolicy {
     const val SETTING = "voyah_iran_launcher_fallback"
     const val PACKAGE = "com.qinggan.app.launcher"
-    fun requiresDrawer(vararg identifiers: String): Boolean = identifiers.any {
-        Regex("(?i)(?<![a-z0-9])h97[ac](?![a-z0-9])").containsMatchIn(it)
-    }
+    fun requiresDrawer(vararg identifiers: String): Boolean =
+        com.abrar.voyahiran.core.compat.VehicleIdentity.isH97aOrC(*identifiers)
     fun targetDisplay(display: Int?, h97a: Boolean): Int? = when (display) {
         0 -> 0
         1 -> if (h97a) null else 1

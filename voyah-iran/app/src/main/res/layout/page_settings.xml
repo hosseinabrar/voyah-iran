@@ -228,7 +228,7 @@
             <com.abrar.voyahiran.feature.subscription.VipCheckBox android:id="@+id/localProfileApply" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:minHeight="@dimen/touch_target"
                 android:paddingStart="@dimen/space_sm" android:paddingEnd="@dimen/space_sm"
-                android:buttonTint="@color/accent" android:text="فعال‌سازی خودرو"
+                android:buttonTint="@null" android:text="فعال‌سازی خودرو"
                 android:textColor="@color/text_primary" android:textSize="@dimen/text_body"
                 android:textDirection="rtl" android:gravity="center_vertical|start" android:enabled="false" />
             <TextView style="@style/Text.Secondary" android:layout_marginTop="@dimen/space_sm"

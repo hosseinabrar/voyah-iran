@@ -119,7 +119,7 @@ provision=$(am broadcast --user 0 --include-stopped-packages -n "$package/.core.
 echo "$provision" | grep -q 'result=200' || { echo 'App credential provisioning failed'; exit 21; }
 fi
 if [ "$(getprop ro.build.version.sdk)" = 28 ] &&
-    { getprop ro.build.fingerprint; getprop ro.vendor.build.fingerprint; } | grep -Eiq '(^|[^a-z0-9])h97a([^a-z0-9]|$)'; then
+    { getprop ro.build.fingerprint; getprop ro.vendor.build.fingerprint; } | grep -Eiq '(^|[^a-z0-9])h97a([^a-z0-9]|$)|^qti/f0506h/f0506h:9/'; then
     # H97A permits shell_exec as the shell domain entrypoint, but not zygote_exec.
     # Enter through sh, then exec ART in that same domain. Unlike su, shell has
     # the OEM NVRAM library's required read/write-open permission for vdh_device.

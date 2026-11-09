@@ -143,7 +143,12 @@ class Android9Patch {
         }else Files.write(dex,entries.get("classes.dex"));
         System.out.println("ANDROID9 decoding verified framework...");
         Path source=job.resolve("source");decode(dex,source);
-        var before=classes(source);check(Set.of(4713,4714,4717,4718).contains(before.size()),"Unexpected class count");
+        var before=classes(source);
+        // Our separately verified microG pass adds one helper to an already patched JAR.
+        // Count the base framework here; exact target/helper checks remain below.
+        int frameworkCount=before.size()-(before.containsKey("com/android/server/pm/VoyahMicrogCompat.smali")?1:0);
+        check(Set.of(4713,4714,4717,4718).contains(frameworkCount),
+            "Unexpected class count: total="+before.size()+", framework="+frameworkCount);
         boolean already=before.containsKey("com/android/server/am/VoyahIranLegacyDisplay.smali");
         Path accepted=templates;
         if(already) for(String version:List.of("previous-before-huge","previous-v1","previous-v2","previous-v3","previous-v4","previous-v5","previous-v6", "previous-welcome", "previous-welcome-variant", "previous-merge-virtual", "previous-merge-production", "previous-before-passenger")) {
