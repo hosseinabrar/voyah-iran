@@ -148,3 +148,37 @@ macOS ARM64/x64 and Windows x64 installer binaries rebuilt. Mac shell syntax and
 fake-ADB install/uninstall passed. Windows runtime not tested. README.txt is now
 the current installation guide; full historical README retained in backup.
 No live TBox installation/uninstallation performed during this cleanup.
+
+2026-11-21 — تب موقت «کنترل» جای عنوان دیاگ:
+دکمه‌های خام از vehicle-command رمزگذاری‌شده به job مستقل تی‌باکس وصل شدند.
+مسیر native همان VnsProxy احرازشدهٔ آزمون شیشه‌هاست؛ کلید خودرو را تغییر نمی‌دهد.
+کتابخانه و هر سه فایل فرمان/اتم/DBC با هش پروفایل تطبیق داده می‌شوند. زمان هر
+سیگنال خام محلی ثبت می‌شود تا نتیجه از دادهٔ قبل فرمان تأیید نشود. هیچ فرمانی
+پس از قطع ارتباط دوباره ارسال نمی‌شود. فرمان‌های پیچیدهٔ دارای زمان‌بندی،
+پارامتر پویا و تنظیم مشترک هنوز غیرفعال‌اند؛ تکمیل همهٔ فرمان‌ها انجام نشده است.
+جزئیات پوشش و باقی‌مانده در آخر SECURITY.txt. این مرحله فقط سورس است؛ بیلد،
+تست، نصب و انتشار بنا بر دستور مالک انجام نشده‌اند.
+
+2026-11-21 — با درخواست جدید مالک، بیلد و نصب انجام شد:
+تی‌باکس متصل به‌روزرسانی شد؛ هر سه سرویس فعال، فهرست واقعی96/46 و timestampهای
+خام تأیید شدند. اطلاعات اتصال و اشتراک حفظ شد. رابط سرور منتشر و هش فایل‌ها
+روی HTTPS تأیید شد. بک‌آپ و شواهد در work/remote-controls-deploy-20261121.
+فرمان حرکتی ارسال نشده؛ تست عملکرد با مالک است. فرمان‌های غیرفعال هنوز باقی‌اند.
+
+2026-11-21 — ادامه آفلاین پس از تأیید تست عمومی توسط مالک:
+مرجع این مرحله Voyah Tweaks است، نه Voyah Remote. مالک تست و بیلد را بعداً
+روی خودرو انجام می‌دهد؛ تی‌باکس متصل نیست. دکمهٔ تست صرفاً به دلیل تست‌نشدن
+نباید غیرفعال باشد. محدودیت busy/فرمان در حال اجرا و کنترل اشتراک باقی است.
+پارامترهای تهویه، شاخه‌های اختیاری و صف زمان‌بندی ماندگار سمت تی‌باکس اضافه شد؛
+زنگ بیدارباش از powermanager خود رام است. فرمت پیام مشترک تنظیمات شارژ حفظ
+می‌شود و بدون baseline تازه خطای صریح برمی‌گردد. جزئیات شواهد و محدودیت‌ها
+در ادامه SECURITY.txt ثبت شده. این تغییرات هنوز بیلد/نصب/منتشر نشده‌اند؛
+باینری‌های فعلی همچنان متعلق به انتشار قبلی هستند.
+
+2026-11-21 — owner requested commit/publication and installer preparation.
+Built agent/collector ARM64 and installers macOS ARM64/x64, Windows x64 with
+remote/build-telemetry.py; verified all22 payload manifest entries including
+control_parameters.py. Published PWA and verified every asset through HTTPS.
+Server backup: /root/vi-remote-sms-web-backup-20261121-173104. Gateway/config
+unchanged. Current install_mac.command / install_win.cmd use rebuilt payload.
+No connected-TBox installation or physical command/test performed this stage.

@@ -1,0 +1,87 @@
+#!/usr/bin/env python
+# Python 2.7/3 compatible. Native VNS ABI from the X and C direct-command probes.
+from __future__ import print_function
+import ctypes as C, os, sys, json, hashlib, struct, time, threading
+P=C.c_void_p; I=C.c_int; B=C.c_ubyte
+PROFILES={
+ ('c12b887d5981052f1b44f3c583e5e60953d674596676b45e6b78f6f49d75729c','543c6fdb1b70921bc17ac71ad7738e4d5772d187d29cdd5abd0565354b2c3b72'):(32,False),
+ ('193d4f764c952c7e177f4afae92634402ae237a439ae1d5693c0ba6b5f3a1420','920d73326a61c10faf218783595b18120a5f182daaecdf2c5ceb31254be33828'):(24,True)}
+def digest(p):
+ with open(p,'rb') as f:return hashlib.sha256(f.read()).hexdigest()
+def run():
+ base=os.environ.get('VI_VNS_LIB','/mnt/hirain_app/usr/lib')
+ key=(digest(base+'/libvns.so'),digest(base+'/libhcore.so'))
+ if key not in PROFILES:
+  from control_engine import Failure
+  raise Failure('profile_unavailable')
+ offset,old=PROFILES[key]
+ if '--catalog' in sys.argv:
+  from control_engine import profile
+  p=profile()
+  return {'status':'ok','commands':[dict(id=c['id'],label=c['label'],available=True,parameters=c.get('parameters',False)) for c in p['commands']]}
+ v=C.CDLL(base+'/libvns.so',mode=C.RTLD_GLOBAL)
+ core=C.CDLL(base+'/libhcore.so',mode=C.RTLD_GLOBAL)
+ def fn(lib,n,args,ret=I):
+  f=getattr(lib,n);f.argtypes=args;f.restype=ret;return f
+ obj=C.create_string_buffer(256)
+ fn(v,'_ZN8ProxyLib8VnsProxyC1Ev',[P],None)(obj)
+ h=fn(v,'_ZN8ProxyLib8VnsProxy7vnsOpenEv',[P],P)(obj)
+ if not h:raise RuntimeError('vnsOpen failed')
+ connected=threading.Event()
+ M=C.CFUNCTYPE(I,P,P,I)
+ @M
+ def manager(dst,src,op):
+  if op==2:C.memmove(dst,src,16)
+  return 0
+ D=C.CFUNCTYPE(None,P,P,P,P,P)
+ @D
+ def data(a,s,t,p,u):
+  pass # Receipts are not physical confirmation; engine uses fresh CAN readback.
+ O=C.CFUNCTYPE(None,P,P,P)
+ @O
+ def opened(a,s,u):connected.set()
+ E=C.CFUNCTYPE(None,P,P,P,P,P)
+ @E
+ def error(a,s,c,msg,u):pass
+ def function(inv):
+  a=(P*4)();a[2]=C.cast(manager,P).value;a[3]=C.cast(inv,P).value;return a
+ fs=[function(data),function(opened),function(error)]
+ name=C.create_string_buffer(('VIControl'+str(os.getpid())).encode('ascii'))
+ st=(C.c_ulonglong*4)(C.addressof(name),len(name.value),len(name.value),0)
+ session=fn(v,'_ZN8ProxyLib8VnsProxy14vnsSessionOpenEPvRKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEESt8functionIFvS1_14_vns_data_typeR18_vns_data_package_S1_EESA_IFvS1_S1_EESA_IFvS1_iPKcS1_EES1_',[P,P,P,P,P,P,P],P)(obj,h,st,fs[0],fs[1],fs[2],None)
+ if not session or not connected.wait(2):raise RuntimeError('VNS session unavailable')
+ mask=(C.c_ulonglong*7)(0,0,0xffff,0,0,0,0)
+ fn(v,'_ZN8ProxyLib8VnsProxy26vnsSetSubscribeMcuDataMaskEPvRK17__mcu_data_mask__',[P,P,P],B)(obj,session,mask)
+ keep=[obj,fs,name,st,data,opened,error,manager]
+ def send(frames,auth):
+  libc=C.CDLL(None);libc.malloc.argtypes=[C.c_size_t];libc.malloc.restype=P
+  head=(C.c_ulonglong*3)();nodes=[]
+  for frame in frames:
+   ba=libc.malloc(offset+16)
+   if not ba:raise RuntimeError('allocation failed')
+   payload=C.create_string_buffer(struct.pack('8B',*frame['data']))
+   if old:fn(core,'_ZN6hirain9ByteArrayC1EPKcib',[P,P,I,B],None)(ba,payload,8,1)
+   else:fn(core,'_ZN6hirain9ByteArrayC1EPKci',[P,P,I],None)(ba,payload,8)
+   fn(core,'_ZNK6hirain7RefBase9incStrongEPKv',[P,P],None)(ba+offset,ba)
+   pointer=fn(core,'_ZN6hirain9ByteArray4dataEv',[P],P)(ba)
+   if C.string_at(pointer,8)!=payload.raw[:8]:raise RuntimeError('native payload mismatch')
+   node=C.create_string_buffer(32);nodes.append(node);keep.extend([ba,payload,node])
+  for i,(node,frame) in enumerate(zip(nodes,frames)):
+   nxt=C.addressof(nodes[i+1]) if i+1<len(nodes) else C.addressof(head)
+   prev=C.addressof(nodes[i-1]) if i else C.addressof(head)
+   ba=keep[-3*(len(nodes)-i)]
+   C.memmove(node,struct.pack('<QQIBBBBQ',nxt,prev,frame['id'],frame['channel'],frame['count'],frame['interval'],0,ba),32)
+  if not nodes:return
+  head[0]=C.addressof(nodes[0]);head[1]=C.addressof(nodes[-1]);head[2]=len(nodes);keep.append(head)
+  rid=(int(time.time()*1000)+os.getpid())%65534+1
+  accepted=fn(v,'_ZN8ProxyLib8VnsProxy16vnsRemoteControlEPvthbRKNSt7__cxx114listI22__remote_control_item_SaIS4_EEE',[P,P,C.c_ushort,B,B,P],B)(obj,session,rid,5,int(auth),head)
+  if not accepted:raise RuntimeError('native submission rejected')
+ from control_engine import execute
+ return execute(send)
+
+if __name__=='__main__':
+ try:r=run()
+ except Exception as e:r={'status':getattr(e,'status','failed'),'detail':type(e).__name__}
+ print('VI_RESULT '+json.dumps(r));sys.stdout.flush()
+ # Native callback objects live until process exit (no ctypes teardown race).
+ os._exit(0 if r['status'] in ('ok','ready','accepted','confirmed','already') else 1)

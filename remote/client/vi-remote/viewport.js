@@ -1,6 +1,6 @@
 const root=document.getElementById('vehicle'),frame=document.createElement('div');
 frame.className='page-frame';root.querySelector('header').after(frame);
-const panels=['telemetry','batteryPanel','securityPanel','messagesPanel'].map(id=>document.getElementById(id));
+const panels=['telemetry','batteryPanel','securityPanel','messagesPanel','controlsPanel'].map(id=>document.getElementById(id));
 for(const panel of panels)frame.append(panel);
 let queued=false;
 function fit(){queued=false;const h=frame.clientHeight;if(!h||root.hidden)return;

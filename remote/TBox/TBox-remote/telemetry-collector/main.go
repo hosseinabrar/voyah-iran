@@ -44,6 +44,9 @@ type sample struct {
 	ObservedAt  int64              `json:"observedAt"`
 	Values      map[string]any     `json:"values"`
 	FieldTimes  map[string]int64   `json:"fieldTimes"`
+	RawFrames   map[string][]int   `json:"rawFrames,omitempty"`
+	FrameTimes  map[string]int64   `json:"frameTimes,omitempty"`
+	RawTimes    map[string]int64   `json:"rawTimes,omitempty"`
 	Raw         map[string]float64 `json:"raw,omitempty"`
 }
 type mapping struct {
@@ -147,6 +150,9 @@ func main() {
 	scanner.Buffer(make([]byte, 4096), 65536)
 	snapshot := sample{Values: map[string]any{}, FieldTimes: map[string]int64{}, Raw: map[string]float64{}}
 	rawTimes := map[string]int64{}
+	snapshot.RawTimes = rawTimes
+	snapshot.RawFrames = map[string][]int{}
+	snapshot.FrameTimes = map[string]int64{}
 	var id uint64
 	active := false
 	var lastWrite time.Time
@@ -172,6 +178,13 @@ func main() {
 		now := time.Now()
 		snapshot.LastCANAt = now.UnixMilli()
 		snapshot.CANMessages++
+		frameID := strconv.FormatUint(id, 10)
+		frameBytes := make([]int, 8)
+		for i, b := range raw {
+			frameBytes[i] = int(b)
+		}
+		snapshot.RawFrames[frameID] = frameBytes
+		snapshot.FrameTimes[frameID] = now.UnixMilli()
 		changed := false
 		for _, s := range schemas[id] {
 			v, ok := decode(raw, s)

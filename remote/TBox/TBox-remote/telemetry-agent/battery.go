@@ -139,6 +139,10 @@ func batteryFrame(req t.Request, v *t.Snapshot) ([8]byte, error) {
 }
 
 func (s *service) executeBattery(req t.Request) string {
+	if !s.commandMu.TryLock() {
+		return "busy"
+	}
+	defer s.commandMu.Unlock()
 	snap := s.snapshot()
 	now := time.Now().UnixMilli()
 	if status := batteryRequestStatus(req, snap, now); status != "eligible" {

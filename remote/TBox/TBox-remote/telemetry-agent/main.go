@@ -14,6 +14,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"voyah/remote/internal/sms"
@@ -21,6 +22,8 @@ import (
 )
 
 type service struct {
+	controls                      controlState
+	commandMu                     sync.Mutex
 	security                      securityService
 	messages                      *sms.Store
 	smsSend                       func(context.Context, string, string) error
@@ -123,6 +126,8 @@ func (s *service) handle(q t.Envelope) (t.Envelope, error) {
 			reply.Status, reply.Security = s.security.execute(d.ID, req)
 		} else if req.Kind == "sms" {
 			reply.Status, reply.SMS = s.executeSMS(req)
+		} else if req.Kind == "vehicle-command" {
+			reply.Status, reply.Control = s.executeControl(d.ID, req)
 		} else if req.Kind == "battery-command" {
 			reply.Status = s.executeBattery(req)
 		} else if req.Kind != "ping" {
@@ -273,6 +278,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	s.ctx = ctx
+	s.initControlSchedule()
 	go s.security.runLocation(ctx)
 	inbox, err := sms.Load(filepath.Join(filepath.Dir(*state), "messages.json"))
 	if err != nil {

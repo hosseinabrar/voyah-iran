@@ -162,3 +162,238 @@ rebuilt and shared Windows/macOS payload SHA256SUMS updated. Installer code
 unchanged. No device connected: not installed or deep-sleep tested. This keeps
 an already reachable TBox awake; it cannot receive an IP command while deep
 sleep has disconnected networking. Initial SMS/network wake remains separate.
+
+2026-11-21 live VT tailgate diagnostic (owner-triggered, no agent actuation):
+Evidence outside Git: parent work/bcm-diag-20261121/{dbus-live,syslog-live}.log.
+Owner observed three beeps and no opening. OEM diagnostic TBOX/ECU Data shows
+all-zero "T-box and BCM authenticated SecurityKey"; owner reports nonzero on
+another vehicle. Neither observation proves flash erased the persistent key.
+Private D-Bus trace at1795256892.039920: cloudlink dcvp_cmd_remote_ctrl254,
+bytes 08 8d 01 10 0b 18 01 00 (serial141, control11, parameter1).
+remotecontrol PID7596 gets apply_wakelock(type3) true, sends receipt257 at
++.018s, MCU status true at+.585s, sends result258 at+.874s then releases lock.
+Result bytes:08 8d 01 10 0b 18 01 20 e2 06 2a 04 1a 02 60 01 00.
+Wire field4 is866; semantic mapping remains unverified. Do not label866 an
+authentication failure without confirming factory protobuf/error mapping.
+Archive control_command.xml maps11/1 to tailgate_open; atom requires pipes=true
+and monitors pot_tailgateOpenSts/bcm_failCode. Live-vs-archive hash still pending.
+No new Auth Recv No random line established by this capture. Historical X
+failure must not be passed off as this C/VT result. File messages was stale
+(Nov19 content); logread -f and private bus are actual live captures.
+
+2026-11-21 Securitykey read-only follow-up:
+Live tbox_did.xml maps Securitykey to DID F1A0, BINARY16, default empty.
+Live diagservice SHA256710459c1592255c8c5ac35dbed02d74f57f9939c78f233569545935e89f80378
+matches VT archive inspected offline. BaseDIDItem::read uses config-backed data;
+source evidence saved as parent work/bcm-diag-20261121/did-read.asm.
+Read-only copy of /mnt/hirain_data/app/diagservice kept outside Git in
+work/bcm-diag-20261121/diagservice-private. BOTH runtime.01.xml and runtime.02.xml
+contain identical base64 Securitykey decoding to16 nonzero/non-FF bytes
+(16 distinct byte values); differs from archive empty default. Key not printed.
+Active diagservice fd7 points to catch/runtime. Raw/encoded backup key was not
+found as literal bytes in cache or runtime.before-vin-fix; cache representation
+not decoded, so absence of literals DOES NOT establish missing active key.
+This proves retained nonzero backup configuration, NOT that MCU uses this key,
+that it matches BCM, or that F1A0 is the exact selected Windows field without
+UDS request correlation. No writes, key restoration or coding performed.
+
+2026-11-21 direct live F1A0 readback:
+Private ABI-gated probe work/bcm-diag-20261121/read-active-did.py uses the
+installed C libvns/libhcore hash profile from vns-battery.py. Opens its own VNS
+session, subscribes diagnostic callbacks, calls ONLY vnsGetTboxDid(session,F1A0).
+No setters, CAN actuation, flash, wake, key write or sync invocation.
+Initial read before subscription timed out. Subscribed read returned callback44,
+package diagnosticTBoxDidGet offset392: did61856, nativeResult1, error65535,
+ByteArray length16, allZero=true, matchesBackup=false. Key bytes not printed.
+Audited MCUDecoder::decodeDiagnosisTBoxDidGet copies payload bytes from packet+14
+and result=(packet[5] XOR1): nativeResult1 corresponds wire status0. It does not
+replace key contents with zeros. error field65535 retained verbatim, not treated
+alone as failure when result is true. Saved decoder disassembly did-decode.asm.
+Therefore direct MCU DID response is zero and differs from Linux backup key.
+Archived C authentication routine reads key from DID record table (prior audit),
+but exact installed MCU firmware hash/auth RAM not re-read in this session.
+No proof yet of matching BCM secret, original provenance of backup, or when the
+mismatch arose. Do not auto-restore backup or claim flashing C caused it.
+
+2026-11-21 offline SetDID persistence audit (NO setter invoked):
+C MCU source parent work/tbox-remote-tools/c-mcu/App/block0.bin.
+Saved disassembly parent work/bcm-diag-20261121/c-did-region.asm,c-storage.asm.
+SetDID handler0x10042bf0 decodes DID/length, validates table lookup/length, copies
+input into DID RAM record+8 at0x10042c8c..0x10042cba, then calls0x1003c4e6
+with block index3 at0x10042cbc. The latter marks block descriptor+0xc dirty=1
+(and+0xe if an earlier write is in progress). Periodic state machine0x1003c5be
+selects dirty-block processing0x1003c1ec ->0x1003bf12 ->0x1003bb94, which submits
+operation7 via queue0x1003f714 (read counterpart0x1003badc submits operation6).
+Thus SetDID is NOT a RAM-only test interface: RAM update explicitly queues the
+NVM manager write path; acknowledgement is not evidence of completed persistence.
+Exact delay and successful flash completion have not been live-tested. Installed
+MCU image hash still not independently established; conclusion is for audited C
+image and should be treated as persistent-write behavior when planning recovery.
+No flash, setter, key restore, reset or power-cycle performed in this audit.
+
+2026-11-21 OWNER-AUTHORIZED persistent F1A0 restore:
+Owner explicitly requested writing the existing backup key via the factory DID
+setter. Before write: fresh live F1A0 read confirmed16 zero bytes; private copy
+of live diagservice tree saved as prewrite-diagservice-private. Backup key agrees
+with both earlier XML copies and fresh backup; key not exposed in logs or Git.
+Isolated temporary script hash-gates installed C libvns/libhcore. First attempt
+stopped before setter because C ByteArray constructor differs (PKcib vs X PKci).
+Audited C constructor40bytes, RefBase+24, copy=true; fixed before second attempt.
+Exactly ONE vnsSetTboxDid(F1A0) executed. Callback45 reports nativeResult1,
+error65535; immediate getter callback44 returns16 bytes, allZero=false,
+matchesBackup=true. Separate process getter repeats identical successful match.
+Old16zero bytes saved outside Git f1a0-before.private.bin; source and prewrite
+backups retained with restricted permissions. Device temporary key/setter files
+removed. No other DID, BCM coding, firmware or actuator command changed.
+Evidence parent work/bcm-diag-20261121/restore-result-2.log,
+postwrite-independent-read.log, restore-manifest.json. No key bytes in reports.
+Factory setter schedules NVM persistence; actual power-cycle retention NOT yet
+tested. Correctness of key relative to BCM/physical remote actuation NOT yet
+tested; do not describe this as solved until owner tests operation.
+
+2026-11-21 post-key live window test, owner explicitly authorized opening:
+Owner reports remote control now physically works after F1A0 restore.
+Live factory control_atoms/control_command hashes match inspected archive.
+Isolated C-ABI probe submits ONCE via vnsRemoteControl with authentication=true,
+request29391, CAN0x58, native channel1 (DBC channel1), count3 interval2,
+payload000000000000ff00: all four window fields=3, one-based Intel DBC bits49/51/53/55.
+Fresh CAN and vcu_ready0/gear0 checked before submission. No other actuator bits.
+Native submission1 and callback24 observed. Independent collector then reports
+all four windows open (raw LF/RF/LR/RR1 vs prior2), bcm_failCode0, fresh CAN.
+This establishes telemetry-observed actuation, beyond mere native receipt.
+Evidence parent work/bcm-diag-20261121/window-{command-result.log,after.private.json},
+window-before.private.txt, window-open-once.py. No app deployment/build/commit.
+Owner confirmed physical opening; then explicitly requested closing all windows.
+ONE authenticated close request29838 sent with factory win_close values2 on all
+four window signals, payload000000000000aa00, same native sequence/guards.
+Submission1/callback24; fresh collector reports all four closed (raw2), failCode0.
+Evidence window-close-result.log/window-close-after.private.json in same private
+work directory. No automatic retry, no other actuator command. Physical closing
+confirmation from owner still separate from telemetry confirmation.
+
+2026-11-21 — generic authenticated command integration (SOURCE ONLY)
+Owner request: carry successful window route into TBox Remote; plain buttons in
+former diagnostics tab, named کنترل. No build/test/device actuation/deployment
+was requested in this step. Owner's existing instruction delegates build/testing
+to them. Previously confirmed live window open/close is not proof of this engine.
+
+Source paths:
+- telemetry-payload/vns-control.py: the same VnsProxy authenticated list ABI as
+  private window probes; hash-gated X/C native profiles, C ByteArray40/+24 and
+  X48/+32. No security-key read/write, no auth bypass, no HU dependency.
+- native/compile-controls.py -> telemetry-payload/control-plans.json: compiled
+  OEM data, not runtime arbitrary signal/frame input. Sources relative to parent
+  Voyah archive root: work/tbox-firmware-audit/voyah-tweaks-2.2.2vtr1.9/extracted/
+  appfwk.ubi and work/tbox-russian-x-c-auth-audit/{C,Original-X,Russian-X}.
+  Installed commands/atoms/DBC must all match a known content profile. Names with
+  _0xID_channel suffix are normalized consistently with the collector; each
+  profile retains its own bit positions and power-state conditions.
+- telemetry-payload/control_engine.py: XML ordered condition branches, AND within
+  a branch; sequential atoms; no next atom before a fresh result. CAN channel
+  from DBC1 (not XML logical0); Intel one-based startbits, factor/offset, count,
+  interval, pipes/auth retained. No raw CAN endpoint exposed to the phone.
+- telemetry-collector/main.go: rawTimes saved only in local snapshot, allowing
+  per-signal freshness and post-send readback. These fields stay out of encrypted
+  page snapshots. Requires updated collector, not just agent/helper installation.
+- telemetry-agent/controls.go: encrypted vehicle-command catalog/start/status;
+  subscription/device/replay checks inherited from main handler. Async job avoids
+  the phone8s timeout. No action retry on reconnect. Last job is owner-scoped;
+  agent restart does not replay an actuation. Maximum175s process deadline,
+  bounded wake renewal and entitlement/device recheck every5s. Battery and generic
+  controls are serialized. Helpers also take a nonblocking filesystem lock.
+- PWA controls.js/css: eight plain buttons per page, job polling, result text,
+  no inference of physical success from submission. Tab title now کنترل.
+- Shared install.sh includes helpers/plan for both install_mac.command and
+  install_win.cmd. Existing installers enumerate payload files. Binary payloads,
+  SHA256SUMS, installers, server staging have NOT been rebuilt or deployed.
+  Content-revisioned web cache inventory includes the new source assets.
+
+Current coverage is explicitly INCOMPLETE, not all catalog commands enabled:
+VT-C46/96, C38/87, Original-X31/60, Russian-X34/70 command variants enabled.
+Includes windows, roof, locks, tailgate, hazard/search, seat heating, VT seat
+ventilation additions and supported windshield heating/photo requests. Photo
+request/upload-state observation is not JPEG delivery; missing image transport
+remains separate in security page. Ordinary UI labels do not promise a photo.
+Catalog retains unavailable variants as disabled buttons. Some duplicate OEM
+variants have the same user label; these are not distinct physical features.
+
+Still withheld pending exact lifecycle/parameter implementation:
+- Dynamic AC/travel extension parameters, scheduling/timers and optional branches
+  (e.g.48:1 uses cool_stop unless optional bit0 selects cool_start). A catalog
+  name is not a runnable frame; no guessed default parameters substituted.
+- Engine/immobilizer/key-detection/OTA/ADCU workflows and shared0x7e settings
+  frames. Zeroing unrelated charge settings to send one bit is unacceptable.
+  Battery settings retain their separate preservation-aware vnsSendCanData path.
+- Current conservative global guard requires fresh vcu_ready0/vcu_gear0. XML
+  may permit more states; this engine intentionally does not broaden those.
+- Cancellation uses OEM cancel_option only after owned changes with fresh
+  preconditions. If process crashes/loses fresh CAN, no blind rollback or replay.
+  Unknown/timeout result remains unconfirmed and can have physical side effects.
+
+Only source inspection/formatting and plan/cache generation performed here.
+No tests, build, native probe, new live command, key write, reboot or deployment.
+Do not claim all commands or exact full OEM/Russian state-machine parity complete.
+
+2026-11-21 — owner explicitly requested build/deploy/install for live testing.
+Built shared agent/collector, macOS ARM64/x64 and Windows x64 installers and PWA
+with remote/build-telemetry.py. No actuator command or test suite run.
+Installed via current telemetry installer on connected TBox0123456789ABCDEF.
+All three services active; on-device read-only vns-control --catalog returns ok,
+96 variants /46 available. Collector contains721 raw per-signal timestamps.
+Pairing/entitlement/state fields unchanged (excluding replay ledger).
+Private full pre-install backup verified readable (681 entries): parent Voyah
+work/remote-controls-deploy-20261121/tbox-before.private.tar.gz. Post-install
+catalog and private state/snapshot evidence in the same restricted directory.
+PWA published with deploy-static.py; all published asset hashes verified through
+server HTTPS. Gateway stayed active; credentials and nginx/subscription configs
+unchanged. Remote backup: /root/vi-remote-sms-web-backup-20261121-141340.
+No new key writes, reboot, vehicle actuation or commit. Browser/physical controls
+still to be exercised by owner; withheld commands remain disabled as documented.
+
+2026-11-21 — OFFLINE VT parameter/schedule implementation (supersedes disabled policy above).
+Owner confirmed generic controls work, rejected disabling untested controls,
+and clarified reference is Voyah Tweaks. No ADB device; finish source offline.
+Catalog buttons now enabled except busy/in-flight. Structural/profile errors
+remain explicit runtime errors; this is NOT evidence every command works.
+
+Evidence: parent work/tbox-firmware-audit/voyah-tweaks-2.2.2vtr1.9/extracted/
+appfwk.ubi/usr/bin/remotecontrol, usr/etc/remotecontrol XML, etc/vns/dbc/can-in.xml.
+Disassembly in parent work/remote-controls-vt-20261121/{new-ac,travel,rtc,
+rtc-proxy,rtc-dbus,time}.asm. newAcCtrl0x1482c forwards multiple parameters;
+VT patch removes per-field early exits. Travel0x14368 separates setting/start.
+CAN0x91 runtime6bits, temperature5bits factor0.5 offset17.5; OEM omitted
+values runtime62/temp33. Travel0x90 omitted runtime0/temp33.
+control_parameters.py implements named inputs, bounds and optional branches.
+Numeric switch enum meanings remain unproven: tester controls show numbers,
+not invented on/off meanings. Weekday/repeating travel schedules not implemented.
+
+Shared0x7e reads fresh local rawFrames/frameTimes, preserves charging bit ranges,
+clears prior one-shot commands before merging target mask. Missing fresh frame
+returns data_unavailable rather than zeroing unrelated charging settings.
+Collector raw frames remain local, not added to public encrypted snapshot.
+
+Scheduling: persisted0600 atomic JSON; claimed intents never replay after crash.
+Pairing/subscription checked at execution; scheduling serialized with commands.
+OEM gdbus.hcommon.powermanager.set_rtc(sii)->(bs): named app-owned ID, processID,
+relative seconds (NOT epoch); alarm20seconds early plus bounded existing wake.
+Archive count_appointment_time confirms relative seconds. Contract not yet
+verified on live C/X devices; registration failure reports schedule_failed.
+81:0 config now /81:1 later; legacy33/48/49/52 duration uses inverse command.
+80 uses native ECU duration. Legacy auto-stop is queued after successful start:
+a crash between physical actuation and queue persistence remains a limitation.
+Cancel-schedule retains automatic stop tasks. No change to authentication keys.
+
+Shared payload adds control_parameters.py for both Mac/Windows installers.
+Added offline golden encoding test source, NOT executed per owner instruction.
+Only source inspection/formatting and plan/cache generation this stage. No
+build, test suite, installation, deployment, vehicle command, key write or commit.
+Physical C/X validation, RTC wake, enum meanings and all-command results pending.
+Do not claim full OEM lifecycle parity or confuse accepted with physical success.
+
+2026-11-21 — owner requested commit/publication and installer preparation.
+Built agent/collector ARM64 and installers macOS ARM64/x64, Windows x64 with
+remote/build-telemetry.py; verified all22 payload manifest entries including
+control_parameters.py. Published PWA and verified every asset through HTTPS.
+Server backup: /root/vi-remote-sms-web-backup-20261121-173104. Gateway/config
+unchanged. Current install_mac.command / install_win.cmd use rebuilt payload.
+No connected-TBox installation or physical command/test performed this stage.

@@ -1,0 +1,147 @@
+# -*- coding: utf-8 -*-
+"""OEM atom interpreter. Snapshot readback, not native receipts, confirms state."""
+from __future__ import print_function
+import hashlib,json,os,sys,time,operator,fcntl
+from control_parameters import validate,frames
+BASE='/data/vi-remote'
+class Failure(Exception):
+ def __init__(self,status,atom='',code=''):
+  self.status=status;self.atom=atom;self.code=code
+
+def profile():
+ with open(os.path.join(os.path.dirname(__file__),'control-plans.json')) as f:plans=json.load(f)
+ paths={
+  'control_command.xml':['/mnt/hirain_conf/app/remotecontrol/control_command.xml','/mnt/hirain_app/usr/etc/remotecontrol/control_command.xml','/usr/etc/remotecontrol/control_command.xml','/etc/remotecontrol/control_command.xml'],
+  'control_atoms.xml':['/mnt/hirain_conf/app/remotecontrol/control_atoms.xml','/mnt/hirain_app/usr/etc/remotecontrol/control_atoms.xml','/usr/etc/remotecontrol/control_atoms.xml','/etc/remotecontrol/control_atoms.xml'],
+  'can-in.xml':['/etc/vns/dbc/can-in.xml','/mnt/hirain_app/etc/vns/dbc/can-in.xml']}
+ hashes={}
+ for name,candidates in paths.items():
+  for path in candidates:
+   if os.path.isfile(path):
+    with open(path,'rb') as f:hashes[name]=hashlib.sha256(f.read()).hexdigest()
+    break
+ for p in plans:
+  if p['hashes']==hashes:return p
+ raise Failure('profile_unavailable')
+
+def snapshot():
+ try:
+  with open(BASE+'/snapshot.json') as f:q=json.load(f)
+ except (IOError,ValueError):raise Failure('data_unavailable')
+ now=time.time()*1000
+ if not 0<=now-q.get('lastCANAt',0)<3000:raise Failure('data_unavailable')
+ return q
+
+def value(s,k,after=0):
+ at=s.get('rawTimes',{}).get(k,0)
+ if at<=after or not 0<=time.time()*1000-at<3000 or k not in s.get('raw',{}):return None
+ return s['raw'][k]
+OPS={'equal':operator.eq,'unequal':operator.ne,'greater':operator.gt,'less':operator.lt,'greater_equal':operator.ge,'less_equal':operator.le}
+def match(c,s,after=0):
+ results=[]
+ for item in c['items']:
+  v=value(s,item['signal'],after)
+  results.append(None if v is None else OPS[item['relation']](v,float(item['value'])))
+ if False in results:return False
+ return None if None in results else True
+
+def check(conditions,s,atom,phase):
+ if not conditions:return True
+ # OEM conditions are ordered OR branches, each branch is an AND.
+ for c in conditions:
+  m=match(c,s)
+  if m is None:raise Failure('data_unavailable',atom)
+  if m:
+   if c['value']=='pass':return True
+   if phase=='execute':return False
+   raise Failure('state_blocked',atom,c.get('code',''))
+ raise Failure('state_blocked',atom)
+
+def stationary(s):
+ if value(s,'vcu_ready')!=0 or value(s,'vcu_gear')!=0:raise Failure('state_blocked')
+
+def execute(send):
+ lock=open(BASE+'/vehicle-command.lock','a')
+ try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+ except IOError:raise Failure('busy')
+ q=json.loads(sys.stdin.readline(4096));p=profile()
+ commands={c['id']:c for c in p['commands']}
+ command=commands.get(q.get('command'))
+ if not command:raise Failure('invalid')
+ if command['unsupported']:raise Failure(command['unsupported'])
+ try:params=validate(q.get('parameters') or {})
+ except (ValueError,TypeError):raise Failure('invalid')
+ steps=[]
+ for item in command['steps']:
+  step=dict(item)
+  if step.get('name_optional'):
+   key='option'+step['optional_position']
+   if key not in params:raise Failure('invalid',step['name'])
+   if params[key]==1:step['name']=step['name_optional']
+  if step['name'] not in p['atoms'] or p['atoms'][step['name']]['unsupported']:raise Failure('profile_unavailable',step['name'])
+  step.pop('name_optional',None);steps.append(step)
+ if 'temperature' in params and q['command'].split(':')[0] in ('33','48','49','52'):
+  if 'ac_ctrl' not in p['atoms'] or p['atoms']['ac_ctrl']['unsupported']:raise Failure('profile_unavailable','ac_ctrl')
+  steps.append({'name':'ac_ctrl'})
+ deadline=q.get('deadline',0)
+ if not 0<deadline-time.time()*1000<=180000:raise Failure('expired')
+ end=time.time()+min(170,(deadline-time.time()*1000)/1000)
+ cleanup=[];sent=[];current=''
+ wait=time.time()+4
+ while True:
+  try:snapshot();break
+  except Failure:
+   if time.time()>=wait:raise
+   time.sleep(.2)
+ def atom(name,rollback=False):
+  a=p['atoms'][name]
+  if time.time()+a['timeout']/1000.0>=end:raise Failure('unconfirmed',name)
+  s=snapshot();stationary(s)
+  check(a['pre'],s,name,'pre')
+  if not check(a['execute'],s,name,'execute'):return False
+  since=time.time()*1000
+  try:payload=frames(a,params,s)
+  except ValueError as e:raise Failure('data_unavailable' if str(e)=='shared_frame_unavailable' else 'invalid',name)
+  if payload:
+   try:send(payload,a['auth'])
+   except Exception:raise Failure('failed',name)
+   sent.append(name)
+  limit=min(end,time.time()+a['timeout']/1000.0)
+  while time.time()<limit:
+   time.sleep(.15)
+   s=snapshot();stationary(s)
+   if not a['result']:continue
+   for c in a['result']:
+    if c['value']=='pass' and match(c,s,since) is True:return bool(payload)
+   # State-mismatch error branches apply at timeout; not while a motor is moving.
+   for c in a['result']:
+    if c.get('code')=='signal' and match(c,s,since) is True:
+     raise Failure('failed',name,str(value(s,'bcm_failCode',since)))
+  if not a['result']:return bool(payload)
+  raise Failure('unconfirmed',name)
+ try:
+  for step in steps:
+   current=step['name']
+   if step.get('name_optional'):
+    key='option'+step['optional_position']
+    if key not in params:raise Failure('invalid',current)
+    if params[key]==1:current=step['name_optional']
+   changed=atom(current)
+   if step.get('cancel')=='yes' and (changed or not p['atoms'][current]['frames']):cleanup.append(step['cancel_option'])
+  status='confirmed' if sent else 'already'
+  if any(not p['atoms'][n]['result'] for n in sent):status='accepted'
+  return dict(status=status,profile=p['name'],atoms=sent)
+ except Failure as e:
+  # Only undo steps this request actually changed, with fresh OEM checks.
+  undone=[]
+  for name in reversed(cleanup):
+   if name=='power_off' and 'power_on' not in sent:continue
+   try:atom(name,True);undone.append(name)
+   except Exception:break
+  return dict(status=e.status,atom=e.atom,code=e.code,submitted=sent,cleanup=undone)
+
+if __name__=='__main__':
+ try:
+  p=profile();result={'status':'ok','commands':[dict(id=c['id'],label=c['label'],available=not c['unsupported']) for c in p['commands']]}
+ except Failure as e:result={'status':e.status,'commands':[]}
+ print('VI_RESULT '+json.dumps(result))
