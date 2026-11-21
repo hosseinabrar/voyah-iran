@@ -191,12 +191,18 @@ internal object LauncherMapBridge {
                 (it.javaClass.getField("topActivity").get(it) as? ComponentName)?.className==anchor
         }
         if(present())return
-        val r=ProcessCommandRunner(useBridge=false).run(listOf("/system/bin/am","start","--user","0","--display",display.toString(),
-            "-n","com.abrar.voyahiran/$anchor"),4)
+        val r=ProcessCommandRunner(useBridge=false).run(anchorLaunchArguments(display),4)
         check(r.exitCode==0 && !r.timedOut && !r.output.contains("Error:")) {"Preview anchor launch failed: ${r.output}"}
         repeat(20) { if(present())return; android.os.SystemClock.sleep(50) }
         error("Preview anchor did not become ready")
     }
+
+    // Each owned preview needs its own anchor. Reusing a singleTask anchor moves
+    // it away from the previous preview and triggers the OEM focus NPE.
+    internal fun anchorLaunchArguments(display:Int):List<String> = listOf(
+        "/system/bin/am", "start", "--user", "0", "--display", display.toString(),
+        "-f", "0x18000000", // NEW_TASK | MULTIPLE_TASK; manifest launchMode=standard
+        "-n", "com.abrar.voyahiran/com.abrar.voyahiran.feature.launcher.LauncherMapAnchorActivity")
 
     internal fun launchArguments(component:String,destination:Int):List<String> =
         listOf("/system/bin/am","start","--user","0","--display",destination.toString()) +

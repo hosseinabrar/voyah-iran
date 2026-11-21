@@ -191,19 +191,29 @@ class LauncherMapPreview(private val context: Context, private val scope: Corout
                         com.abrar.voyahiran.core.logging.AppLog.info("LauncherMap",r.output)
                     } else if(id==0) {
                         fullscreen=true;initialAttempted=false;error("");done?.invoke()
-                        destinationReady = withTimeoutOrNull(8000) {
-                            var stable = 0
-                            while (!closed) {
-                                val status = withContext(Dispatchers.IO) {
-                                    ProcessCommandRunner().run(listOf("su","0","launcher-map-status",packageName,"0"),4)
+                        // HOME stop/surface callbacks can delay Main by seconds on the
+                        // vehicle ROM. Keep readiness polling off that lifecycle queue.
+                        val readyStarted=android.os.SystemClock.elapsedRealtime()
+                        destinationReady = withContext(Dispatchers.IO) {
+                            withTimeoutOrNull(8000) {
+                                var stable=0
+                                while (isActive) {
+                                    val status=ProcessCommandRunner().run(
+                                        listOf("su","0","launcher-map-status",packageName,"0"),4)
+                                    stable=if(status.exitCode==0 && !status.timedOut &&
+                                        isVisibleHere(status.output,0) && status.output.contains("MAP_FITTED=1")) stable+1 else 0
+                                    if(stable>=2) {
+                                        com.abrar.voyahiran.core.logging.AppLog.info("LauncherMap",
+                                            "central readiness confirmed elapsedMs=${android.os.SystemClock.elapsedRealtime()-readyStarted}")
+                                        return@withTimeoutOrNull true
+                                    }
+                                    delay(120)
                                 }
-                                stable = if (status.exitCode == 0 && !status.timedOut && isVisibleHere(status.output,0) &&
-                                    status.output.contains("MAP_FITTED=1")) stable + 1 else 0
-                                if (stable >= 3) return@withTimeoutOrNull true
-                                delay(120)
-                            }
-                            false
-                        } == true
+                                false
+                            } == true
+                        }
+                        com.abrar.voyahiran.core.logging.AppLog.info("LauncherMap",
+                            "central readiness UI resumed elapsedMs=${android.os.SystemClock.elapsedRealtime()-readyStarted}")
                         com.abrar.voyahiran.core.logging.AppLog.info("LauncherMap", "central transfer fitted=$destinationReady")
                     }
                     else {

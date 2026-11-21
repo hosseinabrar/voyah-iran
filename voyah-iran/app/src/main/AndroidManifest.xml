@@ -34,7 +34,7 @@
         <receiver android:name=".core.bridge.BridgeProvisionReceiver" android:exported="true" android:process=":provision"
             android:permission="android.permission.INSTALL_PACKAGES" />
         <activity android:name=".feature.launcher.LauncherMapAnchorActivity" android:exported="true"
-            android:taskAffinity="com.abrar.voyahiran.mapanchor" android:launchMode="singleTask"
+            android:taskAffinity="com.abrar.voyahiran.mapanchor" android:launchMode="standard"
             android:excludeFromRecents="true" android:resizeableActivity="true"
             android:theme="@android:style/Theme.Material.NoActionBar" />
         <activity android:name=".feature.launcher.LauncherAppsActivity" android:taskAffinity="com.abrar.voyahiran.apps" android:configChanges="uiMode" android:exported="true" android:launchMode="singleTask" android:screenOrientation="landscape" android:excludeFromRecents="true" android:theme="@style/Theme.VoyahLauncher" />

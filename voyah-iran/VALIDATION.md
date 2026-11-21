@@ -131,3 +131,35 @@ and denied app transfer while passenger is off. A missing OEM API fails closed.
 - 87 targeted tests passed, including scope routing/restart cursors, command allowlisting, midnight/backward-time/timezone cache behavior, shared theme delivery/recovery, vehicle controls and clock/dashboard renders.
 - Six native vehicle-page before/after render files (dark, light, unavailable, plus energy crops) have zero differing pixels. Vehicle render preload tests use PAUSED Robolectric loop to match their asynchronous preparation helper.
 - No map/cluster monitoring code or intervals changed. No in-car CPU/RAM profiling or release APK build performed.
+
+2026-11-21 — Show Map / central media refresh:
+- Live H97X logs: ensureAnchor attempted to reuse singleTask anchor between owned
+  preview displays7/9; OEM ActivityRecord.onDisplayChanged threw NPE at
+  moveFocusableActivityToTop. Map remained on previous display. Manifest anchor
+  now standard; bridge launches NEW_TASK|MULTIPLE_TASK after per-display presence
+  check, preserving an independent focus anchor on each owned preview.
+- Anchor regression test and debug build passed before owner instructed no further
+  builds/tests. Nothing installed on headunit. Archived diagnostic evidence:
+  parent work/launcher-show-map-20261121 (contains installed APK backup).
+- Owner also reports central music state updates roughly every10s. Current observer
+  had callback/OEM events only, no recovery cadence; exact live10s cause unconfirmed.
+  Added1s idle-event resync through existing serial worker, retaining known sessions
+  on temporary inventory failure; cancellation checked before publication. Playback
+  speed travels in background snapshot instead of Binder read from UI ticker.
+- Per owner: subsequent media changes are source-only, not built/tested/installed.
+  On-car validation pending: repeated map transfer between old/new previews,
+  playback/pause/next and metadata latency on central card with Apple Music.
+
+2026-11-21 — live map transfer timing (owner-operated switches, no build/install):
+Evidence parent work/launcher-map-transfer-20261121/live.log. Examples:
+12:05:39 transfer125ms, mask waited4.143s after transfer reply;12:05:55 transfer151ms,
+mask waited3.623s. Normal card return68-111ms command plus228ms readiness (one
+outlier1.713s). Bridge status replies observed4-10ms, but Main continuation gap
+between second and third poll reached3.7s. Thus delay localized after actual task
+move, before mask removal. Specific lifecycle blocker NOT proven by thread dump
+(which caught idle Main outside the stalled window); do not claim GPS/media cause.
+Source change: fullscreen readiness loop now runs on IO with two consecutive
+visible+fitted confirmations instead of three on Main. New phase timings separate
+background confirmation from Main resumption; geometry/ownership guards retained.
+No build/test/install per owner. UI stall may still delay mask removal itself;
+next owner build/log must establish actual improvement and remaining lifecycle cause.
