@@ -16,7 +16,7 @@ import com.abrar.voyahiran.core.logging.AppLog
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 
-/** Stable token subscriptions; OEM publications also recover access granted after HOME starts. */
+/** Immediate session callbacks plus bounded resync when a player/OEM misses callbacks. */
 internal class LauncherMediaObserver(private val context: Context, private val scope: CoroutineScope,
     private val changed: (LauncherMediaState) -> Unit) {
     private val handler=Handler(Looper.getMainLooper())
@@ -80,21 +80,27 @@ internal class LauncherMediaObserver(private val context: Context, private val s
         context.contentResolver.registerContentObserver(Settings.Global.getUriFor("voyah_iran_launcher_media"),false,oem)
         registerSessions()
         job=scope.launch {
-            for(event in events) {
+            while (isActive && running) {
+                // Do not wait indefinitely for the next OEM publication when a
+                // player fails to deliver its playback/metadata callback.
+                val event=withTimeoutOrNull(1000L) { events.receive() } ?: Event("resync")
                 registerSessions()
                 val snapshot=withContext(Dispatchers.IO) {
                     runCatching { manager.getActiveSessions(MediaControl.component(context)) }
                 }
+                ensureActive()
                 snapshot.onSuccess { bind(it) }.onFailure { failed("session snapshot unavailable",it) }
+                val available=snapshot.getOrElse { controllers.values.map { it.first } }
                 val value=withContext(Dispatchers.IO) {
                     runCatching {
-                        val fresh=LauncherMedia.read(context,snapshot.getOrDefault(emptyList()))
+                        val fresh=LauncherMedia.read(context,available)
                         // Do the potentially expensive pixel comparison off the UI thread.
                         val cover=if(LauncherArtworkIdentity.same(lastArtwork,fresh.cover))lastArtwork else fresh.cover
                         lastArtwork=cover
                         fresh.copy(cover=cover)
                     }
                 }
+                ensureActive()
                 value.onSuccess {
                     changed(it)
                     AppLog.info("LauncherMedia","applied reason=${event.reason} pkg=${it.sourcePackage} source=${it.oemSource} playing=${it.playing} position=${it.position} coverBitmap=${it.cover!=null} coverUri=${it.coverUri.isNotBlank()} delayMs=${SystemClock.elapsedRealtime()-event.at}")

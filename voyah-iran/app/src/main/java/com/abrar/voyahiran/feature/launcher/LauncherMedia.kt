@@ -15,7 +15,7 @@ data class LauncherMediaState(val source: String = "Music", val title: String = 
     val cover: Bitmap? = null, val playing: Boolean = false, val position: Long = 0, val duration: Long = 0,
     val controller: MediaController? = null, val radio: Boolean = false, val coverUri: String = "",
     val sourcePackage: String = "", val oemSource: String = "", val sourceIcon: android.graphics.drawable.Drawable? = null,
-    val coverPending:Boolean = false) {
+    val coverPending:Boolean = false, val playbackSpeed:Float = 1f) {
     /** Content survives pause, just as it does in the launcher music cards. */
     val hasContent: Boolean get() = playing || radio ||
         (title.isNotBlank() && title != "no music") || artist.isNotBlank() ||
@@ -59,6 +59,7 @@ object LauncherMedia {
                 m?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: m?.getBitmap(MediaMetadata.METADATA_KEY_ART) ?: m?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON),
                 true, ((state?.position ?: 0) + elapsed).coerceAtLeast(0).let { if(duration > 0) it.coerceAtMost(duration) else it }, duration, active,
                 sourcePackage = active.packageName, sourceIcon = appIcon(context, active.packageName),
+                playbackSpeed = state?.playbackSpeed ?: 1f,
                 oemSource = if(active.packageName in setOf("com.qinggan.media", "com.qinggan.app.music", "com.qinggan.app.radio") && currentOemSource!="NO") currentOemSource else "",
                 coverUri = firstArtworkUri(m?.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI),m?.getString(MediaMetadata.METADATA_KEY_ART_URI),m?.getString(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI))))
         }

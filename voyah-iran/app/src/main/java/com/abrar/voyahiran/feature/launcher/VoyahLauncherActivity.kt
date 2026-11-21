@@ -309,7 +309,8 @@ class VoyahLauncherActivity : ComponentActivity() {
                 val state=mediaSnapshot
                 if(state.playing && state.duration>0) {
                     val elapsed=android.os.SystemClock.elapsedRealtime()-mediaAt
-                    val speed=state.controller?.playbackState?.playbackSpeed ?: 1f
+                    // Use the background snapshot; no player Binder call on the UI ticker.
+                    val speed=state.playbackSpeed
                     dashboard.media=dashboard.media.copy(position=(state.position+(elapsed*speed).toLong()).coerceIn(0,state.duration))
                 }
                 delay(1000)
