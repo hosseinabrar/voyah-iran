@@ -22,6 +22,7 @@ import (
 )
 
 type service struct {
+	smsWake                       smsWakeWindow
 	controls                      controlState
 	commandMu                     sync.Mutex
 	security                      securityService
@@ -133,6 +134,7 @@ func (s *service) handle(q t.Envelope) (t.Envelope, error) {
 		} else if req.Kind != "ping" {
 			reply.Status = "unsupported"
 		}
+		reply.WakeRemainingMS = s.smsWakeRemainingLocked(time.Now())
 		return t.Seal(key, q, "reply", reply)
 	}
 	return q, fmt.Errorf("unpaired")
@@ -156,6 +158,7 @@ func (s *service) local(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		Action, Name, ID string
+		WakeNumbers      []string
 		RemoteAccess     bool
 		Expires          int64
 	}
@@ -202,6 +205,29 @@ func (s *service) local(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		json.NewEncoder(w).Encode(map[string]any{"v": 2, "vehicle": st.Vehicle, "invitation": i.ID, "secret": i.Secret, "public": st.Public, "expires": i.Expires, "relay": s.relay})
+	case "wake-numbers":
+		numbers, err := t.WakeNumbers(req.WakeNumbers)
+		if err != nil {
+			http.Error(w, "invalid wake numbers", 400)
+			return
+		}
+		found := false
+		for i, d := range st.Devices {
+			if d.ID == req.ID {
+				st.Devices[i].WakeNumbers = numbers
+				found = true
+				break
+			}
+		}
+		if !found {
+			http.Error(w, "not found", 404)
+			return
+		}
+		if err := s.store.Save(); err != nil {
+			http.Error(w, "save failed", 500)
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]bool{"ok": true})
 	case "rename", "delete":
 		found := false
 		for n, d := range st.Devices {
@@ -279,6 +305,7 @@ func main() {
 	defer stop()
 	s.ctx = ctx
 	s.initControlSchedule()
+	s.initSMSWake(ctx)
 	go s.security.runLocation(ctx)
 	inbox, err := sms.Load(filepath.Join(filepath.Dir(*state), "messages.json"))
 	if err != nil {
@@ -286,6 +313,7 @@ func main() {
 		log.Print("SMS storage unavailable: ", err)
 	} else {
 		s.messages = inbox
+		inbox.Intercept = s.receiveWakeSMS
 		smsBus := sms.NewBus(inbox)
 		s.smsSend = smsBus.Send
 		go smsBus.Run(ctx)

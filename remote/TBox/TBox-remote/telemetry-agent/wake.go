@@ -35,9 +35,13 @@ func (s *service) keepAwake() {
 	activeWake.renew(time.Now())
 }
 
-// Only authenticated, entitled page requests renew. No background renewal:
-// OEM leases expire after the last request, including when our process crashes.
-func (w *wakeLeaser) renew(now time.Time) {
+// Active-page leases and the independently bounded SMS window share this OEM contract.
+// Every lease expires even if our process crashes.
+func (w *wakeLeaser) renew(now time.Time) { w.renewFor(now, wakeLeaseSeconds) }
+func (w *wakeLeaser) renewFor(now time.Time, seconds int) {
+	if seconds < 1 || seconds > wakeLeaseSeconds {
+		return
+	}
 	if !w.mu.TryLock() {
 		return
 	}
@@ -51,9 +55,14 @@ func (w *wakeLeaser) renew(now time.Time) {
 	// Distinct overlapping finite leases avoid that trap without a release gap.
 	name := fmt.Sprintf("vi-remote-%d-%d", now.UnixNano(), w.sequence)
 	// OPENCPU keeps Linux alive. Retain existing MCU and VEHICLE_ONCE path.
+	deadline := time.Now().Add(time.Duration(seconds) * time.Second)
 	for _, kind := range []string{"0", "1", "2"} {
+		remaining := int((time.Until(deadline) + time.Second - 1) / time.Second)
+		if remaining < 1 {
+			return
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 2500*time.Millisecond)
-		out, err := w.run(ctx, "--address="+oem.Address(), "--no-pager", "--timeout=2", "call", "gdbus.hcommon.powermanager", "/gdbus/hcommon/powermanager", "gdbus.hcommon.powermanager", "apply_wakelock", "iisi", kind, strconv.Itoa(os.Getpid()), name, strconv.Itoa(wakeLeaseSeconds))
+		out, err := w.run(ctx, "--address="+oem.Address(), "--no-pager", "--timeout=2", "call", "gdbus.hcommon.powermanager", "/gdbus/hcommon/powermanager", "gdbus.hcommon.powermanager", "apply_wakelock", "iisi", kind, strconv.Itoa(os.Getpid()), name, strconv.Itoa(remaining))
 		cancel()
 		if err != nil {
 			log.Printf("Telemetry wake kind=%s unavailable: %v", kind, err)

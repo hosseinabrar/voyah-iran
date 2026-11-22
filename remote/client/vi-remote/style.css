@@ -139,3 +139,5 @@
 .charge-state{top:10px;right:10px;max-width:125px;font:700 11px/18px Numbers,VI,sans-serif}
 .bottom-tabs [data-page="battery"] img{width:24px;height:24px;margin:2px}
 @media(max-width:370px){.charge-state{font-size:10px}}
+
+#vehicle header .connection #wakeCountdown{direction:ltr;min-width:30px;font-variant-numeric:tabular-nums}

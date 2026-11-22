@@ -53,12 +53,13 @@ type Request struct {
 	SentAt     int64              `json:"sentAt"`
 }
 type Reply struct {
-	Control  map[string]any `json:"control,omitempty"`
-	Security map[string]any `json:"security,omitempty"`
-	SMS      *sms.Result    `json:"sms,omitempty"`
-	ID       string         `json:"id"`
-	Status   string         `json:"status"`
-	Snapshot *Snapshot      `json:"snapshot,omitempty"`
+	WakeRemainingMS int64          `json:"wakeRemainingMs"`
+	Control         map[string]any `json:"control,omitempty"`
+	Security        map[string]any `json:"security,omitempty"`
+	SMS             *sms.Result    `json:"sms,omitempty"`
+	ID              string         `json:"id"`
+	Status          string         `json:"status"`
+	Snapshot        *Snapshot      `json:"snapshot,omitempty"`
 }
 type Snapshot struct {
 	LastCANAt   int64            `json:"lastCANAt,omitempty"`

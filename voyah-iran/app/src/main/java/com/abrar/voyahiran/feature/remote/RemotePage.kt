@@ -35,12 +35,47 @@ class RemotePage(private val activity: ComponentActivity, private val root: Line
                 if(index < devices.length()) {
                     val d=devices.getJSONObject(index)
                     slot.addView(text(d.getString("name")))
+                    val saved=d.optJSONArray("wakeNumbers") ?: JSONArray()
+                    slot.addView(text("شماره‌های بیدارباش"))
+                    val inputs=(0..1).map { n ->
+                        EditText(activity).apply {
+                            hint="شماره ${n+1}"; setText(saved.optString(n,"")); isSingleLine=true
+                            inputType=android.text.InputType.TYPE_CLASS_PHONE
+                            textDirection=View.TEXT_DIRECTION_LTR
+                            filters=arrayOf(android.text.InputFilter.LengthFilter(32))
+                        }.also { slot.addView(it) }
+                    }
+                    slot.addView(button("ذخیره شماره‌ها") {
+                        var valid=true
+                        val numbers=JSONArray()
+                        inputs.forEach { input ->
+                            val raw=input.text.toString().trim()
+                            val normalized=normalizeWakeNumber(raw)
+                            input.error=if(raw.isNotEmpty() && normalized==null) "شماره تلفن معتبر وارد کنید" else null
+                            if(raw.isNotEmpty() && normalized==null) valid=false
+                            numbers.put(normalized ?: "")
+                        }
+                        if(valid) mutate(JSONObject().put("action","wake-numbers").put("id",d.getString("id")).put("wakeNumbers",numbers))
+                    })
                     slot.addView(button("ویرایش") { name(d.getString("name")) { value -> mutate(JSONObject().put("action","rename").put("id",d.getString("id")).put("name",value)) } })
                     slot.addView(button("حذف") { AlertDialog.Builder(activity).setMessage("دسترسی این دستگاه حذف شود؟").setNegativeButton("انصراف",null).setPositiveButton("حذف") { _,_ -> mutate(JSONObject().put("action","delete").put("id",d.getString("id"))) }.show() })
                 } else slot.addView(button("+\nافزودن دستگاه") { name("گوشی ${index+1}") { value -> invite(value) } })
             }
         } catch(e: CancellationException) { throw e }
         catch(e: Exception) { error(e); root.addView(button("تلاش دوباره") { open() }) }
+    }
+    private fun normalizeWakeNumber(raw:String):String? {
+        var v=raw.map { c -> when(c) {
+            in '۰'..'۹' -> '0'+(c-'۰')
+            in '٠'..'٩' -> '0'+(c-'٠')
+            else -> c
+        } }.filterNot { it.isWhitespace() || it=='-' || it=='(' || it==')' }.joinToString("")
+        if(v.startsWith("00")) v="+"+v.drop(2)
+        if(v.length==11 && v.startsWith("09")) v="+98"+v.drop(1)
+        if(v.length==12 && v.startsWith("989")) v="+"+v
+        if(!Regex("\\+[1-9][0-9]{7,14}").matches(v)) return null
+        if(v.startsWith("+98") && !Regex("\\+989[0-9]{9}").matches(v)) return null
+        return v
     }
     private fun name(default: String, done: (String)->Unit) {
         val input=EditText(activity).apply { setText(default); filters=arrayOf(android.text.InputFilter.LengthFilter(40)); isSingleLine=true }

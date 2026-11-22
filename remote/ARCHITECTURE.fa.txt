@@ -182,3 +182,21 @@ control_parameters.py. Published PWA and verified every asset through HTTPS.
 Server backup: /root/vi-remote-sms-web-backup-20261121-173104. Gateway/config
 unchanged. Current install_mac.command / install_win.cmd use rebuilt payload.
 No connected-TBox installation or physical command/test performed this stage.
+
+2026-11-21 — بیدارباش پیامکی مجاز، فقط سورس:
+در وویا ایران زیر هر گوشی جفت‌شده دو شمارهٔ بیدارباش (حداکثر۶ شماره) اضافه شد.
+مرجع شماره‌ها روی تی‌باکس و وابسته به گوشی است؛ حذف گوشی مجوز را حذف می‌کند.
+پیام «وویا بیدار شو» از شمارهٔ مجاز قبل از ذخیرهٔ صندوق مصرف می‌شود و بازهٔ
+۱۸۰ ثانیه‌ای مستقل از اتصال گوشی، درخواست‌های OEM بیدارباش را تمدید می‌کند.
+پاسخ رمزگذاری‌شدهٔ تمام تب‌ها زمان باقی‌مانده را حمل می‌کند؛ کنار آنلاین m:ss
+نشان داده می‌شود. ارقام فارسی/عربی و09/+98/0098 یکسان می‌شوند. جزئیات و
+محدودیت‌های restart/تست خودرو در SMS.txt. بیلد، تست و انتشار انجام نشده‌اند.
+
+2026-11-22 — owner authorized commit, server publication and installation preparation.
+Built ARM64 agent/collector and macOS ARM64/x64 + Windows x64 installers using
+remote/build-telemetry.py; all payload SHA256SUMS verified. Android headunit
+:app:assembleDebug succeeded; APK at voyah-iran/app/build/outputs/apk/debug/app-debug.apk.
+PWA deployed and every asset verified through HTTPS. Backup on server:
+/root/vi-remote-sms-web-backup-20261122-082238. Gateway/subscription config unchanged.
+Both updated headunit app (number entry) and TBox payload (SMS wake) are needed.
+No vehicle installation, actuation or physical/deep-sleep test performed.

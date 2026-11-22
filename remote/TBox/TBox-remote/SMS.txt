@@ -146,3 +146,56 @@ Final live result: owner sent a new Persian message after raw-PDU deployment and
 confirmed correct display in VI Remote. Earlier corrupted stored messages were
 not heuristically rewritten. Outgoing delivery and new Persian incoming display
 are both now owner-confirmed on this VT/C device. X live regression pending.
+
+2026-11-21 — authorized SMS wake window (SOURCE ONLY).
+Headunit RemotePage shows two editable wake numbers beneath each paired phone.
+Local wake-numbers action validates max2 and saves in that Device's state.json
+record; existing max3 pairing limit bounds total to6. Deleting a phone deletes
+its numbers. Remote subscription is inherited; expired access preserves settings
+but does not wake. Numbers never enter invitations/public gateway payloads.
+
+Canonical full-number matching accepts Persian/Arabic/ASCII digits, separators,
+Iranian09, +989, 00989 and bare989 forms. International +/00 numbers accepted;
+short codes, alphabetic senders, partial/suffix matches rejected. Current Iran
+validation is mobile-only (+989 plus9digits), matching owner examples.
+
+Store.Intercept is installed before either raw-PDU or OEM D-Bus receiver starts.
+Exact normalized phrase «وویا بیدار شو» from an authorized sender is consumed
+before inbox persistence/blocklist. Ordinary or unauthorized messages retain
+normal SMS handling. No body/sender is logged or stored as an inbox message;
+bounded in-memory hashes suppress modem redelivery (same sender/stamp/body).
+A new authorized SMS restarts180seconds. Blank-stamp dedup lasts5seconds only.
+This controls VI Remote storage, not undocumented OEM/modem diagnostic storage.
+
+SMS wake has an independent monotonic deadline and bounded CPU0/MCU1/vehicle2
+apply_wakelock renewal every10seconds (5second worker, OEM unique lease names).
+It runs without any phone/socket requests; leases max30seconds and clipped to
+remaining SMS window, accounting for sequential OEM calls. No ignition/actuator
+command is implied by wake. Existing authenticated active-app wake remains
+independent and may continue after SMS countdown reaches0. Number removal or
+subscription expiry stops further renewal; issued leases expire naturally.
+Window/dedup memory intentionally is not replayed across agent restart; wake
+leases themselves remain bounded. Initial modem delivery/deep-sleep wake still
+depends on factory hardware reception, as in the owner's successful SMS test.
+
+Every authenticated response reports wakeRemainingMs, across all tabs. PWA
+uses monotonic elapsed time, subtracts request latency conservatively, ignores
+older replies and shows m:ss beside the shared online label only while online.
+Neither tab changes nor polling extend the180second SMS deadline. A reply/count
+is not proof of fresh CAN: existing fresh-CAN snapshot and command guards remain.
+
+Added test sources for format equivalence, limit/dedup, authorized interception,
+no inbox persistence, repeated/new messages, expiry and unpairing. Per owner's
+standing instruction, no build/test execution/install/deployment this stage.
+Shared Go agent/collector installer paths cover C/X and Mac/Windows; no new OEM
+binary patch or key write. Pending car validation: sleep180s live CAN+commands,
+repeat SMS, unknown sender, deletion/revocation, all tab countdowns and X receive.
+
+2026-11-22 — owner authorized commit, server publication and installation preparation.
+Built ARM64 agent/collector and macOS ARM64/x64 + Windows x64 installers using
+remote/build-telemetry.py; all payload SHA256SUMS verified. Android headunit
+:app:assembleDebug succeeded; APK at voyah-iran/app/build/outputs/apk/debug/app-debug.apk.
+PWA deployed and every asset verified through HTTPS. Backup on server:
+/root/vi-remote-sms-web-backup-20261122-082238. Gateway/subscription config unchanged.
+Both updated headunit app (number entry) and TBox payload (SMS wake) are needed.
+No vehicle installation, actuation or physical/deep-sleep test performed.

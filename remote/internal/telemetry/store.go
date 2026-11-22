@@ -12,9 +12,10 @@ import (
 )
 
 type Device struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	Key  string `json:"key,omitempty"`
+	WakeNumbers []string `json:"wakeNumbers,omitempty"`
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	Key         string   `json:"key,omitempty"`
 }
 type Invitation struct {
 	ID      string `json:"id"`
@@ -150,7 +151,7 @@ func (s *Store) Pair(id, secret, public string, now time.Time) (Device, error) {
 			if e != nil {
 				return Device{}, e
 			}
-			d := Device{Random(), i.Name, Encoding.EncodeToString(key)}
+			d := Device{ID: Random(), Name: i.Name, Key: Encoding.EncodeToString(key)}
 			s.State.Devices = append(s.State.Devices, d)
 			s.State.Invitations = append(s.State.Invitations[:n], s.State.Invitations[n+1:]...)
 			return d, s.Save()

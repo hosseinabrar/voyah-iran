@@ -40,6 +40,9 @@ type disk struct {
 	Seen     map[string]int64 `json:"seen"`
 }
 type Store struct {
+	// Set once before starting receivers. Called outside mu to avoid pairing/SMS lock inversion.
+	Intercept func(sender, body, stamp string) bool
+
 	mu   sync.Mutex
 	path string
 	data disk
@@ -187,6 +190,9 @@ func (s *Store) Receive(sender, body, stamp string) error {
 		if unicode.IsControl(r) && r != '\n' && r != '\r' && r != '\t' {
 			return ErrInvalid
 		}
+	}
+	if s.Intercept != nil && s.Intercept(sender, body, stamp) {
+		return nil
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
