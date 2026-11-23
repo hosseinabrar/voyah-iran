@@ -200,3 +200,11 @@ PWA deployed and every asset verified through HTTPS. Backup on server:
 /root/vi-remote-sms-web-backup-20261122-082238. Gateway/subscription config unchanged.
 Both updated headunit app (number entry) and TBox payload (SMS wake) are needed.
 No vehicle installation, actuation or physical/deep-sleep test performed.
+
+2026-11-22: owner confirms sleeping-vehicle test works after PERIOD3 wake fix.
+PWA control catalog limited to21 owner-selected actions in exact requested order.
+Heating49:1/cooling48:1 keep parameter dialogs. Other OEM definitions retained
+for later investigation, not displayed. Camera request success is not independent
+proof of JPEG delivery. Source/UI cache updated; not published in this turn.
+
+2026-11-22: owner-approved21-control PWA published via deploy-static.py; all assets verified through HTTPS. Server backup /root/vi-remote-sms-web-backup-20261122-124848. Gateway/config unchanged; no TBox installation or commit this publication.

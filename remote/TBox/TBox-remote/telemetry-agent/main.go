@@ -300,6 +300,7 @@ func main() {
 	if e != nil {
 		log.Fatal(e)
 	}
+	enableDiagnosticLog(*state)
 	s := &service{store: st, snapshotPath: *snapshot, relay: strings.TrimRight(*relay, "/"), headunit: *headunit, client: &http.Client{Timeout: 7 * time.Second}}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

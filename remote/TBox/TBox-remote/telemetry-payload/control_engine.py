@@ -29,7 +29,7 @@ def snapshot():
   with open(BASE+'/snapshot.json') as f:q=json.load(f)
  except (IOError,ValueError):raise Failure('data_unavailable')
  now=time.time()*1000
- if not 0<=now-q.get('lastCANAt',0)<3000:raise Failure('data_unavailable')
+ if not 0<=now-q.get('lastCANAt',0)<3000:raise Failure('data_unavailable',code='can_age_ms='+str(int(now-q.get('lastCANAt',0))))
  return q
 
 def value(s,k,after=0):
@@ -50,7 +50,9 @@ def check(conditions,s,atom,phase):
  # OEM conditions are ordered OR branches, each branch is an AND.
  for c in conditions:
   m=match(c,s)
-  if m is None:raise Failure('data_unavailable',atom)
+  if m is None:
+   missing=[i['signal']+':'+str(int(time.time()*1000-s.get('rawTimes',{}).get(i['signal'],0))) for i in c['items'] if value(s,i['signal']) is None]
+   raise Failure('data_unavailable',atom,'stale_ms='+','.join(missing))
   if m:
    if c['value']=='pass':return True
    if phase=='execute':return False

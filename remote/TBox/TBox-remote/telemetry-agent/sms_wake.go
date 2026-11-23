@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/sha256"
+	"log"
 	"strings"
 	"sync"
 	"time"
@@ -49,10 +50,12 @@ func (s *service) receiveWakeSMS(sender, body, stamp string) bool {
 		}
 	}
 	if owner == "" {
+		log.Print("SMS wake ignored: sender not authorized")
 		return false
 	}
 	// Recognized control SMS never goes into the inbox, even with expired entitlement.
 	if !s.store.Allowed(now) {
+		log.Print("SMS wake ignored: entitlement inactive")
 		return true
 	}
 	w := &s.smsWake
@@ -83,6 +86,7 @@ func (s *service) receiveWakeSMS(sender, body, stamp string) bool {
 	}
 	w.seen[key] = now
 	w.owner, w.number, w.until = owner, number, now.Add(smsWakeDuration)
+	log.Print("SMS wake accepted: window=180s")
 	select {
 	case w.notify <- struct{}{}:
 	default:
@@ -141,6 +145,12 @@ func (s *service) initSMSWake(ctx context.Context) {
 			// Renew CPU, MCU and vehicle without needing an open phone/socket.
 			// Each lease is bounded by the SMS deadline; existing active-app leases stay independent.
 			s.smsWake.leaser.renewFor(time.Now(), seconds)
+			snap := s.snapshot()
+			if snap == nil {
+				log.Printf("SMS wake remaining_ms=%d snapshot=missing", remaining)
+			} else {
+				log.Printf("SMS wake remaining_ms=%d can_age_ms=%d can_count=%d snapshot_age_ms=%d", remaining, time.Now().UnixMilli()-snap.LastCANAt, snap.CANMessages, time.Now().UnixMilli()-snap.ObservedAt)
+			}
 		}
 	}()
 }

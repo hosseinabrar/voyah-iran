@@ -397,3 +397,31 @@ control_parameters.py. Published PWA and verified every asset through HTTPS.
 Server backup: /root/vi-remote-sms-web-backup-20261121-173104. Gateway/config
 unchanged. Current install_mac.command / install_win.cmd use rebuilt payload.
 No connected-TBox installation or physical command/test performed this stage.
+
+2026-11-22 live install: latest1928122 payload installed on connected TBox.
+Agent/collector hashes match local release; agent/collector/SMS active. Pairing
+preserved by installer. No actuation or reboot. Private pre-install backup:
+parent work/remote-install-20261122/before.private.tar.gz (tar verified).
+Owner requested disable, not uninstall, Voyah Tweaks. Identified vehtap.service
+with /usr/local/vehtap_launch.sh; stopped and runtime masked. Readonly factory
+root prevents permanent /etc mask. Durable disabled marker and early launcher
+check prevent executing vehtap on reboot; .profile apply hook reapplies mask.
+Original launcher/profile saved in /usr/local/lib/vi-tweaks-disable. Executable
+/usr/bin/vehtap retained. Existing owner VIN guard was launched from that wrapper;
+preserved separately as transient vi-vin-guard.service, recreated by apply hook.
+Restore explicitly: remove /usr/local/lib/vi-tweaks-disable/disabled; restore
+vehtap_launch.before to /usr/local/vehtap_launch.sh; systemctl unmask --runtime
+vehtap.service; systemctl daemon-reload; systemctl start vehtap.service.
+Disabled-marker check makes added profile hook inert after explicit restoration.
+Verified vehtap inactive/no PID, mask present, all remote services active.
+Cold-boot persistence not physically tested; startup guard inspected on disk.
+
+2026-11-22 wake correction: live SMS log retains can_count223660 while types0/1/2 return true throughout180s. VT remotecontrol proc_atoms_dcvp_set_wake_lock_status0x12c70 calls vns_wakeup_lock with w0=3 at0x12cc8 and unlock3 at0x12cd8; hold timer60000ms. Archived oem-remote-wake.asm in parent work/remote-wake-live-20261122. Changed bounded vehicle lease from ONCE2 to PERIOD3 for active requests and SMS. Kept CPU0/MCU1 and finite deadlines. Rebuilt and installed; no physical actuator command. Full180s sleeping CAN verification pending owner test. This establishes OEM command-hold behavior, not entire proprietary Tweaks server SMS sequence.
+
+2026-11-22: owner confirms sleeping-vehicle test works after PERIOD3 wake fix.
+PWA control catalog limited to21 owner-selected actions in exact requested order.
+Heating49:1/cooling48:1 keep parameter dialogs. Other OEM definitions retained
+for later investigation, not displayed. Camera request success is not independent
+proof of JPEG delivery. Source/UI cache updated; not published in this turn.
+
+2026-11-22: owner-approved21-control PWA published via deploy-static.py; all assets verified through HTTPS. Server backup /root/vi-remote-sms-web-backup-20261122-124848. Gateway/config unchanged; no TBox installation or commit this publication.

@@ -54,9 +54,10 @@ func (w *wakeLeaser) renewFor(now time.Time, seconds int) {
 	// VT/C returns success for the same name/PID without extending its deadline.
 	// Distinct overlapping finite leases avoid that trap without a release gap.
 	name := fmt.Sprintf("vi-remote-%d-%d", now.UnixNano(), w.sequence)
-	// OPENCPU keeps Linux alive. Retain existing MCU and VEHICLE_ONCE path.
+	// OEM remotecontrol proc_atoms_dcvp_set_wake_lock_status uses type3
+	// (VEHICLE_PERIOD), not type2 (VEHICLE_ONCE), for the command hold.
 	deadline := time.Now().Add(time.Duration(seconds) * time.Second)
-	for _, kind := range []string{"0", "1", "2"} {
+	for _, kind := range []string{"0", "1", "3"} {
 		remaining := int((time.Until(deadline) + time.Second - 1) / time.Second)
 		if remaining < 1 {
 			return
@@ -70,6 +71,8 @@ func (w *wakeLeaser) renewFor(now time.Time, seconds int) {
 		}
 		if strings.TrimSpace(string(out)) != "b true" {
 			log.Printf("Telemetry wake kind=%s rejected or invalid reply", kind)
+		} else {
+			log.Printf("Telemetry wake kind=%s accepted seconds=%d", kind, remaining)
 		}
 	}
 }

@@ -24,7 +24,7 @@ func TestFiniteWakeLeases(t *testing.T) {
 	if len(calls) != 3 {
 		t.Fatal(calls)
 	}
-	for i, k := range []string{"0", "1", "2"} {
+	for i, k := range []string{"0", "1", "3"} {
 		a := calls[i]
 		if a[len(a)-4] != k || a[len(a)-1] != "30" {
 			t.Fatal(a)

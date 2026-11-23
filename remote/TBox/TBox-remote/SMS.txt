@@ -199,3 +199,5 @@ PWA deployed and every asset verified through HTTPS. Backup on server:
 /root/vi-remote-sms-web-backup-20261122-082238. Gateway/subscription config unchanged.
 Both updated headunit app (number entry) and TBox payload (SMS wake) are needed.
 No vehicle installation, actuation or physical/deep-sleep test performed.
+
+2026-11-22 sleep failure investigation: owner reports SMS wake ~30s and stale-command failure. Live current CAN was fresh, not sleep evidence. Journal unavailable. Added bounded private agent.log + agent.log.1 (512KiB each), SMS acceptance/window/CAN ages and OEM wake reply logging; command failures report missing signal ages. Rebuilt and installed diagnostic payload; pairing retained. No speculative wake-mode change or actuation. Owner will test offline after shutdown and reconnect for log retrieval. Temporary runtime log override removed. Deep-sleep root cause still unconfirmed.

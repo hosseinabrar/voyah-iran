@@ -1,3 +1,5 @@
+// Owner-approved visible controls; keep unlisted OEM commands for later research.
+const approvedControls=[["5:1","روشن کردن فلاشر"],["1:2","یافتن خودرو"],["10:0","باز کردن درها"],["10:1","بستن درها"],["11:1","باز کردن صندوق"],["11:0","بستن صندوق"],["8:1","باز کردن شیشه‌ها"],["8:2","تهویه شیشه‌ها"],["8:0","بستن شیشه‌ها"],["9:1","باز کردن سانروف"],["9:2","تهویه سانروف"],["9:0","بستن سانروف"],["49:1","گرمایش ۱"],["48:1","سرمایش ۱"],["57:1","گرمکن شیشه روشن"],["57:0","گرمکن شیشه خاموش"],["1:257","عکس دوربین ۱"],["1:258","عکس دوربین ۲"],["1:260","عکس دوربین ۳"],["56:0","ورود بدون کلید"],["55:0","خاموش و قفل کردن"]];
 export function setupControls({send,onReply,onExpired}){
  const $=id=>document.getElementById(id);
  let selected=null;let commands=[],page=0,job=null,busy=false,loaded=false,active=false,refreshing=false;
@@ -23,7 +25,7 @@ export function setupControls({send,onReply,onExpired}){
   try{
    const r=await send({kind:'vehicle-command',action:loaded?'status':'catalog',job:''});
    if(!reply(r))return;
-   if(Array.isArray(r.control?.commands)){commands=r.control.commands;loaded=r.status==='ok';render()}
+   if(Array.isArray(r.control?.commands)){commands=approvedControls.flatMap(([id,label])=>{const c=r.control.commands.find(c=>c.id===id);return c?[{...c,label}]:[]});page=Math.min(page,Math.max(0,Math.ceil(commands.length/8)-1));loaded=r.status==='ok';render()}
    if(r.status==='not_found'&&job?.status==='running'){job={...job,status:'unconfirmed'};notice('unconfirmed')}
   }catch{if(job?.status==='running')notice('unconfirmed')}
   finally{refreshing=false;render()}
