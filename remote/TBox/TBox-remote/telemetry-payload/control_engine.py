@@ -5,8 +5,8 @@ import hashlib,json,os,sys,time,operator,fcntl
 from control_parameters import validate,frames
 BASE='/data/vi-remote'
 class Failure(Exception):
- def __init__(self,status,atom='',code=''):
-  self.status=status;self.atom=atom;self.code=code
+ def __init__(self,status,atom='',code='',reason=''):
+  self.status=status;self.atom=atom;self.code=code;self.reason=reason or status
 
 def profile():
  with open(os.path.join(os.path.dirname(__file__),'control-plans.json')) as f:plans=json.load(f)
@@ -56,11 +56,20 @@ def check(conditions,s,atom,phase):
   if m:
    if c['value']=='pass':return True
    if phase=='execute':return False
-   raise Failure('state_blocked',atom,c.get('code',''))
- raise Failure('state_blocked',atom)
+   raise Failure('state_blocked',atom,c.get('code',''),condition_reason(c['items']))
+ raise Failure('state_blocked',atom,reason=condition_reason([i for c in conditions for i in c['items']]))
+
+def condition_reason(items):
+ signals=[i['signal'] for i in items]
+ if any('LockSts' in k for k in signals) and not any('PowerMode' in k for k in signals):return 'lock_required'
+ if any('PowerMode' in k or 'remoteMode' in k for k in signals):return 'power_mode'
+ return 'state_blocked'
 
 def stationary(s):
- if value(s,'vcu_ready')!=0 or value(s,'vcu_gear')!=0:raise Failure('state_blocked')
+ ready=value(s,'vcu_ready');gear=value(s,'vcu_gear')
+ if ready is None or gear is None:raise Failure('data_unavailable')
+ if gear!=0:raise Failure('state_blocked',reason='park_required')
+ if ready!=0:raise Failure('state_blocked',reason='ready_off_required')
 
 def execute(send):
  lock=open(BASE+'/vehicle-command.lock','a')
@@ -140,10 +149,31 @@ def execute(send):
    if name=='power_off' and 'power_on' not in sent:continue
    try:atom(name,True);undone.append(name)
    except Exception:break
-  return dict(status=e.status,atom=e.atom,code=e.code,submitted=sent,cleanup=undone)
+  return dict(status=e.status,atom=e.atom,code=e.code,reason=e.reason,submitted=sent,cleanup=undone)
 
 if __name__=='__main__':
  try:
   p=profile();result={'status':'ok','commands':[dict(id=c['id'],label=c['label'],available=not c['unsupported']) for c in p['commands']]}
  except Failure as e:result={'status':e.status,'commands':[]}
  print('VI_RESULT '+json.dumps(result))
+
+
+HOME_COMMANDS=('5:1','1:2','10:0','10:1','11:1','11:0','8:2','8:0','9:2','9:0','1:241')
+def availability(p,s):
+ # Read-only: same ordered conditions and freshness as execute(), no native send.
+ result={};commands={c['id']:c for c in p['commands']}
+ for cid in HOME_COMMANDS:
+  try:
+   c=commands.get(cid)
+   if not c:raise Failure('profile_unavailable')
+   if c['unsupported']:raise Failure(c['unsupported'])
+   if not 0<=time.time()*1000-s.get('lastCANAt',0)<3000:raise Failure('data_unavailable')
+   stationary(s);changed=False
+   for step in c['steps']:
+    a=p['atoms'][step['name']]
+    if a['unsupported']:raise Failure(a['unsupported'])
+    check(a['pre'],s,step['name'],'pre')
+    if check(a['execute'],s,step['name'],'execute'):changed=True
+   result[cid]={'available':changed,'reason':'' if changed else 'already'}
+  except Failure as e:result[cid]={'available':False,'reason':e.reason}
+ return {'observedAt':int(time.time()*1000),'commands':result}

@@ -425,3 +425,33 @@ for later investigation, not displayed. Camera request success is not independen
 proof of JPEG delivery. Source/UI cache updated; not published in this turn.
 
 2026-11-22: owner-approved21-control PWA published via deploy-static.py; all assets verified through HTTPS. Server backup /root/vi-remote-sms-web-backup-20261122-124848. Gateway/config unchanged; no TBox installation or commit this publication.
+
+2026-11-23 — functional home shortcuts, VT-C conditions per owner.
+Home7 (excluding HVAC) reuse authenticated vehicle-command jobs; no new CAN path:
+lock10:0/1, horn+lamp1:2, hazard5:1, trunk11:1/0, power1:241,
+windows8:2/0, roof9:2/0. Power is OEM power_on (HV activation), NOT56:0 keyless.
+Read-only vns-control --availability verifies existing library/XML/DBC profile,
+then evaluates the same control_engine stationary/check/value functions. For the
+owner's custom C, matched profile is VT-C. Raw signals stay local; encrypted
+vehicle snapshot adds values.homeAvailability {observedAt,commands,busy} and its
+field timestamp. No guessed client CAN mapping. Battery tab does not run this.
+Every availability query is bounded2s; execution still rechecks fresh3s raw CAN.
+The phone expires availability/state selection after10s and blocks disconnected
+sockets. State-blocked buttons remain clickable for an explanatory native dialog.
+Shared guards: fresh vcu_ready=0, vcu_gear=0 (P). VT-C hazard/search/power require
+powerMode1 OR powerMode2+remoteMode2. Search additionally requires FLLockSts0.
+VT-C locks/trunk/windows/roof also allow powerMode2+ready0. Execute predicates
+identify already-in-target state using the exact existing engine semantics.
+Job result now carries structured reason for late precondition changes. UI polls
+status via existing5s refresh, never resends a command after timeout/reconnect;
+unknown submission recovers status, rejects unrelated old jobs. Busy applies
+across the common agent command mutex; HVAC remains inert per owner instruction.
+
+Validation: native/test_home_availability.py covers VT-C guard failures, freshness,
+ordered-OR parity, remote-power exemption. home-shortcuts-browser.cjs checks mock
+command submission/status, blocked click/no send, stale data/no send, HVAC inert,
+all open/close command mappings, layout and JS errors. Focused Go snapshot wake
+regression passed. No ARM/Android/installer build, vehicle actuation, installation,
+server publication or physical validation this stage. Existing installer payload
+checksums/binaries must be rebuilt before installing the changed helper/agent.
+Renders and mock logs: parent work/remote-home-actions-20261123.

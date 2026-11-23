@@ -208,3 +208,25 @@ for later investigation, not displayed. Camera request success is not independen
 proof of JPEG delivery. Source/UI cache updated; not published in this turn.
 
 2026-11-22: owner-approved21-control PWA published via deploy-static.py; all assets verified through HTTPS. Server backup /root/vi-remote-sms-web-backup-20261122-124848. Gateway/config unchanged; no TBox installation or commit this publication.
+
+2026-11-23 — Home shortcut layout only, owner-selected exec-17b concept:
+Two rows of four buttons below temperatures: unlock/find/flash/trunk, then
+power/windows/sunroof/HVAC (RTL). No command handlers added. Existing control
+tab execution unchanged. Uniform vehicle-stage scaling reserves summary and
+shortcut space; 10px gaps and bottom navigation safe area retained. Browser
+render at393x852 with simulated59/34px iPhone safe areas uses sample telemetry;
+no physical iPhone test, build, deployment or commit. Render evidence under
+parent work/remote-home-shortcuts-20261123. Button state/action wiring deferred
+explicitly by owner.
+
+2026-11-23: Home shortcuts connected except HVAC. Availability comes from the
+TBox's same OEM interpreter, current validation target owner custom VT-C.
+Shared button uses click-to-explain grey state, no HTML disabled blocking popup.
+Source only; agent/helper must be rebuilt/installed with PWA for capability data.
+See SECURITY.txt 2026-11-23 section for exact commands, guards and tested scope.
+
+2026-11-23 release preparation authorized by owner:
+Rebuilt shared ARM64 agent/collector and macOS ARM64/x64 + Windows x64 installers.
+Verified all22 payload checksums and94 staged web asset hashes. Updated deploy
+script to create new asset subdirectories before SFTP upload. No live TBox
+installation in this step; new home availability requires updated TBox payload.

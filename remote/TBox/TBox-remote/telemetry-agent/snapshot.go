@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"strings"
 	"time"
 	t "voyah/remote/internal/telemetry"
@@ -42,6 +43,32 @@ func (s *service) pageSnapshot(page string) *t.Snapshot {
 			delete(snap.Values, k)
 			delete(snap.FieldTimes, k)
 		}
+	}
+	if page == "vehicle" {
+		parent := s.ctx
+		if parent == nil {
+			parent = context.Background()
+		}
+		ctx, cancel := context.WithTimeout(parent, 2*time.Second)
+		result := nativeControl(ctx, nil, "--availability")
+		cancel()
+		if snap.Values == nil {
+			snap.Values = map[string]any{}
+		}
+		if snap.FieldTimes == nil {
+			snap.FieldTimes = map[string]int64{}
+		}
+		a, ok := result["availability"].(map[string]any)
+		if !ok {
+			a = map[string]any{"observedAt": time.Now().UnixMilli(), "commands": map[string]any{}, "reason": result["status"]}
+		}
+		if s.commandMu.TryLock() {
+			s.commandMu.Unlock()
+		} else {
+			a["busy"] = true
+		}
+		snap.Values["homeAvailability"] = a
+		snap.FieldTimes["homeAvailability"] = time.Now().UnixMilli()
 	}
 	return snap
 }

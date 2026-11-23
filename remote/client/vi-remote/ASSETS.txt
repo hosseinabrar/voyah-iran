@@ -23,3 +23,34 @@ Browser cache may be evicted by OS/user; next launch refills it in that case.
 Browser test: all assets fetched again after reload generated ZERO asset HTTP
 requests; offline app launch and puzzle load passed. This does not claim offline
 vehicle communication. Existing physical-camera delivery blocker still applies.
+
+2026-11-23: Seven shortcut icons generated individually with built-in ImageGen.
+Runtime assets/shortcuts/*.png are128px transparent normalized exports; originals
+and authoring script retained in parent work/remote-shortcut-icons-20261123.
+Lock shortcut reuses approved unlock.png / lock-closed.svg with white CSS tint;
+label/icon follows locked telemetry, but no action handler is connected.
+Prompt family: one premium automotive white monochrome glyph, medium-weight
+rounded strokes, transparent background, no text/frame/shadow/gradient/glow;
+subjects: find-car radio arcs, double hazard triangle, SUV raised tailgate,
+power ring, lowered side window, panoramic sunroof, four-blade ventilation fan.
+Rendered at393x852 with simulated iPhone safe areas; no deployment this turn.
+
+2026-11-23: Direct canvas edits (no ImageGen) for paired trunk/windows/sunroof
+open/closed PNGs. Trunk door region and sunroof hood filled white. Original
+three icons backed up in parent work/remote-shortcut-states-20261123, with edit
+script. UI chooses the target action icon/label from telemetry; no send handler.
+Both state renders checked at393x852, no document overflow.
+
+2026-11-23: Normalized shortcut PNG transparent bounds directly, preserving
+artwork aspect ratio and one shared CSS34x27 object-fit box. Wide glyphs no
+longer carry square-canvas vertical whitespace. Hazard reference unchanged.
+Backups and reproducible canvas crop report: parent work/remote-icon-padding-20261123.
+PNG canvases are now rectangular where needed; do not restore square padding.
+
+2026-11-23 — supersedes rectangular-padding normalization above:
+All12 shortcut PNGs, including white lock-open/lock-closed, are256x256.
+Nontransparent content is aspect-preserving, centered, longest dimension256.
+No per-icon CSS sizing/tint. Shared home-shortcuts.js presentation component
+owns all8 buttons and state-driven labels/images; one32x32 icon slot.
+Header locks unchanged. Backups/script/report: parent work/remote-square-icons-20261123.
+Both states rendered at393x852 with safe areas and no document scrolling.

@@ -15,6 +15,9 @@ def run():
   from control_engine import Failure
   raise Failure('profile_unavailable')
  offset,old=PROFILES[key]
+ if '--availability' in sys.argv:
+  from control_engine import profile,snapshot,availability
+  return dict(status='ok',availability=availability(profile(),snapshot()))
  if '--catalog' in sys.argv:
   from control_engine import profile
   p=profile()
@@ -81,7 +84,7 @@ def run():
 
 if __name__=='__main__':
  try:r=run()
- except Exception as e:r={'status':getattr(e,'status','failed'),'detail':type(e).__name__}
+ except Exception as e:r={'status':getattr(e,'status','failed'),'detail':type(e).__name__,'reason':getattr(e,'reason','failed')}
  print('VI_RESULT '+json.dumps(r));sys.stdout.flush()
  # Native callback objects live until process exit (no ctypes teardown race).
  os._exit(0 if r['status'] in ('ok','ready','accepted','confirmed','already') else 1)

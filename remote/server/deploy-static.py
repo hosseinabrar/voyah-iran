@@ -21,6 +21,7 @@ def deploy(password):
   for name in FILES:
    target=web+'/'+name;source=ROOT/'dist/vi-remote'/name
    if not source.is_file():raise RuntimeError('Missing built asset '+name)
+   run('mkdir -p '+shlex.quote(str(Path(target).parent)))
    try:sftp.stat(target);present=True
    except FileNotFoundError:present=False
    except IOError as e:

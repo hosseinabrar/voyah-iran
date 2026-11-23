@@ -18,6 +18,7 @@ type controlJob struct {
 	ID        string `json:"id"`
 	Command   string `json:"command"`
 	Status    string `json:"status"`
+	Reason    string `json:"reason,omitempty"`
 	UpdatedAt int64  `json:"updatedAt"`
 	owner     string
 }
@@ -142,10 +143,12 @@ func (s *service) runControl(owner string, req t.Request) {
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()
 	status := "unconfirmed"
+	reason := ""
 loop:
 	for {
 		select {
 		case r := <-done:
+			reason, _ = r["reason"].(string)
 			if v, ok := r["status"].(string); ok {
 				status = v
 			}
@@ -178,6 +181,7 @@ loop:
 	status = s.completeControlSchedule(owner, req, status)
 	if s.controls.job != nil && s.controls.job.ID == req.ID {
 		s.controls.job.Status = status
+		s.controls.job.Reason = reason
 		s.controls.job.UpdatedAt = time.Now().UnixMilli()
 	}
 }

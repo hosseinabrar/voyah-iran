@@ -1,6 +1,6 @@
 /* One viewport budget: safe areas and navigation are counted once. */
 body{padding-bottom:0}
-#vehicle{height:calc(var(--app-height,100dvh) - env(safe-area-inset-top));min-height:0;padding-bottom:calc(70px + env(safe-area-inset-bottom));position:relative}
+#vehicle{height:calc(var(--app-height,100dvh) - env(safe-area-inset-top));min-height:0;padding-bottom:calc(72px + env(safe-area-inset-bottom));position:relative}
 .bottom-tabs{height:calc(62px + env(safe-area-inset-bottom));padding:5px 8px calc(5px + env(safe-area-inset-bottom));gap:0}
 .page-frame{position:relative;flex:1;min-height:0}
 .page-frame>#telemetry{height:100%;min-height:0}
@@ -13,3 +13,34 @@ body{padding-bottom:0}
 #navigationDialog h2{font-size:20px;margin:0 0 18px}
 #navigationDialog a,#navigationDialog button{box-sizing:border-box;display:block;width:100%;padding:12px;margin-top:10px;text-align:center;border-radius:10px;color:#fff;text-decoration:none;background:#168ff2;font:inherit;font-weight:700}
 #navigationDialog button{background:#303e4c}
+
+/* Home concept: two presentation-only rows, docked below the temperature strip. */
+#telemetry{--home-gap:10px}
+#telemetry .energy{gap:var(--home-gap)}
+#telemetry .energy article{padding:7px 12px;border-radius:13px}
+#telemetry .amount{margin:5px 0 3px;gap:8px}
+#telemetry .amount b{font-size:32px;transform:none}
+#telemetry .amount img{height:25px}
+#telemetry .range{font-size:17px;margin:4px 0 7px}
+#telemetry .bar{height:9px}
+#telemetry .temperatures{margin-top:var(--home-gap);padding:5px 8px;border:1px solid #394f60;border-radius:12px;direction:ltr}
+#telemetry .temperatures>span{direction:ltr}
+.home-shortcuts{flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--home-gap);direction:rtl;margin-top:var(--home-gap)}
+/* Every icon file is 256 square; every instance uses this same square slot. */
+.home-shortcut{height:70px;padding:5px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:linear-gradient(180deg,#25445f,#18324b);border:1px solid #4279a5;border-radius:18px;color:#f3f6fa;font:400 13px/17px VI,sans-serif;box-shadow:inset 0 1px 0 #ffffff12,0 3px 0 #09121d,0 4px 7px #00000038;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .12s ease,box-shadow .12s ease,background .12s ease,border-color .12s ease}
+.home-shortcut-icon{display:block;width:32px;height:32px;aspect-ratio:1;object-fit:contain;flex:none}
+.home-shortcut-label{min-height:17px;white-space:nowrap;font-size:11px;line-height:17px}
+@media(max-width:370px){.home-shortcut-label{font-size:10px}}
+
+.home-shortcut:active{transform:translateY(2px);background:linear-gradient(180deg,#315c7d,#234563);border-color:#69a9dc;box-shadow:inset 0 2px 4px #00000038,0 1px 0 #09121d}
+.home-shortcut:focus-visible{outline:2px solid #83c8ff;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.home-shortcut{transition:none}}
+
+.home-shortcut.is-blocked{background:linear-gradient(180deg,#333d47,#26313a);border-color:#56616c;box-shadow:inset 0 1px 0 #ffffff0a,0 3px 0 #09121d;color:#a4adb6}
+.home-shortcut.is-blocked img{opacity:.48}
+.home-shortcut.is-running img{animation:charge-blink 1.4s ease-in-out infinite}
+.shortcut-dialog{width:calc(100% - 48px);max-width:345px;border:1px solid #526d80;border-radius:22px;background:#1b2c3b;color:#f3f6fa;padding:24px;text-align:center;box-shadow:0 16px 48px #0006}
+.shortcut-dialog::backdrop{background:#000b}
+.shortcut-dialog h2{font-size:20px;margin:0 0 16px}
+.shortcut-dialog p{font-size:15px;line-height:1.9;margin:0 0 24px}
+.shortcut-dialog button{width:100%;border-radius:12px;background:#168ff2;font-weight:700}
