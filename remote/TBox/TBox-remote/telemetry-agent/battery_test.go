@@ -15,28 +15,30 @@ func TestBatteryRequestGates(tst *testing.T) {
 	now := int64(100000)
 	pct := 80
 	enabled := true
-	snap := &t.Snapshot{Values: map[string]any{"charging": false, "chargeComplete": false, "chargeConnected": false}, FieldTimes: map[string]int64{"charging": now, "chargeComplete": now, "chargeConnected": now}}
+	snap := &t.Snapshot{Values: map[string]any{"charging": false, "chargeComplete": false, "chargeConnected": false, "chargeAcState": float64(0), "chargeDcState": float64(0), "chargeBmsState": float64(1)}, FieldTimes: map[string]int64{"charging": now, "chargeComplete": now, "chargeConnected": now}}
+	for k := range snap.Values {
+		snap.FieldTimes[k] = now
+	}
 	req := t.Request{Action: "limit", Percent: &pct}
 	if got := batteryRequestStatus(req, snap, now); got != "eligible" {
 		tst.Fatal(got)
 	}
 	snap.Values["charging"] = true
-	if got := batteryRequestStatus(req, snap, now); got != "state_blocked" {
-		tst.Fatal(got)
-	}
-	snap.Values["charging"] = false
-	snap.Values["chargeComplete"] = true
-	if got := batteryRequestStatus(req, snap, now); got != "state_blocked" {
-		tst.Fatal(got)
-	}
-	snap.Values["chargeComplete"] = false
 	snap.Values["chargeConnected"] = true
+	snap.Values["chargeComplete"] = true
+	if got := batteryRequestStatus(req, snap, now); got != "eligible" {
+		tst.Fatal("OEM allows limit while charging/full", got)
+	}
 	req = t.Request{Action: "schedule", Enabled: &enabled, Start: "23:00", End: "07:00"}
+	if got := batteryRequestStatus(req, snap, now); got != "eligible" {
+		tst.Fatal("connector alone must not block", got)
+	}
+	snap.Values["chargeAcState"] = float64(3)
 	if got := batteryRequestStatus(req, snap, now); got != "state_blocked" {
 		tst.Fatal(got)
 	}
-	snap.Values["chargeConnected"] = false
-	snap.FieldTimes["charging"] = now - 30001
+	snap.Values["chargeAcState"] = float64(0)
+	snap.FieldTimes["chargeBmsState"] = now - 30001
 	if got := batteryRequestStatus(req, snap, now); got != "data_unavailable" {
 		tst.Fatal(got)
 	}
@@ -101,7 +103,7 @@ func TestEncryptedBatteryDispatch(tst *testing.T) {
 	store.State.RemoteAccess = true
 	store.State.Expires = time.Now().Add(time.Hour).Unix()
 	now := time.Now().UnixMilli()
-	snap := t.Snapshot{ObservedAt: now, Values: map[string]any{"charging": false, "chargeComplete": false, "chargeConnected": false, "chargeLimit": 80, "chargeScheduled": false, "chargeCurrentLimit": 32, "chargeForm": 1}, FieldTimes: map[string]int64{}}
+	snap := t.Snapshot{ObservedAt: now, Values: map[string]any{"charging": false, "chargeComplete": false, "chargeConnected": false, "chargeLimit": 80, "chargeScheduled": false, "chargeCurrentLimit": 32, "chargeForm": 1, "chargeAcState": 0, "chargeDcState": 0, "chargeBmsState": 1}, FieldTimes: map[string]int64{}}
 	for k := range snap.Values {
 		snap.FieldTimes[k] = now
 	}
@@ -140,13 +142,48 @@ func TestEncryptedBatteryDispatch(tst *testing.T) {
 	save()
 	reply, err = svc.handle(request())
 	t.Open(key, reply, "reply", &r)
-	if err != nil || r.Status != "state_blocked" || calls != 1 {
-		tst.Fatal("complete must block", r, err)
+	if err != nil || r.Status != "accepted" || calls != 2 {
+		tst.Fatal("complete must allow SOC limit", r, err)
 	}
 	store.State.RemoteAccess = false
 	reply, err = svc.handle(request())
 	t.Open(key, reply, "reply", &r)
-	if err != nil || r.Status != "subscription_expired" || calls != 1 {
+	if err != nil || r.Status != "subscription_expired" || calls != 2 {
 		tst.Fatal("subscription must block", r, err)
+	}
+}
+
+func TestBatteryOEMStateMatrix(tst *testing.T) {
+	now := int64(100000)
+	pct := 80
+	enabled := true
+	for ac := 0; ac <= 7; ac++ {
+		for dc := 0; dc <= 7; dc++ {
+			for bms := 0; bms <= 9; bms++ {
+				for _, connected := range []bool{false, true} {
+					for _, charging := range []bool{false, true} {
+						for _, complete := range []bool{false, true} {
+							v := &t.Snapshot{Values: map[string]any{"charging": charging, "chargeComplete": complete, "chargeConnected": connected, "chargeAcState": float64(ac), "chargeDcState": float64(dc), "chargeBmsState": float64(bms)}, FieldTimes: map[string]int64{}}
+							for k := range v.Values {
+								v.FieldTimes[k] = now
+							}
+							for _, action := range []string{"limit", "schedule"} {
+								blocked := false
+								if action == "schedule" {
+									blocked = ac == 3 || dc == 3 || bms == 9
+								}
+								expected := "eligible"
+								if blocked {
+									expected = "state_blocked"
+								}
+								if got := batteryRequestStatus(t.Request{Action: action, Percent: &pct, Enabled: &enabled, Start: "23:00", End: "07:00"}, v, now); got != expected {
+									tst.Fatalf("%s ac=%d dc=%d bms=%d connected=%v charging=%v complete=%v: %s != %s", action, ac, dc, bms, connected, charging, complete, got, expected)
+								}
+							}
+						}
+					}
+				}
+			}
+		}
 	}
 }

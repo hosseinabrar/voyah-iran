@@ -230,3 +230,158 @@ Rebuilt shared ARM64 agent/collector and macOS ARM64/x64 + Windows x64 installer
 Verified all22 payload checksums and94 staged web asset hashes. Updated deploy
 script to create new asset subdirectories before SFTP upload. No live TBox
 installation in this step; new home availability requires updated TBox payload.
+
+2026-11-24 — الزام کانسپت تهویه از مالک:
+قبل از هر imagegen کانسپت ریموت، اسکرین‌شات اجرای فعلی اپ را رفرنس بده؛
+هدر بدون لوگو/نام برند، عنوان صفحه در جای فعلی عنوان، نه زیر آنلاین.
+تهویه از تصاویر واقعی و فریم‌های انیمیشن کارت‌های لانچر شاگرد استفاده کند؛
+صندلی/داشبورد تازه اختراع نشود. انیمیشن گرمکن/سردکن و جریان هوا بازاستفاده شود.
+دو وضعیت شمارش مشخص: زمان باقی‌مانده تا توقف خودکار برای اجرای فعال، و زمان
+باقی‌مانده تا روشن شدن برای برنامه ثبت‌شده. زمان از deadline تی‌باکس، نه بازشدن
+صفحه؛ نتیجه واقعی فرمان و زمان‌بندی باید جدا تایید شوند. فعلاً مرحله کانسپت.
+
+2026-11-24 — پیاده‌سازی تب تهویه (سورس؛ هنوز روی خودرو نصب/تست نشده):
+تب کنترل در ناوبری با تهویه جایگزین و میانبر خانه متصل شد. climate.js مستقل
+از کارت لانچر است اما تصاویر/آیکون‌ها/تمام فریم‌های باد دقیقاً از passenger
+بازتولید lossless شده‌اند؛ ماساژ اضافه نشده. هدر مشترک و چیدمان آیفون حفظ شد.
+فرمان‌ها از همان کانال رمزگذاری و شناسه ضدتکرار به TBox می‌روند. کنترل‌ها
+optimistic مستقل هستند؛ تأیید صرفاً با fieldTimes جدید و مقدار CAN مطابق،
+بازگشت به آخرین وضعیت دریافتی پس از10ثانیه، بدون ارسال مجدد. داده کهنه برای
+ارسال فرمان کافی نیست. FIFO محدود8 فرمان، مهلت شروع صف8ثانیه؛ CAN سریال.
+مدت10..60 گام5؛ مدت فقط در حالت روشن، شروع زمان‌بندی فقط خاموش. لغو قرمز
+فقط برنامه را حذف می‌کند. deadline ماندگار از TBox؛ شمارش از بازشدن صفحه نیست.
+این صفحه برای پروفایل hash-matched VT-C پیاده شد. بسته نصب بازسازی نشده؛
+قبل تست خودرو باید agent/collector/helper جدید در بسته مشترک بازسازی شوند.
+رندرها: parent work/remote-climate-20261124، داده نمونه؛ تست مرورگر و یونیت
+جای تست عملگرها، ثبت RTC روی ماشین و تأیید پارامتر دما را نمی‌گیرند.
+
+2026-11-24 — اصلاح وفاداری چیدمان تهویه پس از بازخورد مالک:
+مرجع exec-324256fa: دما بلافاصله زیر هدر، سپس تهویه کابین، صندلی‌ها و
+دو ردیف افقی مدت/زمان‌بندی؛ دکمه تنظیم/لغو در انتهای راست. کارت‌ها تمام
+عرض محتوای صفحه؛ scale سراسری صفحه تهویه حذف شد چون حاشیه جانبی اضافه
+می‌ساخت. تناسب عمودی با flex انجام می‌شود. تغییر منطق فرمان در این اصلاح نیست.
+2026-11-24 — تغییر بعدی مالک: ردیف‌های زمان RTL، جمع‌شدن فاصله‌های صندلی،
+عنوان کابین راست، ردیف پایین از راست power/AC/temp با آیکون‌های اصلی لانچر.
+A/C فقط نمایش خاکستری با پیام عدم دسترسی؛ فرمان مستقل کمپرسور در مسیر
+VT-C اثبات نشده و به سرمایش سریع متصل نشد. بخارزدایی در انتهای ردیف حفظ شد.
+2026-11-24 — درخواست صریح بعدی مالک: A/C فعلاً همان سرمایش وان‌تاچ باشد.
+کلید A/C به900:6 (power_on,cool_start) و900:5 (cool_stop) وصل شد، بدون
+باندل صندلی یا power_off. بازخورد AC_OneTouchCoolSts با نام hvacCool؛ همان
+تأیید telemetry و rollback مستقل. ردیف RTL power/AC/glass/temp، پس‌زمینه
+اصلی air_bg_operation به‌صورت یک‌تکه، مثبت/منفی متنی قبلی حفظ شد. خط صندلی
+همان35x1 واحد از عرض556 لانچر و رنگ#22bfc9de است. تست خودرو هنوز انجام نشده.
+2026-11-24 — اصلاح ردیف کنترل تهویه: دما و مثبت/منفی یک گروه فشرده چپ‌چین؛
+سه کلید دیگر گروه راست. دو پس‌زمینه جدا از air_bg_operation اصلی با برش
+گوشه‌های ثابت، بدون کشیدگی افقی گردی گوشه‌ها. منطق فرمان تغییری نکرد.
+2026-11-24 — تنظیمات ظریف تهویه: دما با°C و تراز مرکزی، مربع‌های مثبت/منفی
+10درصد کوچک‌تر؛ عنوان صندلی‌ها روی مرکز پشت‌سری با رنگ20درصد تیره‌تر؛
+فاصله‌های عمودی صندلی فشرده شد. بخارزدایی اصلاح تراز نوری دارد. ساعت تنظیم
+هم‌فونت شمارش معکوس است؛ نشانگر ساعت مرورگر با calendar.png موجود جایگزین
+شد و ورودی بومی time حفظ شد. تست مرورگر393x852 پاس شد؛ منطق فرمان ثابت است.
+2026-11-24 — دما: عرض جای عدد به66px قبلی برگشت و فونت°C کوچک شد.
+پس‌زمینه‌های کنترل به28px ارتفاع نزدیک نسبت55/770 لانچر برگشتند. دو کارت
+زمان اکنون grid مشترک عنوان/آیکون/مقدار و دکمه دارند؛ هر دو مقدار108px،
+ارتفاع32px و فونت22px. آیکون ساعت برای مدت و تقویم برای برنامه همواره حفظ
+می‌شوند، حتی هنگام شمارش. رندر مرورگر و بررسی بدون اسکرول پاس شد.
+2026-11-24 — اصل معماری UI در AGENTS.md ثبت شد؛ CSS تهویه یکپارچه و overrideهای
+انباشته حذف شدند. تایمرها از چپ action/value/icon با gapمشترک8px و مقدار با
+عرض ذاتی هستند؛ نمایش زمان ورودی همان تایپوگرافی output است و time picker
+بومی روی آن حفظ می‌شود. دما18px (10درصد کاهش)، پس‌زمینه متناسب با محتوا.
+اندازه قبلی28px تخمین بود و اصلاح شد: مبنا در PassengerClimateView.kt گروه
+215x50، ضریب1.1، scaleX=width/770، scaleY=height/370. گروه سه کلید در رندر
+393x852 برابر112.656x23.484px شد؛ انتظار112.721x23.486 (گردکردن مرورگر).
+آزمون مرورگر این فرمول را کنترل می‌کند. پس‌زمینه اصل OEM همانند drawBitmap
+لانچر روی bounds رسم می‌شود. عرض گروه دما طبق درخواست مالک محتوامحور است؛
+همسانی عرض ثابت گروه OEM برای این گروه ادعا نمی‌شود. بدون تغییر فرمان‌ها.
+
+اصلاح بصری تهویه — 2026-11-24:
+فاصله مشترک زمان/آیکون/دکمه 5px؛ فونت دما 17.1px و مربع‌های +/- برابر21.87px.
+پس‌زمینه دو گروه کنترل با pseudo-element مستقل 10٪ بزرگ‌تر از حدود گروه است؛ محتوا همچنان اندازه ذاتی دارد.
+سه آیکون عملیات 15٪ بزرگ‌تر؛ شکل و مرکز هر دو استیت از همان آیکون OEM خاموش ساخته می‌شود، حالت فعال فقط آبی و نشانگر نارنجی اصلی اضافه می‌کند. تست مرورگر ثابت بودن bounds و بررسی alpha ثابت بودن خود شکل را تأیید می‌کند.
+فاصله جفت آیکون صندلی 7px؛ با padding جبرانی8px آیکون بیرونی هر طرف ثابت می‌ماند.
+
+تنظیم دما اسکرولی — 2026-11-24:
+طبق اصلاح مالک کنترل +/- حذف شد. climate-temperature.js هندسه wheel لانچر PassengerClimateView (step56، baseline171، سایز32..48.3 و کسر46٪) را در سمت چپ کارت رسم می‌کند. محدوده مجاز ریموت17.5..32.5 حفظ شده است؛ پس از رهاسازی/توقف اسکرول مقدار نیم‌درجه‌ای ارسال می‌شود، با همان optimistic state و rollback موجود. گروه سه دکمه وسط کارت و16px بالاتر از کف قرار گرفته است. تست مرورگر ارسال900:2 باtemperature24 و ثابت بودن جای آیکون‌ها را پوشش می‌دهد؛ تست روی ماشین انجام نشده است.
+اصلاح نهایی محل کنترل‌های صندلی: فاصله جفت‌ها2px (5px کمتر)، آیکون داخلی هر جفت به سمت آیکون خارجی حرکت کرده و کل هر جفت10px به سمت بیرون منتقل شده است. جداکننده روی والد مرکزی ثابت است. اسکرول دما10px از چپ کارت فاصله دارد.
+تطبیق تایپوگرافی اسکرول دما: Arial اشتباه بود؛ همان فایل Roboto-Regular.ttf لانچر (برابری بایتی بررسی شد) با نام کامل LauncherClimate بدون محدودیت unicode-range استفاده می‌شود. اعشار46٪ عدد اصلی، ℃ سایز24.8 با offset76 و baseline مشترک171 مطابق PassengerClimateView؛ clip اعشار و بارگذاری فونت قبل از بازترسیم رعایت شد. canvas سه‌برابر برای وضوح رندر آیفون. برچسب راننده5px به چپ منتقل شد.
+
+استایل کارت‌های همه صفحات — 2026-11-24:
+مرجع: PassengerSeatsView.onDraw با canvas556 و radius16 و فایل اصلی passenger/baked/seats-dark.png. ابزار prepare-card-artwork.py نسخه WebP lossless همان پیکسل‌ها را تولید می‌کند؛ گرادیان و روشنایی پایینی بازطراحی نشده‌اند. cards.css مالک مشترک ظاهر کارت‌های اطلاعاتی و دیالوگ‌هاست و CSS هر صفحه فقط چیدمان اختصاصی را نگه می‌دارد. تصویر سطح به ابعاد هر کارت کشیده می‌شود؛ شعاع16/556 نسبت به عرض صفحه تطبیق می‌یابد. کارت کابین به‌مانند خود لانچر سطح اختصاصی climate-dark را حفظ می‌کند. دکمه‌های عملیاتی و فیلدهای ورودی کارت اطلاعاتی نیستند و حالت‌های عملکردی/رنگ هشدارشان حفظ می‌شود.
+تأیید: cards-browser.cjs هر پنج تب + جزئیات/نوشتن/مسدودی پیام را در393×852 DPR3 با داده نمونه رندر می‌کند؛ برابری سطح و شعاع کارت‌ها، بدون overflow، بدون خطای JS. نقشه فقط در harness آزمایشی است و سرویس واقعی نقشه تغییر نکرده. خروجی work/remote-launcher-cards-20261124 زیر والد پروژه. انتشار/بیلد/تست خودرو انجام نشده.
+رندرهای تحویلی از این پس با موکاپ آیفون ارسالی مالک و بیرون سفید: ابزار remote/tools/render-phone-mockup.cjs، ورودی screenshot واقعی کد و خروجیPNG. اصل قاب در ../work/render-frames/iphone-user-frame.png نگهداری می‌شود. نوار وضعیت و home indicator فقط در موکاپ شبیه‌سازی می‌شوند؛ داخل برنامه اضافه نشده‌اند.
+کارت‌های تایمر و زمان‌بندی در حالت بدون deadline فقط عنوان، آیکون و تنظیم دارند؛ زمان انتخابی داخل climateTimerDialog مشترک با دکمه‌های تنظیم/بیخیال است. بازکردن و ویرایش درخواست نمی‌فرستد؛ ثبت فقط با تأیید پاپ‌آپ، همراه با بازبینی شرط برق تهویه و تازگی داده انجام می‌شود. حالت فعال countdown/لغو را حفظ می‌کند. تست مرورگر bounds10..60، عدم ارسال در بازکردن، ساعت23:30، ثبت/لغو و guardها پاس شد. رندرهای موکاپ در work/remote-climate-20261124/timer-dialogs-board.png.
+پاپ‌آپ‌های زمان از number-wheel.js مشترک با scroll-snap، لمس/اسکرول/کیبورد استفاده می‌کنند: تایمر10..60 step5، ساعت00..23، دقیقه00..59؛ نمایش انگلیسی دورقمی زمان. عدد منتخب48.3 و همسایه32 با فونت اصلی لانچر، واحد دقیقه22.218 یعنی46٪ عدد. عنوان راست‌چین و آیکون متناسب سمت راست آن. تأیید مقدار نزدیک‌ترین ردیف را می‌فرستد؛ بیخیال پیش‌نویس را ذخیره/ارسال نمی‌کند. تست حدود، افزایش پنج‌تایی و ارسال23:30 و آیکون مخصوص هر پنجره پاس شد.
+هماهنگی دکمه‌های تهویه: button.climate-action مرجع واحد تنظیم/بیخیال/باشه در کارت و پاپ‌آپ است:64×32، فونت VI70013px، radius10 و آبی یکسان. قواعد اختصاصی بزرگی دکمه پاپ‌آپ حذف شد. واحد دقیقه با RTL گروه در چپ عدد قرار دارد. تست computed style برابری فونت/ابعاد/radius و موقعیت واحد پاس شد.
+اصلاح صریح مالک: یکسان‌سازی استایل دکمه به معنی تغییر ابعاد یا محل آن نیست. پاپ‌آپ‌ها دو دکمه هم‌عرض پرکننده ردیف با ارتفاع42px دارند، مطابق قبل؛ مثبت آبی، منفی خاکستری. فقط فونت13px VI700 و radius10 مشترک است. قاعده64×32 فقط ابعاد دکمه کارت است، نه پاپ‌آپ. این اصلاح جایگزین توضیح قبلی یکسان‌سازی ابعاد همه دکمه‌هاست.
+2026-11-24 — چهار میانبر نمایشی شیشه/سانروف زیر اسکجول، با createShortcut و کلاس مشترک home-shortcut اضافه شد. فعلاً فقط چیدمان و حالت نمایش است و ارسال فرمان جدید وصل نشده. ابعاد دکمه84.75×70 در viewport393×852، فاصله افقی10px؛ کارت صندلی از shrink محافظت شد تا اضافه شدن ردیف اندازه اجزای قبلی را تغییر ندهد. پایین ردیف764.02 و شروع تب‌ها756 است:8.02px هم‌پوشانی، عمداً طبق درخواست مالک با کوچک‌سازی جبران نشد. رندر work/remote-climate-20261124/climate-four-shortcuts-phone.png.
+2026-11-24 — به درخواست مالک فاصله همه کارت‌های تهویه و ردیف کنترل5px شد؛ ابعاد کارت‌ها/دکمه‌ها ثابت. override فاصله7px در ارتفاع کوتاه حذف شد تا توکن مشترک حفظ شود. مرورگر393×852: پنج فاصله دقیقاً5px، پایین دکمه744.02 و شروع تب756؛ حدود12px فاصله بدون هم‌پوشانی. صندلی369×220.52 و دکمه84.75×70 حفظ شد. رندر climate-uniform-gaps-phone.png.
+2026-11-24 — آیکون‌های زمان راست عنوان و انتهای راست کارت؛ ساعت و تقویم SVG با محدوده بصری2..22، قاب24×24 و stroke1.8 در کارت و پاپ‌آپ. ردیف میانبرها با ResizeObserver در فضای بین پایین اسکجول و بالای تب‌ها وسط می‌شود؛ بدون تغییر کارت‌ها، فاصله دو طرف8.49px در393×852. ترتیب RTL: تهویه شیشه، بازکردن شیشه، تهویه سانروف، بازکردن سانروف. دو SVG پنجره با قاب مشترک، باز کامل سه باد و سطح شیشه پایین؛ تهویه دو باد کوچک و حدود30٪ بسته‌تر. سانروف کامل همان فایل قبلی، نسخه تهویه پوشاندن نیمه پایین دهانه در SVG دارای artwork اصلی جاسازی‌شده. createShortcut پسوندهای SVG/PNG را پشتیبانی می‌کند؛ آیکون‌های قبلی صفحه اصلی تغییر نکرده‌اند. تست مرورگر تهویه، پاپ‌آپ‌ها و برابری فاصله‌های ردیف پاس شد. این چهار دکمه هنوز نمایشی‌اند.
+2026-11-24 — اصلاح آیکون‌ها پس از رد بازطراحی: SVGهای جدید پنجره/سانروف حذف شدند. prepare-climate-shortcut-variants.py از فایل‌های PNG تأییدشده دو حالت تولید می‌کند؛ قاب پنجره و فاصله شیشه از قاب حفظ، سطح شیشه باز کامل پایین و تهویه بالاتر، موج‌ها از خود فایل اصلی برداشته شده‌اند. سانروف باز همان اصل؛ تهویه دهانه نصف و تمام خطوط بازتاب اصلی بدون تغییر باقی است. ابعاد256×256 و کادر نمایش32×32 مشترک. چیدمان/اندازه کارت‌ها و ترتیب دکمه‌ها تغییر نکرد. رندر climate-original-style-icons-phone.png؛ ارسال فرمان این ردیف هنوز وصل نشده است.
+2026-11-25 — Home polish and telemetry correction:
+Header RTL: lock/state at right, shared connection/time left; labels خواب/بیدار/آماده حرکت.
+Home order RTL: unlock, hazard5:1, find1:2, power1:241 / trunk11:1(or0), window8:2(or0), roof9:2(or0), climate navigation. Home reuses assets/shortcuts/windows-vent.png and sunroof-vent.png used on climate; user-edited PNGs preserved.
+Battery/fuel <20 orange, <10 red, >=20 normal, number/icon/bar all affected; no new warning UI added.
+Charge UI requires chargeConnected===true (ports, card, battery view). Collector combines BMS charge state with fresh valid vcu_chargePortIsConnected; regeneration while unplugged no longer external charging. Dependency timestamp is oldest source; unknown/stale connector does not fabricate charging.
+Window position BCM_*WindowHorizontalSts0..100 overrides status when at least as fresh:0 closed,10 vent,any other positive open. Sunroof OEM DFVehicleState enums0 tilt,3 closed,1/2/4/5/6 open (includes partial/anti-pinch),7 unknown. Same normalized states drive warnings and close shortcut selection.
+Verified: collector Go tests including partial positions1/50/99, regen unplugged, stale data; home browser ordering, blocked reasons, climate navigation; port precedence and missing connector; mock low-battery/fuel and partial-window UI.
+NOT BUILT/DEPLOYED/INSTALLED. Vehicle confirmation pending.
+Range preference UNRESOLVED: OEM X ChargeFragment.updateOdometer reads InstrumentClusterManager/ClusterState.REMAIN_MILE_TYPE (1 real,3 WLTC,else standard). Current custom-C can-in.xml exposes vcu_remainingMileage, vcu_remainingMileageReal, IC_OilRemainingMileage, ic_RemainingMileage but not this selection. Archived window-before sample gives117/105/586/1023 respectively;1023 invalid, so do not substitute ic_RemainingMileage for EV. Added batteryRangeReal/clusterRange diagnostic telemetry, preserved existing displayed ranges until selection and both fuel variants are verified. Need capture CAN while owner toggles cluster range mode; do not invent fuel conversion.
+Warning candidates: hvacOn, hvacDefrost, driver/passengerHeat already decoded and available; bcm_pepsKeyInCarInd exists in custom-C DBC (added keyInCar telemetry only, interpretation needs physical check). No verified phone-left-on-wireless-charger indication found in current TBox DBC. ICM_ForgetPowOffRem and BCM_PowerHoldModewarning exist but no confirmed UI interpretation yet.
+Evidence under parent work/launcher-control-oem-x/smali_classes2/com/qinggan/{canbus/DFVehicleState.smali,app/vehiclesetting/fragments/charge/ChargeFragment.smali}; custom-C DBC parent work/tbox-firmware-audit/voyah-tweaks-2.2.2vtr1.9/extracted/appfwk.ubi/etc/vns/dbc/can-in.xml. Renders work/remote-home-polish-20261125.
+2026-11-25 — Owner-requested confirmations and HVAC warning:
+One shared marker at windshield center for hvacOn OR hvacDefrost OR either seat heat/vent>0, caption تهویه روشن; normal ready-state white vs non-ready orange follows existing marker styling. No individual extra HVAC markers.
+command-confirmation.js provides a single local dialog:1:241 titleاخطار/red triangle, red execute disabled10s;10:0 central unlock blue execute disabled5s;11:1 trunk opening blue execute no delay. Exact owner supplied text; negativeبیخیال grey. Countdown uses performance.now deadline, never auto-submits. Cancel/Escape/close sends nothing, reopening starts fresh; click execute rechecks command identity, connectivity, freshness and OEM availability. Close/lock opposite actions unaffected. Shared42px buttons and launcher dialog surface preserved.
+Browser tests passed: no send during delay/after automatic zero/cancel, unlock5s and power10s gating, stale revalidation, one confirmed trunk send, HVAC marker from defrost only; existing shortcut navigation/guard tests passed. Renders parent work/remote-confirmations-20261125. No build/deploy/vehicle operation performed.
+
+2026-11-25 — Header/dialog optical alignment: shared connection row height24px matches lock; online text raised2px, dot centered without separate offset. Confirmation title icons share25px box raised2px; trunk/unlock reuse existing shortcut PNG before RTL title. Browser renders inspected under work/remote-confirmations-aligned-20261125.
+
+2026-11-25 — Headlight render smoothing: original220x240 sprite retained; shared beam image filter blur(1.5px) suppresses raster grain/striping. No changes to dimensions, placement, scale, opacity or fade mask. Browser comparison verifies identical computed geometry/opacity/transforms/masks and no page errors; visually inspected393x852 DPR3. Evidence work/remote-headlight-smooth-20261125. No deployment.
+
+2026-11-25 battery polish: header raised; green/red cells only, gun-connected charging pulses top filled cell, static bolt hidden otherwise; four-wheel schedule popup reuses climate numberWheel. See README-battery.txt for failed charging-settings audit: raw one-shot0x7e is not OEM reservecontrol persistence/RTC; precise Tweaks route and vehicle fix remain unverified. Diagnostic logs enhanced; no deployment/build.
+
+2026-11-25 — Shared spacing referenced to climate at393x852/DPR3: card gap5px; climate control clearance measured8.492px, shared home design token8.5px. Home top/bottom clearance8.5, row gap5 (was10), horizontal gap10 unchanged. Energy-to-temperature5px. Actual nav/frame separation measured by viewport fit; remaining scene height291->304 automatically scales stage0.646667->0.675556 (~4.47% larger), not arbitrary per-piece sizing. Battery vertical card gaps5, top-packed; empty notice removed from layout. Browser computed measurements asserted; renders parent work/remote-spacing-20261125. No build/deploy.
+
+2026-11-25 Battery OEM policy correction: owner explicitly revoked stricter product
+inhibitors. SOC adjustment remains available during charging/full; schedule blocked
+only by raw AC3/DC3/BMS9, not connector alone. Both phone and agent updated; collector
+adds raw state fields. See README-battery.txt final audit, including 2500ms transient
+cooldown, transport freshness gates and command-executor limitation. Older notes
+requiring limit lock while charging/full are superseded. Disabled controls use grey
+visuals without altering layout. Native tests/build/install remain owner-run.
+
+2026-11-25 Climate rules: source changes in climate.js, climate.go/climate_timer.go,
+control_schedule.go/control_rtc.go and climate_commands.py/control_engine.py. Follow
+SECURITY.txt final climate rule revision for full contract. Runtime may be armed
+before activity and starts from actual fresh CAN feedback. Schedules persist desired
+seat levels separately from physical state; pending seats have no canvas effects.
+Temperature/seat changes wait4s after last edit. Power<=24 one-touch cool,>24 heat;
+A/C unavailable while off; defrost starts AC without cooling if initially off.
+Windows/roof vent and full-open buttons have separate close-state transitions.
+Render fixtures: parent work/remote-climate-rules-20261125. No deployment/build.
+
+2026-11-25 Climate battery floor: strict SOC<20 blocks activation, never off/cancel.
+Recheck at actual scheduled/native execution; include battery in climate telemetry.
+Waiting card includes selected minutes. Flow diagrams in climate-flow.mmd and
+climate-timers-flow.mmd; workflow limits and OEM window/ambient prerequisites in
+SECURITY.txt. No claim of live vehicle validation or deployment.
+
+Seat schedule indication (2026-11-25): each seat with a nonzero planned heat/vent level shows the shared yellow schedule calendar with “زمان‌بندی شده” underneath, in the seat controls row, on the inner side toward the central divider. Each seat has a centered three-item group (vent, heat, schedule; mirrored on the passenger side). Hidden schedule indicators reserve their slot to prevent controls jumping. Unselected seats have no badge; the badge disappears when the schedule stops being pending. Selected level icons remain, while pending seat artwork has no heat/air effect. The caption uses existing space without resizing cards.
+Seat schedule compact spacing: caption 7.2px (−10%), calendar 19px (−5%), group inner clearance 5px from divider. The schedule slot remains reserved when hidden, keeping heat/vent controls stable between states.
+Final seat badge placement: each three-item group moves outward 10px; the calendar and caption move down 5px together. Hidden badge explicitly retains flex layout (overrides global hidden display rule) and uses visibility:hidden. Browser regression asserts identical x/y of all four seat buttons before and after scheduling.
+
+Seat badge final adjustment: groups now offset outward 5px (5px closer to center); badge offset down 3px (2px higher). Hidden slot retention unchanged.
+
+Climate card flow: temperatures → start schedule → runtime → cabin HVAC → seats → shortcuts. DOM order follows visual order. Shortcut alignment derives from its preceding card, not a specific timer ID; card dimensions and gaps unchanged.
+
+Security polish: header/title and first-card top match climate; camera card/title removed. Three camera actions reuse home-shortcut styles and four-column button width, centered at the bottom with shared shortcut clearance. Security uses viewport flex layout without whole-panel scaling; capture IDs and behavior preserved.
+
+2026-11-25 — بررسی منبع عکس cloudlink:
+دیس‌اسمبلی فایل تی‌باکس توییکس نشان داد مسیر dcvp_send_data دادهٔ GVariant را
+ارسال می‌کند؛ نام media_upload به‌تنهایی اثبات انتقال JPEG نیست. پیام نتیجه
+فیلد file_url دارد ولی تابع نتیجهٔ بررسی‌شده آن را پر نمی‌کند. savePackageToFile
+ثبت لاگ بسته‌ها به صورت هگز است. منبع واقعی عکس هنوز پیدا نشده و مسیر دریافت
+عکس نباید کامل اعلام شود. جزئیات و آدرس توابع در SECURITY.txt ثبت شد.
+
+2026-11-26 — مرجع بررسی cloudlink: work/security-media-trace-20261125/audit-20261126.txt در پوشهٔ والد؛ API داخلی شش متد و۲۸ سیگنال دارد. گالری وب توییکس برای پیش‌نمایش و نمایش بزرگ از یک API فایل استفاده می‌کند و متن حذف از سرور دارد؛ فرض دانلود فقط بعد از لمس عکس تأیید نمی‌شود. محل تولید/آپلود عکس همچنان اثبات نشده؛ تغییر مقصد cloudlink یا وابستگی به هدیونیت اعمال نشده است. جزئیات در SECURITY.txt.
+
+2026-11-26 — تب‌های پایین: مجموعهٔ آیکون و عنوان با align-items:flex-end از کف ناحیهٔ امن چیده می‌شود؛ فاصلهٔ اضافی5px زیر مجموعه حذف شد و safe-area-inset-bottom حفظ شد. ارتفاع نوار ثابت است. رندر393x852 با safe-area پایین34px.

@@ -1,3 +1,4 @@
+import {commandConfirmation} from './command-confirmation.js';
 import {setImage,setText} from './motion.js';
 
 export const shortcutReasons={
@@ -22,11 +23,11 @@ export function shortcutStates(v={}){
  const roofOpen=['open','vent'].includes(v.sunroof);
  return [
  [v.locked===false?'lock-closed':'lock-open',v.locked===false?'قفل کردن':'باز کردن',v.locked===false?'10:1':'10:0',['locked']],
- ['find','بوق و فلاشر','1:2',[]],['hazard','فلاشر','5:1',[]],
- [v.trunk===true?'trunk-closed':'trunk-open',v.trunk===true?'بستن صندوق':'باز کردن صندوق',v.trunk===true?'11:0':'11:1',['trunk']],
+ ['hazard','فلاشر','5:1',[]],['find','بوق و فلاشر','1:2',[]],
  ['power','روشن کردن','1:241',[]],
- [windowsOpen?'windows-closed':'windows-open',windowsOpen?'بستن شیشه‌ها':'تهویه شیشه‌ها',windowsOpen?'8:0':'8:2',['windowFL','windowFR','windowRL','windowRR']],
- [roofOpen?'sunroof-closed':'sunroof-open',roofOpen?'بستن سانروف':'تهویه سانروف',roofOpen?'9:0':'9:2',['sunroof']],
+ [v.trunk===true?'trunk-closed':'trunk-open',v.trunk===true?'بستن صندوق':'باز کردن صندوق',v.trunk===true?'11:0':'11:1',['trunk']],
+ [windowsOpen?'windows-closed':'windows-vent',windowsOpen?'بستن شیشه‌ها':'تهویه شیشه‌ها',windowsOpen?'8:0':'8:2',['windowFL','windowFR','windowRL','windowRR']],
+ [roofOpen?'sunroof-closed':'sunroof-vent',roofOpen?'بستن سانروف':'تهویه سانروف',roofOpen?'9:0':'9:2',['sunroof']],
  ['climate','تهویه',null,[]]
  ];
 }
@@ -41,13 +42,15 @@ export function shortcutBlock(snapshot,state,connected,busy,now=Date.now()){
  const entry=a.commands?.[state[2]];
  return entry?.available===true?'':entry?.reason||a.reason||'data_unavailable';
 }
-function createShortcut(onClick){
+export function createShortcut(onClick){
  const button=document.createElement('button');button.type='button';button.className='home-shortcut';
  const icon=document.createElement('img');icon.className='home-shortcut-icon';icon.alt='';icon.width=32;icon.height=32;
  const label=document.createElement('span');label.className='home-shortcut-label';button.append(icon,label);button.onclick=onClick;
- return {button,update(asset,caption,blocked,running){setImage(icon,`assets/shortcuts/${asset}.png`);setText(label,caption);button.classList.toggle('is-blocked',!!blocked);button.classList.toggle('is-running',running);button.setAttribute('aria-disabled',String(!!blocked));button.setAttribute('aria-busy',String(running))}};
+ return {button,update(asset,caption,blocked,running){setImage(icon,`assets/shortcuts/${asset.includes('.')?asset:asset+'.png'}`);setText(label,caption);button.classList.toggle('is-blocked',!!blocked);button.classList.toggle('is-running',running);button.setAttribute('aria-disabled',String(!!blocked));button.setAttribute('aria-busy',String(running))}};
 }
-export function setupHomeShortcuts(container,{getSnapshot=()=>null,isConnected=()=>false,send,onExpired=()=>{},onReply=()=>{},onRefresh=()=>{}}={}){
+export function setupHomeShortcuts(container,{getSnapshot=()=>null,isConnected=()=>false,send,onExpired=()=>{},onReply=()=>{},onRefresh=()=>{},onClimate=()=>{}}={}){
+ const confirmation=commandConfirmation();
+ let confirming=false;
  let busy=false,job=null,selected=null,polling=false,uncertain=false,startedAt=0;
  const dialog=document.createElement('dialog');dialog.className='shortcut-dialog';dialog.setAttribute('aria-labelledby','shortcutDialogTitle');dialog.setAttribute('aria-describedby','shortcutDialogMessage');
  const title=document.createElement('h2');title.id='shortcutDialogTitle';
@@ -59,8 +62,15 @@ export function setupHomeShortcuts(container,{getSnapshot=()=>null,isConnected=(
  function render(){const snapshot=getSnapshot();shortcutStates(snapshot?.values).forEach((state,index)=>{const blocked=shortcutBlock(snapshot,state,isConnected(),busy||job?.status==='running');items[index].update(state[0],state[1],blocked,selected===state[2]&&(busy||job?.status==='running'))})}
  function reply(r){if(r.status==='subscription_expired'){dialog.close();onExpired();return}onReply();if(r.control?.job){const next=r.control.job;if(uncertain&&(next.command!==selected||next.updatedAt<startedAt)){job=null;uncertain=false;updateDialog('unconfirmed');return}job=next;uncertain=false;updateDialog(job.reason||job.status)}else if(r.status==='not_found'){job=null;uncertain=false;updateDialog('unconfirmed')}else{updateDialog(r.reason||r.status)}}
  async function click(index){
-  const snapshot=getSnapshot(),state=shortcutStates(snapshot?.values)[index];if(!state[2])return;
+  if(confirming)return;
+  const snapshot=getSnapshot(),state=shortcutStates(snapshot?.values)[index];if(!state[2]){onClimate();return;}
   const blocked=shortcutBlock(snapshot,state,isConnected(),busy||job?.status==='running');if(blocked){show(state[1],blocked);return}
+  confirming=true;
+  const accepted=await confirmation.ask(state[2]);confirming=false;if(!accepted)return;
+  const current=getSnapshot(),currentState=shortcutStates(current?.values)[index];
+  if(currentState[2]!==state[2]){show(state[1],'already');return}
+  const reason=shortcutBlock(current,currentState,isConnected(),busy||job?.status==='running');
+  if(reason){show(state[1],reason);return}
   selected=state[2];startedAt=Date.now();busy=true;job=null;show(state[1],'running');render();
   try{reply(await send({kind:'vehicle-command',action:'start',command:selected,parameters:{}}))}
   catch{uncertain=true;job={status:'running'};updateDialog('unconfirmed')}

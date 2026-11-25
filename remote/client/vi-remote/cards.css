@@ -1,0 +1,12 @@
+/* PassengerSeatsView: logical canvas556px, clip radius16px. The shared
+   baked seats-dark surface includes the actual launcher bottom illumination.
+   Component files own layout; this sheet alone owns information-card skins. */
+:root{--launcher-card-radius:calc(min(100vw - 24px,470px) * 16 / 556);--launcher-card-surface:url(assets/launcher-card-dark.webp)}
+:is(#telemetry .energy article,#telemetry .temperatures,.battery-card,.climate-card,.security-card,.sms-row,.sms-full-message,#smsBlockedDialog,#securityPhotoDialog,#navigationDialog,#scheduleDialog,#climateDialog,.shortcut-dialog,#controlParametersDialog){
+ background:#202a42 var(--launcher-card-surface) center/100% 100% no-repeat;
+ border-color:transparent;
+ border-radius:var(--launcher-card-radius);
+ box-shadow:none;
+}
+/* Cabin artwork is also the original launcher surface, not a recolored mockup. */
+.climate-cabin{background:#101319}

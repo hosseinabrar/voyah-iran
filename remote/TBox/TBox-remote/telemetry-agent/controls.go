@@ -23,9 +23,12 @@ type controlJob struct {
 	owner     string
 }
 type controlState struct {
-	scheduled []scheduledControl
-	mu        sync.Mutex
-	job       *controlJob
+	climateResults map[string]controlJob
+	climateQueue   []climateIntent
+	climateWorker  bool
+	scheduled      []scheduledControl
+	mu             sync.Mutex
+	job            *controlJob
 }
 
 func nativeControl(ctx context.Context, input []byte, args ...string) map[string]any {
@@ -46,6 +49,9 @@ func nativeControl(ctx context.Context, input []byte, args ...string) map[string
 	return map[string]any{"status": "unconfirmed"}
 }
 func (s *service) executeControl(owner string, req t.Request) (string, map[string]any) {
+	if strings.HasPrefix(req.Action, "climate-") {
+		return s.climateControl(owner, req)
+	}
 	c := &s.controls
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -179,6 +185,12 @@ loop:
 	s.controls.mu.Lock()
 	defer s.controls.mu.Unlock()
 	status = s.completeControlSchedule(owner, req, status)
+	if strings.HasPrefix(req.Command, "900:") {
+		if s.controls.climateResults == nil {
+			s.controls.climateResults = map[string]controlJob{}
+		}
+		s.controls.climateResults[owner] = controlJob{ID: req.ID, Command: req.Command, Status: status, Reason: reason, UpdatedAt: time.Now().UnixMilli()}
+	}
 	if s.controls.job != nil && s.controls.job.ID == req.ID {
 		s.controls.job.Status = status
 		s.controls.job.Reason = reason

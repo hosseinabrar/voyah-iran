@@ -201,3 +201,9 @@ Both updated headunit app (number entry) and TBox payload (SMS wake) are needed.
 No vehicle installation, actuation or physical/deep-sleep test performed.
 
 2026-11-22 sleep failure investigation: owner reports SMS wake ~30s and stale-command failure. Live current CAN was fresh, not sleep evidence. Journal unavailable. Added bounded private agent.log + agent.log.1 (512KiB each), SMS acceptance/window/CAN ages and OEM wake reply logging; command failures report missing signal ages. Rebuilt and installed diagnostic payload; pairing retained. No speculative wake-mode change or actuation. Owner will test offline after shutdown and reconnect for log retrieval. Temporary runtime log override removed. Deep-sleep root cause still unconfirmed.
+
+2026-11-26 UI polish: messages title uses shared header top padding and27px/1.5 heading like security. Blocked-senders control flows beside title to avoid overlapping tabs. Inbox list uses shared card-stack-gap5px, including first row below tabs. Verified browser render393x852 with sample messages in owner phone frame; no native build.
+
+2026-11-26: blocked sender artwork shifted down5 CSSpx without moving hitbox. Vehicle tab now uses white vector tab-vehicle.svg inspired by owner front-view Voyah reference; active tint remains blue. Browser393x852 render in supplied phone frame, sample SMS.
+
+2026-11-26 vehicle tab: owner selected solid option3, approved wider proportions. Applied approved SVG; normalized viewBox to58x58 so58-unit artwork width matches climate alpha width256/256 in shared28px tab image frame. Browser render in phone mockup verified.

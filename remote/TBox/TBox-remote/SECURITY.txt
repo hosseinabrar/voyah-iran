@@ -455,3 +455,227 @@ regression passed. No ARM/Android/installer build, vehicle actuation, installati
 server publication or physical validation this stage. Existing installer payload
 checksums/binaries must be rebuilt before installing the changed helper/agent.
 Renders and mock logs: parent work/remote-home-actions-20261123.
+
+2026-11-23 — HVAC concept capability audit (offline, no actuation):
+Owner: cooling package must show seat ventilation, not glass defrost.
+Concept countdown was illustrative, not verified telemetry. No HVAC remaining-time
+feedback identified in inspected custom-C CAN definitions/current client path.
+TBOX_RemRunTime_Req is an outgoing duration setting, NOT remaining-time feedback.
+Legacy48/49 duration currently queues inverse stop command in control_schedule.go;
+a UI countdown could represent app-owned planned stop only, never ECU-reported
+remaining runtime. OEM cool_stop/heat_stop exist; physical stop not confirmed here.
+FL/FRSeatCool_Req and heat fields exist in VT dynamic AC path; UI levels/enums
+and combined physical operation remain unverified (see previous numeric-enum caveat).
+Do not claim fast-mode switch or every 0.5-degree setting works through legacy48/49
+merely because command80 supports dynamic fields. Owner confirmed heating1/cooling1,
+not every parameter, seat level or stop path. Concept must distinguish these scopes.
+
+2026-11-24 — Passenger launcher versus TBox climate capability audit:
+Owner confirms independent seat heating/ventilation and legacy49:1/48:1 physically
+worked; reported scheduling error despite cabin operation. Exact scheduling failure
+still needs device log; do not count all levels/stop paths as individually tested.
+PassengerClimateView exposes separate left/right temp, sync, fan0..7, airflow,
+recirculation, AC compressor toggle, power, auto, front/rear defrost.
+VT-C has generic33/52 AC sequences and80:0 power_on+ac_ctrl; not only one-touch.
+ac_ctrl exposes single remote temperature, on/off, rapid cool/heat, glass, seats,
+runtime. control_signal_mapping comments explicitly call RemCool/RemHeat rapid
+cool/heat (速冷/速热), not direct compressor toggles.
+No equivalent audited TBox control for dual temp/sync/fan/airflow/recirculation/
+AUTO/direct compressor switch located. Absence in inspected interface is not proof
+of impossibility on CAN. Launcher uses headunit APIs, not sleep-capable backend.
+Seat heat32:257..259 and513..515; off256/512 includes power_off in OEM sequence.
+VT ventilation48:769..771 and1025..1027; off768/1024 uses seat stop atoms.
+Do not map entire stop bundles to an independent card toggle without handling
+vehicle-power side effects. Glass57 support does not establish separate front and
+rear defrost parity. Countdown requires fixing schedule failure before reliable use.
+
+2026-11-24 — Independent climate implementation, source-only:
+Private900 command family in climate_commands.py is limited to exact VT-C profile.
+Existing XML/library hash verification, stationary(P/READY), per-atom preconditions,
+native authenticated VNS transport, E2E encryption and persisted request replay
+checks remain. No headunit dependency or arbitrary client-supplied CAN/atoms.
+900:0 AC stop_nocheck+stop_result (no vehicle power-off); :1 powerstate_check,
+power_on,start_appointment,start_check; :2 ac_ctrl with temperature-only parameters.
+Seat groups10/20/30/40 = driver heat/vent, passenger heat/vent; level0..3.
+Heating retains OEM win_close_check. Opposite seat mode is stopped before enabling
+selected mode. Individual off deliberately omits bundle power_off. Passenger vent
+off uses OEM PassSeatVent_close4. Glass3/4 uses OEM windshield close/open atoms,
+including ambient<20 guard on open, without unrelated vehicle power-off. This is
+OEM57 glass heating, not a newly discovered independent front/rear airflow command.
+Independent composition and all-level actuation still need vehicle validation.
+Temp is dynamic AC0x91; default neutral other fields retained; no invented enum
+mapping for compressor/cool/heat/fan. CAN feedback: ac_systemOnOffSts,
+AC_RemTemp_Sts, BCM_GlassHeatSta, dscu_fsvh_{dr,pass}Seat{Heat,Vent}Sts.
+climate-send is bounded FIFO8, entries expire before execution after8sec; no replay
+on restart and no UI-wide lock. CAN commandMu remains serial; credentials and
+entitlement rechecked when queue acquires it. Client rolls back unconfirmed fields
+at10sec; later real telemetry still wins. Receipt never implies physical success.
+climate-timer/cancel/state reuse durable control scheduler and RTC. stopAt/startAt
+are per paired owner; cancel removes only matching timer, never sends power-off.
+Timer server guards fresh AC state; duration10..60 step5. RTC registration failure
+rolls back persistence and returns schedule_failed: countdown is not fabricated.
+Original reported RTC failure is not declared fixed without device logs; detailed
+registration error is now logged. Backend action remains testable on next install.
+Validated native command/neutral field tests, Go guards/timer persistence/RTC reject/
+owner isolation/cancellation, and browser independent sends/rollback/limits/guards/
+countdowns/animation/no-scroll393x852. Browser render data are fixtures. No Android,
+ARM or installer build, deployment, commit or vehicle actuation in this turn.
+Assets are lossless launcher conversions via remote/tools/prepare-climate-artwork.py;
+all89 seat ventilation and75 dashboard face frames retained with50/100ms cadence.
+PWA revisioned precache includes new modules and assets (~2.6MB compressed art).
+2026-11-24: Owner explicitly remaps A/C UI to one-touch cooling, NOT compressor.
+VT-C900:6 uses power_on then cool_start;900:5 uses cool_stop only. Seat bundles
+and vehicle power-off are excluded. AC_OneTouchCoolSts supplies boolean hvacCool.
+Native mapping tests and browser click-to900:5 test pass; no physical actuation.
+
+2026-11-25 — Climate rule revision, source implementation (not vehicle validated):
+Temperature accepts changes with HVAC off; temperature and each seat-side group
+are trailing-edge debounced4s. Optimistic confirmation timeout starts on dispatch,
+not editing. Switching heat/vent cancels the opposite unsent intent. Immediate
+power/defrost includes the latest desired temperature and seat settings.
+VT-C900:1 selects cool_start at<=24 and heat_start above24 after power_on, stops
+opposite one-touch mode, then sets ac_ctrl temperature. Saved seat levels use exact
+seat atoms; semantic0..3 must NEVER be forwarded as AC0x91 dynamic seat enums.
+control_engine strips those plan fields before frames().900:4 starts AC without
+cooling only if initial fresh ac_systemOnOffSts==0; if already on, preserves its
+cooling state.900:5/6 requires active AC again at native execution, not only enqueue.
+Existing stationary/authenticated OEM restrictions still apply to vehicle commands.
+900:8 suspends all four seat features without vehicle power-off.900:9 is app-owned
+runtime expiry: stops seats, glass heating, one-touch modes and cabin AC; no vehicle
+power-off. Failures are exposed through per-owner climate-state.result; no automatic
+CAN retry. Suspension failure removes the matching not-yet-started schedule.
+Durable scheduledControl now stores waiting/duration/armedAt. A waiting runtime has
+Due0 and is excluded from RTC and dispatch. Fresh observed HVAC/defrost/seat activity
+starts its absolute deadline once; while a start schedule exists it remains armed.
+Scheduling start resets the paired runtime to waiting, stores desired temperature/
+seat levels, and queues seat suspension. Schedule activation executes those saved
+settings. Waiting state survives restart. Pairing/entitlement checks remain in the
+scheduler; claimed jobs are never replayed. RTC registration failure rolls back.
+climate-draft updates only persisted plan, not physical seats; UI keeps level icons
+but suppresses seat effects. climate-start-now is explicit confirmation for power/
+defrost; atomically removes owner's unclaimed start before queuing immediate plan.
+Old ordinary climate-send cannot silently override a pending schedule.
+Climate page snapshots now include windowFL/FR/RL/RR and sunroof. Buttons use8:0/1/2
+and9:0/1/2. Vent state affects vent button only; open state affects full-open button
+only (mixed windows prefer any ordinary opening over vent-only).
+Checks: seven native Python composition tests and browser debounce/temperature-off/
+AC enablement/armed timer/plan seat retention/confirmation/buttons passed. New Go
+persistence/activation tests written, not run; owner handles native build/device
+validation. Full composed command behavior and RTC wake require actual vehicle test.
+
+2026-11-25 — Climate battery floor and flow audit:
+Waiting duration card displays selected minutes. Below20% (strictly;20 allowed)
+activation is rejected in client, agent before cancelling an existing plan, and
+native executor before any recipe side effect and again per energizing atom.
+Native check uses fresh bms_SOC, not12V battery. Applies to new private commands,
+legacy heating/cooling/seat recipes and scheduled execution. Unknown/stale SOC is
+unavailable, never assumed safe. Off/cancel/temperature-only and future plan editing
+remain usable; scheduled activation checks SOC at actual execution, no automatic retry.
+At low/unknown SOC a tap on an already active seat mode requests level0 directly,
+so the cyclic0..3 widget cannot trap the user at level1/2. Pending seat drafts remain
+editable without energizing when a future plan exists. Battery is included in
+climate page snapshots. Native battery_low is propagated through per-owner result.
+Workflow audit: existing schedules/timers must be cancelled to change their time;
+start scheduling while HVAC on remains intentionally unavailable; there is no
+seats-only/defrost-only future schedule. Cancel only removes intent; it does not
+switch off already-running equipment. OEM win_close_check requires all windows
+closed for seat heating; windshield_open_nocheck requires outside temperature<20.
+Added user-readable windows_open/ambient_warm errors rather than changing OEM gates.
+Diagrams: remote/climate-flow.mmd and remote/climate-timers-flow.mmd.
+Python boundary/recipe classification tests and browser low-SOC rejection, off-seat
+escape, temperature-at-low-SOC,20% activation and waiting-duration display tested.
+Go source tests extended, native build/device verification remain owner-run.
+
+2026-11-25 photo follow-up (owner supplied working Tweaks gallery screenshot)
+The screenshot shows road images and four-view exterior composites; it is evidence
+of displayed photos, not a packet trace of their transport. Owner's vehicle has no DVR.
+Reviewed actual owner VT 2.2.2vtr1.9 extracted TBox flash, not an Android camera bridge.
+Evidence under parent work/tbox-firmware-audit/voyah-tweaks-2.2.2vtr1.9:
+- cloudlink.xml.diff changes factory Host to gb.voyahtweaks.ru; port6551, protocolGB.
+- comparison.json lists new vehtap/service and PKI helpers; appfwk adds no new files.
+- remotecontrol photo handler waits on upload status after successful command.
+Public app source fetched 2026-11-25, work/vt-public-app-20261125.{html,js}:
+https://app.voyahtweaks.ru/assets/index-CfQLHKmY.js
+Gz GET /vehicles/{vin}/photos, Qk authenticated blob GET /vehicles/{vin}/photos/{name},
+Jk DELETE same photo URL. Gallery uses uploaded_at; commands POST /vehicles/{vin}/command.
+Thus phone obtains images from the server; source is publicly served frontend, not
+server implementation. No account/private photo endpoint was queried.
+Do not conclude JPEG goes through vehtap or cloudlink solely from these findings.
+Still unresolved: actual media sender, destination selection, file transport framing,
+and how it correlates to command/camera. No guessed receiver enabled, no headunit path.
+UI: location footer now has “بروزرسانی:” preceding time, flex-centered with navigation.
+
+2026-11-25 cloudlink media-source static trace:
+Evidence: parent work/security-media-trace-20261125/{cloudlink.asm,result.asm,
+result-fields.txt,package-file.asm}, extracted owner VT 2.2.2vtr1.9 binaries.
+GdbusServer::dcvp_send_data (0x1c65c) forwards supplied GVariant payload to
+ServicesManager; no file read in that function. Inbound dispatch maps 0x107 to
+cmd_media_upload and 0x108 to resp_media_upload_result. Names do not establish
+transport of JPEG bytes. CameraRecordResult protobuf fields: serial_number,
+event_type,error_code,file_type,file_url,file_size,file_duration.
+remotecontrol ATOMS_DCVP_GDBUS_SendCameraCtlResult (0x112ec) populates serial/event
+and optional error, not file_url/file_size. No actual URL producer established.
+cloudlink savePackageToFile writes timestamped hex packet logs (stringToHex,
+ofstream), not evidence of reading a camera image directory.
+ASCII scans of extracted appfwk/system found Tweaks hostname in cloudlink.xml;
+no dedicated Tweaks photo upload URL located. Negative string scans are not proof
+of absent functionality. Need identify actual media producer / network flow on a
+DVR-equipped vehicle; owner vehicle lacks DVR. Camera source remains unresolved;
+no guessed file path, uploader, or headunit dependency added.
+
+2026-11-26 — cloudlink static API audit (owner VT 2.2.2vtr1.9)
+Scope: archived binaries/config, not a live DVR trace. No vehicle/server mutation.
+Evidence files: config-services.asm, transport.asm, interfaces.txt, web-photo-evidence.txt.
+
+Network destinations:
+- Config /usr/etc/cloudlink/cloudlink.xml: gb.voyahtweaks.ru:6551,
+  ProtocolType=GB, CloudType=pki, Apn=APN1, GbLogSwitch=1.
+- Factory host in archived diff: voyahevgw.dcvp.dfmc.com.cn.
+- ConfigManager::getHost fallback when config read fails: dcvptboxzh.dfmc.com.cn.
+- ConfigManager::getPort fallback 0x1987 = 6535 (not configured6551).
+- ServicesManager getHost/getPort can read platform TspHost/TspPort when
+  respective position selector equals2. Archived XML alone isn't live endpoint proof.
+- TcpClientFactory selects TlsClient for pki, SslClient for pki_single,
+  otherwise TcpClient. DNS redirection alone is not proof a replacement endpoint
+  can complete encrypted protocol/authentication or obtain any image bytes.
+
+Local D-Bus interface gdbus.app.cloudlink, object /gdbus/app/cloudlink:
+Exact methods/signals and signatures in interfaces.txt (decoded GDBus descriptors).
+Six methods: start,stop,get_connect_status,send_data,gb_send_data,dcvp_send_data.
+28 signals incl connection state, raw receive, GB reports/query/set/control and
+DCVP reports/control/config/media. No dedicated browse-gallery/read-photo method.
+Media incoming dispatch:0x107 cmd_media_upload;0x108 resp_media_upload_result.
+No JPEG source/producer proven. File_url field in proto is not actual URL evidence.
+
+Public frontend, downloaded2026-11-25:
+Base /api/v2; GET /vehicles/{vin}/photos; GET /vehicles/{vin}/photos/{name};
+DELETE /vehicles/{vin}/photos/{name}. File GET uses Bearer token and response.blob().
+Oee thumbnail and Bee viewer BOTH use NF(vin,name), same photo-file query/cache.
+Thus the examined frontend fetches image blobs for gallery thumbnails, not only
+on opening an individual photo. UI explicitly says photo will be deleted from
+server, and labels timestamps uploaded_at. Strong evidence of server-held photos,
+but backend storage medium/retention or proxy implementation remains unverified.
+No evidence this gallery streams arbitrary DVR video archives.
+
+Headunit OEM IDvrService (launcher-control-oem-x/smali_classes2/com/qinggan/dvr):
+dvrUsbApi_MoveFile_HuToUDisk_Normal / _Emergency prove APIs for HU-to-USB media.
+This supports availability of HU storage paths, not identity of remote photo source.
+DvrManager delegates via Binder to IDvrService. Need service implementation or
+DVR-equipped vehicle trace to connect source to uploader.
+
+Integration decision: don't redirect all cloudlink traffic speculatively. First
+identify actual image-bearing producer/payload. Prefer authorized local capture at
+that source or D-Bus before encryption if it really carries media, retaining OEM
+command sequencing. Existing phone encrypted photo chunk channel can then carry
+bytes without persistent gallery. Not yet implemented or device-validated.
+
+2026-11-26 owner deferred vehicle checks — three outstanding topics:
+1. Range preference: cluster standard/CLTC vs driving-adapted selection and both
+EV/fuel readings; observe actual mode toggle (architecture range audit).
+2. Charge limit and scheduled charging: compare working Tweaks path with our
+implementation and OEM state gates; acceptance/readback on actual car required.
+3. Remote photo alternative: on DVR-equipped vehicle determine whether remote
+capture is stored on HU; verify HU wake (screen off if supported), wake/capture
+ordering, file completion and request correlation, and HU-to-TBox transfer. Never
+return an unrelated latest file. OEM HU storage API alone doesn't prove remote
+photo location. Deferred by owner; not implemented or validated.

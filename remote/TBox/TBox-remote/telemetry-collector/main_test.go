@@ -93,7 +93,36 @@ func TestLivePressureAndRangeContracts(t *testing.T) {
 	if m.Key != "batteryRange" || 178 < m.Min || 178 > m.Max || 1023 <= m.Max {
 		t.Fatal(m)
 	}
-	if _, ok := mappings["ic_RemainingMileage"]; ok {
+	if m, ok := mappings["ic_RemainingMileage"]; ok && m.Key == "batteryRange" {
 		t.Fatal("ambiguous IC range must not overwrite EV range")
+	}
+}
+
+func TestPartialWindowsAndRegeneration(t *testing.T) {
+	for _, position := range []float64{0, 1, 10, 50, 99, 100} {
+		out := sample{Values: map[string]any{}, FieldTimes: map[string]int64{}}
+		raw := map[string]float64{"bcm_windowLFSts": 0, "BCM_FLWindowHorizontalSts": position, "bms_vehicleChargingSts": 2, "vcu_chargePortIsConnected": 0}
+		times := map[string]int64{}
+		for k := range raw {
+			times[k] = 1000
+		}
+		normalize(raw, times, &out, 1000)
+		want := "open"
+		if position == 0 {
+			want = "closed"
+		}
+		if position == 10 {
+			want = "vent"
+		}
+		if out.Values["windowFL"] != want {
+			t.Fatalf("position %v: %v", position, out.Values["windowFL"])
+		}
+		if out.Values["charging"] != false {
+			t.Fatal("regeneration reported as charging")
+		}
+		normalize(raw, times, &out, 62000)
+		if _, ok := out.Values["windowFL"]; ok {
+			t.Fatal("stale window position retained")
+		}
 	}
 }

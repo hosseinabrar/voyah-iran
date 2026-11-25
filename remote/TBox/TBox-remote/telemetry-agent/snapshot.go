@@ -10,7 +10,7 @@ import (
 var batteryFields = map[string]bool{}
 
 func init() {
-	for _, k := range strings.Fields("battery charging chargeConnected chargeComplete chargeWaiting chargeFlap chargeScheduled chargeStart chargeEnd chargeNextStartAt chargePowerKW chargeRemainingMinutes chargeLimit chargeCurrentLimit chargeForm batteryVoltage batteryCurrent batteryTemperature batteryHealth auxVoltage auxSOC") {
+	for _, k := range strings.Fields("battery chargeAcState chargeDcState chargeBmsState charging chargeConnected chargeComplete chargeWaiting chargeFlap chargeScheduled chargeStart chargeEnd chargeNextStartAt chargePowerKW chargeRemainingMinutes chargeLimit chargeCurrentLimit chargeForm batteryVoltage batteryCurrent batteryTemperature batteryHealth auxVoltage auxSOC") {
 		batteryFields[k] = true
 	}
 }
@@ -31,11 +31,14 @@ func (s *service) pageSnapshot(page string) *t.Snapshot {
 	if snap == nil || snap.CANMessages == 0 || time.Now().UnixMilli()-snap.LastCANAt >= 5000 {
 		return nil
 	}
-	if page != "battery" && page != "vehicle" {
+	if page != "battery" && page != "vehicle" && page != "climate" {
 		page = "vehicle"
 	}
 	for k := range snap.Values {
 		keep := batteryFields[k]
+		if page == "climate" {
+			keep = strings.Contains(" battery windowFL windowFR windowRL windowRR sunroof hvacOn hvacCool hvacTemperature hvacDefrost driverHeat driverVent passengerHeat passengerVent cabin outside ", " "+k+" ")
+		}
 		if page == "vehicle" {
 			keep = !batteryFields[k] || k == "battery" || k == "charging" || k == "chargeConnected" || k == "chargeComplete" || k == "chargeWaiting" || k == "chargeFlap" || k == "chargeScheduled" || k == "chargeStart"
 		}

@@ -13,10 +13,13 @@ import (
 )
 
 type scheduledControl struct {
-	Owner   string    `json:"owner"`
-	Request t.Request `json:"request"`
-	Due     int64     `json:"due"`
-	Claimed bool      `json:"claimed"`
+	Owner    string    `json:"owner"`
+	Request  t.Request `json:"request"`
+	Due      int64     `json:"due"`
+	Claimed  bool      `json:"claimed"`
+	Waiting  bool      `json:"waiting,omitempty"`
+	Duration int       `json:"duration,omitempty"`
+	ArmedAt  int64     `json:"armedAt,omitempty"`
 }
 
 func (s *service) schedulePath() string {
@@ -61,7 +64,7 @@ func (s *service) saveSchedules() error {
 func family(command string) string { return strings.SplitN(command, ":", 2)[0] }
 func climateCommand(command string) bool {
 	switch family(command) {
-	case "33", "48", "49", "52", "80", "81":
+	case "33", "48", "49", "52", "80", "81", "900":
 		return true
 	}
 	return false
@@ -91,6 +94,15 @@ func (s *service) queueControl(owner string, req t.Request, due int64) error {
 	if len(next) >= 8 {
 		return fmt.Errorf("schedule full")
 	}
+	if req.Command == "900:1" {
+		for i, v := range next {
+			if v.Owner == owner && v.Duration > 0 && !v.Claimed && (v.Request.Command == "900:9" || v.Request.Command == "900:0") {
+				next[i].Waiting = true
+				next[i].Due = 0
+				next[i].ArmedAt = time.Now().UnixMilli()
+			}
+		}
+	}
 	req.StartAt = 0
 	next = append(next, scheduledControl{Owner: owner, Request: req, Due: due})
 	s.controls.scheduled = next
@@ -99,6 +111,7 @@ func (s *service) queueControl(owner string, req t.Request, due int64) error {
 		return err
 	}
 	if err := s.armControlRTC(); err != nil {
+		log.Printf("Control RTC registration failed: %v", err)
 		s.controls.scheduled = old
 		_ = s.saveSchedules()
 		_ = s.armControlRTC()
@@ -140,6 +153,19 @@ func (s *service) runControlSchedule() {
 				}
 				continue
 			}
+			if item.Waiting {
+				paired := false
+				for _, d := range s.store.State.Devices {
+					if d.ID == item.Owner {
+						paired = true
+						break
+					}
+				}
+				if paired && s.store.Allowed(time.Now()) {
+					s.activateClimateTimer(i, now)
+					continue
+				}
+			}
 			if item.Claimed && s.controls.job != nil && s.controls.job.ID == item.Request.ID && s.controls.job.Status == "running" {
 				continue
 			}
@@ -152,7 +178,7 @@ func (s *service) runControlSchedule() {
 					paired = true
 				}
 			}
-			if item.Claimed || now-item.Due > 60000 || !paired || !s.store.Allowed(time.Now()) {
+			if item.Claimed || (!item.Waiting && now-item.Due > 60000) || !paired || !s.store.Allowed(time.Now()) {
 				s.controls.job = &controlJob{ID: item.Request.ID, Command: item.Request.Command, Status: func() string {
 					if item.Claimed {
 						return "unconfirmed"
@@ -167,6 +193,7 @@ func (s *service) runControlSchedule() {
 				_ = s.armControlRTC()
 				break
 			}
+
 			if !s.commandMu.TryLock() {
 				break
 			}
@@ -209,7 +236,39 @@ func (s *service) completeControlSchedule(owner string, req t.Request, status st
 		}
 	}
 	if status != "confirmed" && status != "accepted" && status != "already" {
+		if req.Command == "900:8" {
+			previous := append([]scheduledControl(nil), s.controls.scheduled...)
+			kept := []scheduledControl{}
+			for _, v := range previous {
+				if v.Owner != owner || v.Request.ID+"-suspend" != req.ID {
+					kept = append(kept, v)
+				}
+			}
+			s.controls.scheduled = kept
+			if s.saveSchedules() != nil {
+				s.controls.scheduled = previous
+				return "schedule_failed"
+			}
+			_ = s.armControlRTC()
+		}
 		return status
+	}
+	// An explicit successful power transition supersedes this owner's matching
+	// pending transition. Cancelling a timer itself never sends a power command.
+	if req.Command == "900:0" || req.Command == "900:1" {
+		previous := append([]scheduledControl(nil), s.controls.scheduled...)
+		remaining := []scheduledControl{}
+		for _, v := range previous {
+			if v.Owner != owner || v.Request.Command != req.Command || v.Claimed {
+				remaining = append(remaining, v)
+			}
+		}
+		s.controls.scheduled = remaining
+		if err := s.saveSchedules(); err != nil {
+			s.controls.scheduled = previous
+			return "schedule_failed"
+		}
+		_ = s.armControlRTC()
 	}
 	if req.Command == "81:0" && req.StartAt != 0 {
 		if req.StartAt <= time.Now().UnixMilli() {

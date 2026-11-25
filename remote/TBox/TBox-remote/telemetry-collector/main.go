@@ -56,13 +56,29 @@ type mapping struct {
 }
 
 var mappings = map[string]mapping{
+	"AC_OneTouchCoolSts":        {"hvacCool", 0, 1, 1, true},
+	"ac_systemOnOffSts":         {"hvacOn", 0, 1, 1, true},
+	"AC_RemTemp_Sts":            {"hvacTemperature", 17.5, 32.5, 1, false},
+	"BCM_GlassHeatSta":          {"hvacDefrost", 0, 1, 1, true},
+	"dscu_fsvh_drSeatHeatSts":   {"driverHeat", 0, 3, 1, false},
+	"dscu_fsvh_drSeatVentSts":   {"driverVent", 0, 3, 1, false},
+	"dscu_fsvh_passSeatHeatSts": {"passengerHeat", 0, 3, 1, false},
+	"dscu_fsvh_passSeatVentSts": {"passengerVent", 0, 3, 1, false},
 	// OEM 10-bit EV cruising range; 1023 denotes unavailable.
 	"vcu_remainingMileage": {"batteryRange", 0, 1022, 1, false},
+	// Preserve the alternative OEM values for cluster-selection investigation.
+	"vcu_remainingMileageReal": {"batteryRangeReal", 0, 1022, 1, false},
+	"ic_RemainingMileage":      {"clusterRange", 0, 1022, 1, false},
+	"bcm_pepsKeyInCarInd":      {"keyInCar", 0, 1, 1, true},
 	// OEM TPMS physical values are bar; the remote client contract uses PSI.
-	"bcm_tyreLFPressure":            {"tireFLPsi", 0, 25.4, 14.5037738, false},
-	"bcm_tyreRFPressure":            {"tireFRPsi", 0, 25.4, 14.5037738, false},
-	"bcm_tyreLRPressure":            {"tireRLPsi", 0, 25.4, 14.5037738, false},
-	"bcm_tyreRRPressure":            {"tireRRPsi", 0, 25.4, 14.5037738, false},
+	"bcm_tyreLFPressure": {"tireFLPsi", 0, 25.4, 14.5037738, false},
+	"bcm_tyreRFPressure": {"tireFRPsi", 0, 25.4, 14.5037738, false},
+	"bcm_tyreLRPressure": {"tireRLPsi", 0, 25.4, 14.5037738, false},
+	"bcm_tyreRRPressure": {"tireRRPsi", 0, 25.4, 14.5037738, false},
+	// Raw OEM charge states used by the headunit schedule binding.
+	"bms_acChargeState":             {"chargeAcState", 0, 7, 1, false},
+	"bms_dcChargeState":             {"chargeDcState", 0, 7, 1, false},
+	"bms_state":                     {"chargeBmsState", 0, 9, 1, false},
 	"bms_maxACChargeAllowedCurrent": {"chargeCurrentLimit", 5, 68, 1, false},
 	"ivi_chargeFormSet":             {"chargeForm", 0, 3, 1, false},
 	"bms_vPackBms":                  {"batteryVoltage", 0, 800, 1, false},

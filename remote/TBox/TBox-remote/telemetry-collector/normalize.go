@@ -23,8 +23,10 @@ func normalize(raw map[string]float64, times map[string]int64, out *sample, now 
 	// OEM H97 veh_common_stat.xml: raw charging states 1/2 map to
 	// charging in park/drive; 3/4/5 map to idle/full/error. 0/6/7 unknown.
 	if v, ok := get("bms_vehicleChargingSts"); ok && v >= 1 && v <= 5 {
-		put("charging", v == 1 || v == 2, "bms_vehicleChargingSts")
-		put("chargeComplete", v == 4, "bms_vehicleChargingSts")
+		if connected, valid := get("vcu_chargePortIsConnected"); valid && (connected == 0 || connected == 1) {
+			put("charging", connected == 1 && (v == 1 || v == 2), "bms_vehicleChargingSts", "vcu_chargePortIsConnected")
+			put("chargeComplete", connected == 1 && v == 4, "bms_vehicleChargingSts", "vcu_chargePortIsConnected")
+		}
 	}
 	if v, ok := get("vcu_chargePortIsConnected"); ok && (v == 0 || v == 1) {
 		put("chargeConnected", v == 1, "vcu_chargePortIsConnected")
@@ -41,7 +43,7 @@ func normalize(raw map[string]float64, times map[string]int64, out *sample, now 
 			put("sunroof", "vent", "bcm_sunroofSts")
 		case 3:
 			put("sunroof", "closed", "bcm_sunroofSts")
-		case 6:
+		case 1, 2, 4, 5, 6:
 			put("sunroof", "open", "bcm_sunroofSts")
 		}
 	}
@@ -56,8 +58,14 @@ func normalize(raw map[string]float64, times map[string]int64, out *sample, now 
 			}
 		}
 		// OEM vent command explicitly requests and confirms position 10.
-		if v, ok := get(pos); ok && v == 10 && times[pos] >= times[status] && out.Values["window"+side.ui] != "closed" {
-			put("window"+side.ui, "vent", pos)
+		if v, ok := get(pos); ok && v >= 0 && v <= 100 && times[pos] >= times[status] {
+			state := "open"
+			if v == 0 {
+				state = "closed"
+			} else if v == 10 {
+				state = "vent"
+			}
+			put("window"+side.ui, state, pos)
 		}
 	}
 	// Headunit setting feedback is distinct from our transmitted TBOX command.

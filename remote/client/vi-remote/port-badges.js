@@ -1,7 +1,7 @@
 export function chargeStatus(v={}) {
- if(v.charging===true)return {label:'در حال شارژ',color:'green',blink:true};
- if(v.chargeComplete===true&&v.chargeConnected!==false)return {label:'شارژ کامل',color:'green',complete:true};
- if(v.chargeWaiting===true)return {label:'شارژ زمانبندی شده',color:'yellow',waiting:true};
+ if(v.chargeConnected===true&&v.charging===true)return {label:'در حال شارژ',color:'green',blink:true};
+ if(v.chargeComplete===true&&v.chargeConnected===true)return {label:'شارژ کامل',color:'green',complete:true};
+ if(v.chargeConnected===true&&v.chargeWaiting===true)return {label:'شارژ زمانبندی شده',color:'yellow',waiting:true};
  if(v.chargeConnected===true)return {label:'گان متصل',color:'yellow'};
  if(v.chargeFlap===true)return {label:'درپوش شارژ باز',color:'red'};
  return null;

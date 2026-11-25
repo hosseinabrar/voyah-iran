@@ -3,6 +3,7 @@
 from __future__ import print_function
 import hashlib,json,os,sys,time,operator,fcntl
 from control_parameters import validate,frames
+from climate_commands import command as climate_command,activation_atom,battery_status
 BASE='/data/vi-remote'
 class Failure(Exception):
  def __init__(self,status,atom='',code='',reason=''):
@@ -61,6 +62,8 @@ def check(conditions,s,atom,phase):
 
 def condition_reason(items):
  signals=[i['signal'] for i in items]
+ if any('window' in k.lower() for k in signals):return 'windows_open'
+ if signals and all(k=='ac_ambientTemp' for k in signals):return 'ambient_warm'
  if any('LockSts' in k for k in signals) and not any('PowerMode' in k for k in signals):return 'lock_required'
  if any('PowerMode' in k or 'remoteMode' in k for k in signals):return 'power_mode'
  return 'state_blocked'
@@ -78,10 +81,13 @@ def execute(send):
  q=json.loads(sys.stdin.readline(4096));p=profile()
  commands={c['id']:c for c in p['commands']}
  command=commands.get(q.get('command'))
+ if not command:command=climate_command(p,q.get('command',''),q.get('parameters') or {})
  if not command:raise Failure('invalid')
  if command['unsupported']:raise Failure(command['unsupported'])
  try:params=validate(q.get('parameters') or {})
  except (ValueError,TypeError):raise Failure('invalid')
+ if command.get('climate_parameters'):
+  params={k:v for k,v in params.items() if k=='temperature'}
  steps=[]
  for item in command['steps']:
   step=dict(item)
@@ -100,14 +106,20 @@ def execute(send):
  cleanup=[];sent=[];current=''
  wait=time.time()+4
  while True:
-  try:snapshot();break
+  try:initial_snapshot=snapshot();break
   except Failure:
    if time.time()>=wait:raise
    time.sleep(.2)
+ def battery_guard(s):
+  reason=battery_status(value(s,'bms_SOC'))
+  if reason:raise Failure('state_blocked' if reason=='battery_low' else reason,reason=reason)
+ # Check before any recipe side effects, and again before each energizing atom.
+ if any(activation_atom(step['name'],params) for step in steps):battery_guard(initial_snapshot)
  def atom(name,rollback=False):
   a=p['atoms'][name]
   if time.time()+a['timeout']/1000.0>=end:raise Failure('unconfirmed',name)
   s=snapshot();stationary(s)
+  if activation_atom(name,params):battery_guard(s)
   check(a['pre'],s,name,'pre')
   if not check(a['execute'],s,name,'execute'):return False
   since=time.time()*1000
@@ -130,8 +142,13 @@ def execute(send):
      raise Failure('failed',name,str(value(s,'bcm_failCode',since)))
   if not a['result']:return bool(payload)
   raise Failure('unconfirmed',name)
+ if any(step.get('only_if_hvac_off') for step in steps):
+  initial_hvac=value(initial_snapshot,'ac_systemOnOffSts')
+  if initial_hvac not in (0,1):raise Failure('data_unavailable')
+ if q.get('command') in ('900:5','900:6') and value(initial_snapshot,'ac_systemOnOffSts')!=1:raise Failure('state_blocked',reason='climate_off')
  try:
   for step in steps:
+   if step.get('only_if_hvac_off') and initial_hvac==1:continue
    current=step['name']
    if step.get('name_optional'):
     key='option'+step['optional_position']

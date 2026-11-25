@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"math"
 	"os"
 	"os/exec"
 	"strings"
@@ -53,20 +54,21 @@ func batteryRequestStatus(req t.Request, v *t.Snapshot, now int64) string {
 	if v == nil {
 		return "data_unavailable"
 	}
-	keys := []string{"charging", "chargeConnected"}
+	// OEM does not gate SOC adjustment on connector/charging/completion.
 	if req.Action == "limit" {
-		keys = append(keys, "chargeComplete")
+		return "eligible"
 	}
-	for _, key := range keys {
+	states := map[string]float64{}
+	for key, max := range map[string]float64{"chargeAcState": 7, "chargeDcState": 7, "chargeBmsState": 9} {
+		value, ok := v.Values[key].(float64)
 		at := v.FieldTimes[key]
-		if at <= 0 || at > now+5000 || now-at > 30000 {
+		if !ok || math.IsNaN(value) || math.IsInf(value, 0) || value < 0 || value > max || math.Trunc(value) != value || at <= 0 || at > now+5000 || now-at > 30000 {
 			return "data_unavailable"
 		}
-		if _, ok := v.Values[key].(bool); !ok {
-			return "data_unavailable"
-		}
+		states[key] = value
 	}
-	if v.Values["charging"] == true || req.Action == "limit" && v.Values["chargeComplete"] == true || req.Action == "schedule" && v.Values["chargeConnected"] == true {
+	// Exact steady-state predicate from HU FragmentChargeBindingImpl.
+	if states["chargeAcState"] == 3 || states["chargeDcState"] == 3 || states["chargeBmsState"] == 9 {
 		return "state_blocked"
 	}
 	return "eligible"
@@ -156,11 +158,13 @@ func (s *service) executeBattery(req t.Request) string {
 	for _, key := range keys {
 		at := snap.FieldTimes[key]
 		if at <= 0 || now-at > 30000 || at > now+5000 {
+			log.Printf("Battery %s blocked: stale/missing setting %s age_ms=%d", req.Action, key, now-at)
 			return "data_unavailable"
 		}
 	}
 	data, err := batteryFrame(req, snap)
 	if err != nil {
+		log.Printf("Battery %s frame unavailable: %v", req.Action, err)
 		return "data_unavailable"
 	}
 	parent := s.ctx
@@ -186,7 +190,11 @@ func (s *service) executeBattery(req t.Request) string {
 	}
 	output, err := run(ctx, input)
 	if err != nil {
-		log.Printf("Battery native command failed: %v", err)
+		detail := strings.TrimSpace(string(output))
+		if len(detail) > 512 {
+			detail = detail[:512]
+		}
+		log.Printf("Battery native command failed: %v; helper=%s", err, detail)
 		return "failed"
 	}
 	for _, line := range strings.Split(string(output), "\n") {

@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-const {batteryPolicy,batteryArtworkState,chargingPresentation}=await import('data:text/javascript;base64,'+Buffer.from((await readFile(new URL('../battery.js',import.meta.url),'utf8')).replace(/^import .*motion.js';\n/, '')).toString('base64'));
+const {batteryPolicy,batteryArtworkState,chargingPresentation}=await import('data:text/javascript;base64,'+Buffer.from((await readFile(new URL('../battery.js',import.meta.url),'utf8')).replace(/^import .*;\n/gm, '')).toString('base64'));
 const now=100000;
-const values={charging:false,chargeComplete:false,chargeConnected:false,chargeLimit:80,chargeScheduled:false,chargeLimitControl:true,chargeScheduleControl:true};
+const values={chargeAcState:0,chargeDcState:0,chargeBmsState:1,charging:false,chargeComplete:false,chargeConnected:false,chargeLimit:80,chargeScheduled:false,chargeLimitControl:true,chargeScheduleControl:true};
 const make=(extra={},age=0)=>({observedAt:now,values:{...values,...extra},fieldTimes:Object.fromEntries(Object.keys(values).map(k=>[k,now-age]))});
 assert.deepEqual(batteryPolicy(make(),now),{limit:'',schedule:''});
-assert(batteryPolicy(make({charging:true}),now).limit);
-assert(batteryPolicy(make({chargeConnected:true}),now).schedule);
+assert.equal(batteryPolicy(make({charging:true,chargeConnected:true}),now).limit,'');
+assert.equal(batteryPolicy(make({chargeConnected:true}),now).schedule,'');
 assert.equal(batteryPolicy(make({chargeConnected:true}),now).limit,'');
 assert(batteryPolicy(make({},30001),now).limit);
 assert(batteryPolicy(make({chargeLimitControl:false}),now).limit);
@@ -14,10 +14,10 @@ assert(batteryPolicy(make({chargeScheduled:undefined}),now).schedule);
 assert(batteryPolicy(make(),now,true).limit);
 console.log('PASS battery policy: charging, connected, stale, unknown, unsupported, pending');
 
-for(const [percent,cells] of [[0,0],[1,1],[25,1],[26,2],[50,2],[51,3],[75,3],[76,4],[100,4]])assert.equal(batteryArtworkState(percent,false).cells,cells);
+for(const [percent,cells] of [[0,0],[1,1],[25,1],[25.9,1],[26,2],[50,2],[50.9,2],[51,3],[75,3],[75.9,3],[76,4],[100,4]])assert.equal(batteryArtworkState(percent,false).cells,cells);
 assert.equal(batteryArtworkState(25,false).color,'red');
-assert.equal(batteryArtworkState(25,true).color,'green');
-assert.equal(batteryArtworkState(68,false).color,'blue');
+assert.equal(batteryArtworkState(25,true).color,'red');
+assert.equal(batteryArtworkState(68,false).color,'green');
 assert.equal(batteryArtworkState(undefined,false).known,false);
 console.log('PASS battery PNG cell thresholds and charging priority');
 
@@ -28,5 +28,20 @@ assert.equal(chargingPresentation({chargeConnected:true,chargeComplete:true}).ch
 assert.equal(chargingPresentation({chargeConnected:true,chargeComplete:true}).color,'green');
 console.log('PASS four charging states and absolute-time countdown');
 
-assert(batteryPolicy(make({chargeComplete:true}),now).limit);
-assert(batteryPolicy(make({chargeComplete:undefined}),now).limit);
+assert.equal(batteryPolicy(make({chargeComplete:true,chargeConnected:true}),now).limit,'');
+assert.equal(batteryPolicy(make({chargeComplete:undefined}),now).limit,'');
+
+assert.equal(batteryPolicy(make({charging:true,chargeConnected:false}),now).limit,'');
+assert.equal(chargingPresentation({chargeConnected:false,charging:true}).charging,false);
+
+// Every value in the OEM binding domain; no inferred connector/full gates.
+for(let ac=0;ac<=7;ac++)for(let dc=0;dc<=7;dc++)for(let bms=0;bms<=9;bms++)for(const connected of [false,true])for(const charging of [false,true])for(const complete of [false,true]){
+ const p=batteryPolicy(make({chargeAcState:ac,chargeDcState:dc,chargeBmsState:bms,chargeConnected:connected,charging,chargeComplete:complete}),now);
+ assert.equal(!!p.limit,false);
+ assert.equal(!!p.schedule,ac===3||dc===3||bms===9);
+}
+for(const k of ['chargeAcState','chargeDcState','chargeBmsState']){
+ for(const bad of [undefined,NaN,-1,10,1.5])assert(batteryPolicy(make({[k]:bad}),now).schedule);
+ const s=make();s.fieldTimes[k]=now-30001;assert(batteryPolicy(s,now).schedule);
+}
+console.log('PASS 5120 OEM state combinations, connector-independent policy and stale/invalid raw states');

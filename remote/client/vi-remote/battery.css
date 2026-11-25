@@ -1,8 +1,8 @@
 /* Battery layout follows artwork/refinements/battery-concept-fa.png at phone scale. */
-#vehicle.battery-page>header{display:grid;grid-template-columns:1fr;gap:12px;padding:20px 4px 0}
-#batteryTitle{grid-row:2;font-size:29px;line-height:1.4;text-align:right;margin:0;font-weight:700;direction:rtl}
-#batteryPanel{padding-top:14px;display:flex;flex-direction:column;gap:12px}
-.battery-card{background:#1b2630;border:1px solid #394b5d;border-radius:15px;padding:12px}
+#vehicle.battery-page>header{display:grid;grid-template-columns:1fr;gap:0;padding:20px 4px 0}
+#batteryTitle{grid-row:auto;font-size:29px;line-height:1.4;text-align:right;margin:0;font-weight:700;direction:rtl}
+#batteryPanel{padding-top:15px;display:flex;flex-direction:column;justify-content:flex-start;gap:var(--card-stack-gap)}
+.battery-card{border:1px solid transparent;padding:12px}
 .battery-card h2{font-size:17px;line-height:1.5;margin:0 0 5px;font-weight:700}
 .battery-hero{display:flex;direction:ltr;align-items:center;gap:14px}
 .battery-hero>img{width:88px;height:130px;object-fit:contain;flex-shrink:0}
@@ -21,10 +21,10 @@
 #chargeLimitInput{display:block;appearance:none;-webkit-appearance:none;width:100%;height:12px;border:0;border-radius:7px;direction:ltr;margin:15px 0 9px;--fill:50%;background:url(assets/clock-stack-bar-blue-body.png) left center/var(--fill) 100% no-repeat,url(assets/clock-stack-track-dark.png) center/100% 100% no-repeat;cursor:pointer;opacity:1}
 #chargeLimitInput::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:21px;height:21px;border:1px solid #ccd8e5;border-radius:50%;background:#f3f6fa}
 #chargeLimitInput::-moz-range-thumb{width:20px;height:20px;border:1px solid #ccd8e5;border-radius:50%;background:#f3f6fa}
-#chargeLimitInput:disabled{opacity:1;cursor:default}
+#chargeLimitInput:disabled{filter:grayscale(1);opacity:.5;cursor:default}
 .range-ends{display:flex;justify-content:space-between;font-size:12px}
 #applyChargeLimit{width:100%;margin-top:12px;padding:10px;font-size:17px;background:#168ff2;line-height:1.5}
-#applyChargeLimit:disabled{opacity:1;color:#e3edfa;cursor:default}
+#applyChargeLimit:disabled{background:#35435b;color:#aab2bd;opacity:.5;cursor:default}
 .control-reason{font-size:9px;color:#aab9c8;line-height:1.6;margin:5px 0 0;text-align:right}.control-reason:empty{display:none}
 .schedule-heading,.schedule-details{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .schedule-heading h2{margin:0;display:flex;align-items:center;gap:8px;font-size:16px}
@@ -33,20 +33,21 @@
 .schedule-heading input:checked{background:#168ff2}
 .schedule-heading input:after{content:'';position:absolute;top:3px;left:3px;width:17px;height:17px;border-radius:50%;background:#fff}
 .schedule-heading input:checked:after{left:23px}
-.schedule-heading input:disabled{opacity:1;cursor:default}
+.schedule-heading input:disabled{filter:grayscale(1);opacity:.5;cursor:default}
+#editSchedule:disabled,#scheduleSave:disabled{color:#aab2bd;opacity:.5;cursor:default}
+#scheduleSave:disabled{background:#35435b}
 .schedule-details{margin-top:10px}.schedule-details b{font-size:19px;white-space:nowrap}.schedule-details button{padding:0;background:none;color:#199aff;font-size:12px;opacity:1}
 .battery-health{display:grid;grid-template-columns:1fr 1fr;gap:10px;direction:ltr}
 .battery-health article{text-align:center;padding:12px 5px}.battery-health h2{direction:rtl;font-size:14px;display:flex;gap:8px;align-items:center;justify-content:center;margin-bottom:10px}
 .battery-health img{width:22px;height:22px;object-fit:contain}.battery-health strong{font-size:28px}.battery-health b{font-size:23px}.battery-health .main-battery-health strong{font-size:34px}
+#batteryNotice:empty{display:none}
 #batteryNotice{font-size:12px;margin:0 0 8px;text-align:center;color:#b9c7d5}
 .bottom-tabs [data-page]{cursor:pointer}.bottom-tabs [data-page]:focus-visible{outline:2px solid #199aff;border-radius:8px}
 dialog{max-width:350px;width:calc(100% - 32px);border:1px solid #526170;border-radius:16px;background:#1b2630;color:#f3f6fa;font-family:VI}
 dialog::backdrop{background:#0009}dialog h2{font-size:19px}dialog p{font-size:12px;line-height:1.8}dialog label{display:flex;align-items:center;justify-content:space-between;margin:14px 0}dialog input{color-scheme:dark;direction:ltr;font:18px Numbers,VI}dialog button{font-size:12px;margin:4px}#scheduleError{color:#ffbf28}
 @media(max-width:370px){#batteryPercent{font-size:50px}.battery-hero>img{width:75px}.battery-hero{gap:8px}#batteryEta{font-size:10px}.schedule-heading h2{font-size:14px}.schedule-details b{font-size:17px}.battery-health strong{font-size:24px}.battery-health b{font-size:20px}.battery-health h2{font-size:12px}}
 /* Phone-scale line boxes mirror the reference rather than font-default leading. */
-#vehicle.battery-page>header{gap:8px;padding-top:16px}
 #batteryTitle{line-height:36px}
-#batteryPanel{padding-top:10px;gap:11px}
 .battery-card{padding:11px}
 .battery-card h2{line-height:22px;margin-bottom:3px}
 #batteryPercent{font-size:56px;line-height:58px}
@@ -101,12 +102,11 @@ dialog::backdrop{background:#0009}dialog h2{font-size:19px}dialog p{font-size:12
 .battery-summary .battery-metrics b{font-size:5.22cqw;line-height:1.2;font-weight:700}
 .battery-summary .battery-metrics span{font-size:3.73cqw;line-height:1.3;margin-top:1.62cqw}
 /* Compensate the transparent side margins of the battery PNG. */
-#batteryPanel{padding-top:15px}
 .battery-summary .battery-hero>img{left:9.5%;width:28%;object-fit:fill}
 
 /* Four composited PNG cells, ordered from bottom to top; no painted battery shapes. */
 .battery-summary .battery-art{position:absolute;left:12.19%;top:8.42%;width:22.64%;height:54.62%;direction:ltr}
-.battery-shell{position:absolute;inset:0;width:100%;height:100%}
+.battery-shell{position:absolute;inset:0;width:100%;height:100%;filter:grayscale(1)}
 .battery-cells{position:absolute;left:8.8%;right:8.8%;top:14%;bottom:7%;display:flex;flex-direction:column-reverse;gap:3%}
 .battery-cells img{display:block;min-height:0;flex:1;width:100%;height:22%;object-fit:fill;filter:grayscale(1) brightness(.18);opacity:.6}
 .battery-cells img.filled{filter:none;opacity:1}
@@ -123,11 +123,11 @@ dialog::backdrop{background:#0009}dialog h2{font-size:19px}dialog p{font-size:12
 /* Empty PNG cells keep their geometry but are entirely invisible. */
 .battery-cells img:not(.filled){visibility:hidden}
 @keyframes charging-pulse{0%,100%{opacity:1}50%{opacity:.25}}
-.is-charging #batteryChargeState,.is-charging #chargingBolt,.is-charging .battery-art-bolt{animation:charging-pulse 1.6s ease-in-out infinite}
+.is-charging .battery-cells .charging-cell{animation:charging-pulse 1.6s ease-in-out infinite}
 .battery-summary .battery-hero>div:not(.battery-art) #batteryEta{white-space:nowrap;max-width:100%}
 .is-waiting #batteryChargeState{white-space:nowrap;font-size:4.6cqw;line-height:1.25}
 .is-waiting .charging-line{justify-content:flex-end}
-@media(prefers-reduced-motion:reduce){.is-charging #batteryChargeState,.is-charging #chargingBolt,.is-charging .battery-art-bolt{animation:none}}
+@media(prefers-reduced-motion:reduce){.is-charging .battery-cells .charging-cell{animation:none}}
 
 /* Center the two-line idle summary alongside the battery artwork. */
 .is-charge-idle .battery-summary #batteryPercent{top:18.8%}
@@ -137,5 +137,16 @@ dialog::backdrop{background:#0009}dialog h2{font-size:19px}dialog p{font-size:12
 .battery-health .main-battery-health h2{font-size:13px;gap:5px;white-space:nowrap}
 
 
-#vehicle.battery-page>header{padding:48px 4px 0;gap:0}
-#batteryTitle{grid-row:auto}
+
+/* Four bounded wheels reuse the climate scheduler's typography and interaction. */
+#scheduleDialog{padding:24px;max-width:360px;width:calc(100% - 32px)}
+#scheduleDialog h2{margin:0;text-align:right;font-size:18px;line-height:28px}
+.battery-schedule-editor{display:flex;direction:rtl;gap:12px;margin:20px 0;justify-content:space-between}
+.battery-schedule-editor section{min-width:0;flex:1;text-align:center}
+.battery-schedule-editor h3{font-size:15px;margin:0 0 12px}
+#scheduleDialog .climate-schedule-picker{gap:0;justify-content:center}
+#scheduleDialog .number-wheel{width:60px}
+#scheduleDialog .climate-time-colon{font-size:26px}
+#scheduleDialog .climate-timer-actions button{flex:1;width:auto;height:42px;padding:12px 20px}
+#scheduleCancel.climate-action{background:#35435b}
+#scheduleError:empty{display:none}

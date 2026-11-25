@@ -1,4 +1,4 @@
-@font-face{font-family:VI;src:url(assets/iransansx_regular.ttf)}@font-face{font-family:VI;src:url(assets/iransansx_bold.ttf);font-weight:700}@font-face{font-family:Numbers;src:url(assets/Roboto-Bold.ttf);font-weight:700;unicode-range:U+0030-0039,U+0025}@font-face{font-family:Numbers;src:url(assets/Roboto-Regular.ttf);unicode-range:U+0030-0039,U+0025}*{box-sizing:border-box}body{margin:0;background:#101820;color:#f3f6fa;font:16px Numbers,VI,sans-serif;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom)}[hidden]{display:none!important}button{font:inherit;background:#168ff2;color:white;border:0;border-radius:12px;padding:12px 20px;cursor:pointer}button:disabled{opacity:.6}.center{max-width:480px;margin:8vh auto;text-align:center;line-height:2}.app-icon{width:96px;height:96px}ol{text-align:right;line-height:2.8}.scanner{width:260px;height:260px;margin:24px auto;border:1px solid #526170;border-radius:18px;overflow:hidden;display:grid;place-items:center}.scanner img{width:150px}.scanner video{width:100%;height:100%;object-fit:cover}main{max-width:470px;margin:auto}header{display:flex;justify-content:space-between;align-items:start;padding:20px 4px 0;font-size:19px}.connection{display:flex;align-items:center;gap:7px;font-size:11px}.connection button{background:none;padding:0;width:25px;height:25px}.connection img{width:22px}.loading img{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}.dot{width:9px;height:9px;border-radius:50%;background:#f4444e}.dot.online{background:#26d651}#power{color:#a9b6c8;font-size:16px}.car-scene{position:relative;height:540px}.car{position:absolute;height:500px;width:auto;left:50%;top:20px;transform:translateX(-50%)}.tire{position:absolute;width:95px;text-align:center;font:700 20px Numbers,VI}.tire small{display:block;font-size:15px;font-weight:400}.fl{top:75px;left:0}.fr{top:75px;right:0}.rl{bottom:75px;left:0}.rr{bottom:75px;right:0}.warning{position:absolute;color:#ffb900;text-align:center;font-size:12px;max-width:100px;line-height:1.4;font-weight:700}.danger{color:#ff3f47}.energy{display:grid;grid-template-columns:1fr 1fr;gap:12px;direction:ltr}.energy article{background:#1b2630;border:1px solid #394551;border-radius:16px;padding:15px;text-align:left}.amount{display:flex;align-items:center;gap:12px;direction:ltr;margin-top:8px}.amount img{height:35px;width:auto}.amount b{font:700 42px Numbers,VI}.range{font-size:20px;margin:4px 0 12px}.bar{height:10px;background:url(assets/clock-stack-track-dark.png) center/100% 100%;overflow:hidden;border-radius:5px}.bar>div{height:100%;background:url(assets/clock-stack-bar-blue-body.png) center/auto 100%;border-radius:5px}.temperatures{display:flex;justify-content:space-around;margin-top:12px;padding:15px;background:#1b2630;border-radius:14px}.stale{filter:grayscale(1);opacity:.58}#notice{text-align:center;color:#a9b6c8;font-size:12px}.overlay{position:absolute;pointer-events:none}#pairError{color:#ff8b8b}@media(max-width:370px){.car-scene{height:470px}.car{height:430px}.tire{font-size:17px;width:75px}.amount b{font-size:34px}}
+@font-face{font-family:VI;src:url(assets/iransansx_regular.ttf)}@font-face{font-family:VI;src:url(assets/iransansx_bold.ttf);font-weight:700}@font-face{font-family:Numbers;src:url(assets/Roboto-Bold.ttf);font-weight:700;unicode-range:U+0030-0039,U+0025}@font-face{font-family:Numbers;src:url(assets/Roboto-Regular.ttf);unicode-range:U+0030-0039,U+0025}*{box-sizing:border-box}body{margin:0;background:#000000;color:#f3f6fa;font:16px Numbers,VI,sans-serif;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom)}[hidden]{display:none!important}button{font:inherit;background:#168ff2;color:white;border:0;border-radius:12px;padding:12px 20px;cursor:pointer}button:disabled{opacity:.6}.center{max-width:480px;margin:8vh auto;text-align:center;line-height:2}.app-icon{width:96px;height:96px}ol{text-align:right;line-height:2.8}.scanner{width:260px;height:260px;margin:24px auto;border:1px solid #526170;border-radius:18px;overflow:hidden;display:grid;place-items:center}.scanner img{width:150px}.scanner video{width:100%;height:100%;object-fit:cover}main{max-width:470px;margin:auto}header{display:flex;justify-content:space-between;align-items:start;padding:20px 4px 0;font-size:19px}.connection{display:flex;align-items:center;gap:7px;font-size:11px}.connection button{background:none;padding:0;width:25px;height:25px}.connection img{width:22px}.loading img{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}.dot{width:9px;height:9px;border-radius:50%;background:#f4444e}.dot.online{background:#26d651}#power{color:#a9b6c8;font-size:16px}.car-scene{position:relative;height:540px}.car{position:absolute;height:500px;width:auto;left:50%;top:20px;transform:translateX(-50%)}.tire{position:absolute;width:95px;text-align:center;font:700 20px Numbers,VI}.tire small{display:block;font-size:15px;font-weight:400}.fl{top:75px;left:0}.fr{top:75px;right:0}.rl{bottom:75px;left:0}.rr{bottom:75px;right:0}.warning{position:absolute;color:#ffb900;text-align:center;font-size:12px;max-width:100px;line-height:1.4;font-weight:700}.danger{color:#ff3f47}.energy{display:grid;grid-template-columns:1fr 1fr;gap:12px;direction:ltr}.energy article{border:1px solid transparent;padding:15px;text-align:left}.amount{display:flex;align-items:center;gap:12px;direction:ltr;margin-top:8px}.amount img{height:35px;width:auto}.amount b{font:700 42px Numbers,VI}.range{font-size:20px;margin:4px 0 12px}.bar{height:10px;background:url(assets/clock-stack-track-dark.png) center/100% 100%;overflow:hidden;border-radius:5px}.bar>div{height:100%;background:url(assets/clock-stack-bar-blue-body.png) center/auto 100%;border-radius:5px}.temperatures{display:flex;justify-content:space-around;margin-top:12px;padding:15px;}.stale{filter:grayscale(1);opacity:.58}#notice{text-align:center;color:#a9b6c8;font-size:12px}.overlay{position:absolute;pointer-events:none}#pairError{color:#ff8b8b}@media(max-width:370px){.car-scene{height:470px}.car{height:430px}.tire{font-size:17px;width:75px}.amount b{font-size:34px}}
 
 #lockIcon{vertical-align:middle;margin-right:7px}#beams{position:absolute;width:210px;height:85px;top:0;left:50%;transform:translateX(-50%)}#overlays{position:absolute;inset:0}.car-scene{height:565px}@media(max-width:370px){#overlays{transform:scale(.87);transform-origin:50% 0}.car-scene{height:505px}}
 
@@ -18,7 +18,7 @@
 
 /* Anchors use the same centered coordinate system as the puzzle artwork. */
 #vehicle{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
-.bottom-tabs{position:fixed;z-index:20;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:494px;height:calc(78px + env(safe-area-inset-bottom));padding:10px 8px calc(10px + env(safe-area-inset-bottom));margin:0;background:#101820;direction:ltr;align-items:center;font-size:11px}
+.bottom-tabs{position:fixed;z-index:20;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:494px;height:calc(78px + env(safe-area-inset-bottom));padding:10px 8px calc(10px + env(safe-area-inset-bottom));margin:0;background:#000000;direction:ltr;align-items:flex-end;font-size:11px}
 .bottom-tabs>span{display:flex;flex:1;min-width:0;align-items:center;justify-content:center;flex-direction:column;gap:5px;line-height:20px;white-space:nowrap}
 .bottom-tabs img{width:28px;height:28px;object-fit:contain}
 .tire{width:74px;font-size:17px;direction:ltr;text-align:center}
@@ -61,7 +61,7 @@
 .temperatures>span{display:flex;align-items:center;gap:7px}
 .temperatures img{width:25px;height:25px;object-fit:contain}
 #beams{inset:0;width:auto;height:auto;transform:none;z-index:1}
-#beams img{position:absolute;width:110px;height:120px;top:-55px;object-fit:fill;pointer-events:none}
+#beams img{position:absolute;width:110px;height:120px;top:-55px;object-fit:fill;pointer-events:none;filter:blur(1.5px)}
 #beams .beam-left{left:calc(50% - 114px)}
 #beams .beam-right{left:calc(50% + 4px);transform:scaleX(-1)}
 .lights-label{top:-22px}
@@ -86,7 +86,7 @@
 #beams img{-webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 30%,#000 85%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0%,#000 30%,#000 85%,transparent 100%)}
 
 /* Align the lock caption and enlarge beams around their lamp source. */
-#vehicleState{display:grid;grid-template-columns:24px auto;column-gap:3px;align-items:end}
+#vehicleState{direction:rtl;text-align:right;display:grid;grid-template-columns:24px auto;column-gap:3px;align-items:end}
 #lockIcon{display:block;margin:0;align-self:end}
 #lock{line-height:24px;transform:translateY(3px)}
 #power{grid-column:1 / -1;padding-top:5px}
@@ -116,13 +116,14 @@
 .temperatures img[src$="temperature.png"]{width:14px;height:20px;margin-left:-2px}
 
 /* Navigation tint follows the currently selected page. */
-.bottom-tabs [data-page="vehicle"]:not(.selected) img{filter:grayscale(1) brightness(2)}
+.bottom-tabs [data-page="vehicle"]:not(.selected) img{filter:none}
+.bottom-tabs [data-page="vehicle"].selected img{filter:brightness(0) saturate(100%) invert(47%) sepia(97%) saturate(2037%) hue-rotate(181deg) brightness(104%) contrast(103%)}
 .bottom-tabs [data-page="battery"].selected img{filter:brightness(0) saturate(100%) invert(47%) sepia(97%) saturate(2037%) hue-rotate(181deg) brightness(104%) contrast(103%)}
 
-/* Shared right-aligned connection header, independent of active tab. */
-#vehicle>header{position:relative}
-#vehicle header .connection{position:absolute;top:20px;right:4px;width:160px;height:20px;margin:0;display:flex;flex-direction:row-reverse;align-items:center;justify-content:flex-start;gap:8px;direction:ltr}
-#vehicle header .connection small{display:flex;align-items:center;justify-content:flex-end;height:20px;margin:0;font:400 12px/20px Numbers,VI,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;direction:rtl}
+/* Shared connection row matches the24px lock row on every tab. */
+#vehicle>header{position:relative;direction:rtl;text-align:right}
+#vehicle header .connection{position:absolute;top:20px;left:4px;width:160px;height:24px;margin:0;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;direction:ltr}
+#vehicle header .connection small{display:flex;align-items:center;justify-content:flex-start;height:20px;margin:0;font:400 12px/20px Numbers,VI,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;direction:rtl;transform:translateY(-2px)}
 #vehicle header .connection .dot{flex:0 0 9px;width:9px;height:9px;margin:0}
 #vehicle .stale{transition:filter .3s,opacity .3s}
 .bar>div{transition:width .3s ease}
@@ -134,10 +135,17 @@
 .bottom-tabs [data-page="battery"]:not(.selected) img{filter:brightness(0) invert(1)}
 
 /* Optical alignment and matching home charging captions. */
-#vehicle header .connection .dot{transform:translateY(-1px)}
 .energy article>div:first-child{line-height:18px}
 .charge-state{top:10px;right:10px;max-width:125px;font:700 11px/18px Numbers,VI,sans-serif}
 .bottom-tabs [data-page="battery"] img{width:24px;height:24px;margin:2px}
 @media(max-width:370px){.charge-state{font-size:10px}}
 
 #vehicle header .connection #wakeCountdown{direction:ltr;min-width:30px;font-variant-numeric:tabular-nums}
+
+.energy article.energy-warning{--energy-color:#ffb900}
+.energy article.energy-critical{--energy-color:#ff3f47}
+.energy article:is(.energy-warning,.energy-critical) .amount b{color:var(--energy-color)}
+.energy article.energy-warning .amount img{filter:brightness(0) saturate(100%) invert(75%) sepia(99%) saturate(1579%) hue-rotate(359deg) brightness(102%) contrast(107%)}
+.energy article.energy-critical .amount img{filter:brightness(0) saturate(100%) invert(38%) sepia(96%) saturate(2953%) hue-rotate(335deg) brightness(108%) contrast(103%)}
+
+.climate-active-label{left:50%;top:160px;transform:translateX(-50%);white-space:nowrap}.climate-active-label:before{left:50%;top:-15px;transform:translateX(-50%)}

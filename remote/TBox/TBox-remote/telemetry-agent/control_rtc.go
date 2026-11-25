@@ -17,7 +17,7 @@ import (
 func (s *service) armControlRTC() error {
 	var due int64
 	for _, v := range s.controls.scheduled {
-		if !v.Claimed && (due == 0 || v.Due < due) {
+		if !v.Claimed && !v.Waiting && v.Due > 0 && (due == 0 || v.Due < due) {
 			due = v.Due
 		}
 	}

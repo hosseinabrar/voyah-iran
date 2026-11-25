@@ -38,3 +38,20 @@ Keep all project-related artifacts, backups, source inputs and working files ins
 
 ## VI Remote architecture and continuity
 Before remote-control work, read `remote/ARCHITECTURE.fa.txt` and the feature runbook (`remote/TBox/TBox-remote/SECURITY.txt`, `SMS.txt`, or `remote/README-battery.txt`). Runtime vehicle operations belong on the TBox through audited OEM APIs and OEM sequencing, independent of the Voyah Iran headunit app being awake. Keep headunit entitlement/pairing distinct from operation execution. Never infer all remote commands fail from BCM authentication failures, or equate native receipt/browser tests with physical actuation/media delivery. Update the feature runbook with exact source evidence, tested scope and unresolved links before handing off.
+
+## UI architecture and concept fidelity (permanent owner requirement)
+Treat the approved concept and subsequent explicit changes as the visual contract.
+Do not relocate or resize unrelated content while making a requested correction.
+Use shared components/layout tokens for repeated cards and states. Keep spacing
+content-relative with flex/grid and intrinsic sizing; a font/content change must
+resize its enclosing background automatically without new per-element offsets.
+Do not accumulate override blocks: consolidate the component's authoritative CSS.
+When matching launcher artwork, inspect source geometry, both canvas scale axes,
+asset bounds and any nested transforms. Derive dimensions from those inputs, never
+claim parity from an estimated constant. Verify computed browser bounds and render
+at the target iPhone viewport before delivery. Clearly distinguish exact geometry,
+intentional owner-requested adaptations, and unverified physical functionality.
+Record accepted changes in the feature runbook; do not rely on chat memory alone.
+
+## Remote render presentation (owner requirement, 2026-11-24)
+Always present app renders inside the owner's supplied iPhone mockup on a pure white exterior background. The preserved frame is at ../work/render-frames/iphone-user-frame.png. Use remote/tools/render-phone-mockup.cjs with actual browser screenshots; do not regenerate app UI with image generation. Keep safe areas visible; status bar/home indicator are mock presentation chrome, not app UI. Current UI validation remains393x852 (iPhone15Pro); supplied frame filename is15ProMax, so do not claim native ProMax layout validation from composition alone.
