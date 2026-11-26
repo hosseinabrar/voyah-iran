@@ -154,9 +154,9 @@ class MainActivity : ComponentActivity() {
         remotePage = com.abrar.voyahiran.feature.remote.RemotePage(this, binding.remotePage)
         binding.remoteTab.setOnClickListener { selectTab(Tab.REMOTE) }
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) {
-            (application as VoyahIranApplication).subscriptions.remoteState.collect { allowed ->
-                binding.remoteTab.visibility = if(allowed) View.VISIBLE else View.GONE
-                if(!allowed && selectedTab == Tab.REMOTE) selectTab(Tab.SETTINGS)
+            (application as VoyahIranApplication).subscriptions.remoteState.collect { _ ->
+                binding.remoteTab.visibility = View.VISIBLE
+                if(selectedTab == Tab.REMOTE) remotePage.open()
             }
         } }
         com.abrar.voyahiran.feature.navigation.DisplayMediaMapController(this, binding.displayMediaMapPage).bind()
@@ -463,6 +463,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        if (::remotePage.isInitialized) remotePage.close()
         driveRequestId?.let { drive.forgetRequest(it) }
         super.onDestroy()
     }
@@ -507,7 +508,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun selectTab(tab: Tab) {
-        if(tab == Tab.REMOTE && !(application as VoyahIranApplication).subscriptions.remoteAllowed) { selectTab(Tab.SETTINGS); return }
         binding.remoteTab.isSelected = tab == Tab.REMOTE
         binding.remotePage.visibility = if(tab == Tab.REMOTE) View.VISIBLE else View.GONE
         if(tab == Tab.REMOTE) remotePage.open() else remotePage.close()

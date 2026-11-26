@@ -38,7 +38,7 @@
                 style="@style/NavigationTab"
                 android:layout_marginTop="@dimen/space_sm"
                 android:text="@string/apollo_tab" />
-            <Button android:id="@+id/remoteTab" style="@style/NavigationTab" android:layout_marginTop="@dimen/space_sm" android:text="دسترسی ریموت" android:visibility="gone"/>
+            <Button android:id="@+id/remoteTab" style="@style/NavigationTab" android:layout_marginTop="@dimen/space_sm" android:text="ریموت کنترل" android:visibility="visible"/>
             <Button android:id="@+id/voiceTab" style="@style/NavigationTab" android:layout_marginTop="@dimen/space_sm" android:text="@string/raha_tab" />
             <Button android:id="@+id/permissionsTab" style="@style/NavigationTab" android:layout_marginTop="@dimen/space_sm" android:text="@string/permissions_tab" />
             <Button android:id="@+id/diagnosticsTab" android:visibility="gone" style="@style/NavigationTab" android:layout_marginTop="@dimen/space_sm" android:text="@string/diagnostics_tab" />

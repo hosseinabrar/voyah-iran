@@ -148,3 +148,22 @@ val prepareMicrogAssets by tasks.registering(MicrogAssetsTask::class) {
 androidComponents.onVariants { variant ->
     variant.sources.assets?.addGeneratedSourceDirectory(prepareMicrogAssets) { it.assetDirectory }
 }
+
+// Static remote artwork is rasterized offline; QR data remains generated at runtime.
+val verifyRemoteArtwork by tasks.registering {
+    val sources = fileTree("src/main/java/com/abrar/voyahiran/feature/remote") { include("**/*.kt") }
+    val icons = fileTree("src/main/res") { include("drawable*/ic_remote_*.xml") }
+    inputs.files(sources, icons)
+    doLast {
+        val forbidden = Regex("Canvas\\(|clipPath\\(|setColorFilter\\(|drawBitmap\\(|Bitmap\\.createBitmap\\(original")
+        sources.forEach { source ->
+            source.readLines().forEachIndexed { index, line ->
+                check(!forbidden.containsMatchIn(line)) {
+                    "${source.name}:${index + 1}: bake static remote artwork offline instead of drawing/tinting it at runtime."
+                }
+            }
+        }
+        icons.forEach { check(!it.readText().contains("<vector")) { "${it.name}: use an offline raster asset." } }
+    }
+}
+tasks.named("preBuild").configure { dependsOn(verifyRemoteArtwork) }
