@@ -64,3 +64,42 @@ func TestPairLimitPersistenceAndExpiry(t *testing.T) {
 		t.Fatal("expired entitlement")
 	}
 }
+
+func TestInvitationWakeNumbersAndCancellation(t *testing.T) {
+	s, err := Load(filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	s.State.RemoteAccess = true
+	s.State.Expires = now.Add(time.Hour).Unix()
+	invitation, err := s.InviteWithNumbers("phone", []string{"۰۹۳۵۸۶۲۴۴۱۱", ""}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	phone, _ := GenerateKey()
+	d, err := s.Pair(invitation.ID, invitation.Secret, Encoding.EncodeToString(phone.PublicKey().Bytes()), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.InvitationID != invitation.ID || len(d.WakeNumbers) != 1 || d.WakeNumbers[0] != "+989358624411" {
+		t.Fatalf("pair metadata: %+v", d)
+	}
+	if err = s.CancelInvite(invitation.ID); err != nil || len(s.State.Devices) != 1 {
+		t.Fatal("cancel consumed invitation removed phone", err)
+	}
+	pending, err := s.Invite("cancel", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = s.CancelInvite(pending.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.Pair(pending.ID, pending.Secret, Encoding.EncodeToString(phone.PublicKey().Bytes()), now); err == nil {
+		t.Fatal("cancelled invitation accepted")
+	}
+	loaded, err := Load(s.Path)
+	if err != nil || len(loaded.State.Invitations) != 0 || loaded.State.Devices[0].WakeNumbers[0] != d.WakeNumbers[0] {
+		t.Fatal("persistence", err)
+	}
+}

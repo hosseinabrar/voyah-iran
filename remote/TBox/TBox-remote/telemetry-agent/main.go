@@ -200,12 +200,18 @@ func (s *service) local(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "invalid name", 400)
 			return
 		}
-		i, e := s.store.Invite(req.Name, time.Now())
+		i, e := s.store.InviteWithNumbers(req.Name, req.WakeNumbers, time.Now())
 		if e != nil {
 			http.Error(w, e.Error(), 409)
 			return
 		}
-		json.NewEncoder(w).Encode(map[string]any{"v": 2, "vehicle": st.Vehicle, "invitation": i.ID, "secret": i.Secret, "public": st.Public, "expires": i.Expires, "relay": s.relay})
+		json.NewEncoder(w).Encode(map[string]any{"v": 2, "vehicle": st.Vehicle, "invitation": i.ID, "secret": i.Secret, "public": st.Public, "expires": i.Expires, "validForSeconds": 180, "relay": s.relay})
+	case "cancel-invite":
+		if err := s.store.CancelInvite(req.ID); err != nil {
+			http.Error(w, "save failed", 500)
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]bool{"ok": true})
 	case "wake-numbers":
 		numbers, err := t.WakeNumbers(req.WakeNumbers)
 		if err != nil {
@@ -248,6 +254,10 @@ func (s *service) local(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if !found {
+			if req.Action == "delete" {
+				json.NewEncoder(w).Encode(map[string]bool{"ok": true})
+				return
+			}
 			http.Error(w, "not found", 404)
 			return
 		}

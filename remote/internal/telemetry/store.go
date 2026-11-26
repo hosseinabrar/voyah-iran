@@ -12,16 +12,18 @@ import (
 )
 
 type Device struct {
-	WakeNumbers []string `json:"wakeNumbers,omitempty"`
-	ID          string   `json:"id"`
-	Name        string   `json:"name"`
-	Key         string   `json:"key,omitempty"`
+	InvitationID string   `json:"invitationId,omitempty"`
+	WakeNumbers  []string `json:"wakeNumbers,omitempty"`
+	ID           string   `json:"id"`
+	Name         string   `json:"name"`
+	Key          string   `json:"key,omitempty"`
 }
 type Invitation struct {
-	ID      string `json:"id"`
-	Secret  string `json:"secret"`
-	Expires int64  `json:"expires"`
-	Name    string `json:"name"`
+	WakeNumbers []string `json:"wakeNumbers,omitempty"`
+	ID          string   `json:"id"`
+	Secret      string   `json:"secret"`
+	Expires     int64    `json:"expires"`
+	Name        string   `json:"name"`
 }
 type State struct {
 	RelayToken   string           `json:"relayToken"`
@@ -117,6 +119,13 @@ func (s *Store) Allowed(now time.Time) bool {
 	return s.State.RemoteAccess && now.Unix() < s.State.Expires
 }
 func (s *Store) Invite(name string, now time.Time) (Invitation, error) {
+	return s.InviteWithNumbers(name, nil, now)
+}
+func (s *Store) InviteWithNumbers(name string, raw []string, now time.Time) (Invitation, error) {
+	numbers, err := WakeNumbers(raw)
+	if err != nil {
+		return Invitation{}, err
+	}
 	active := []Invitation{}
 	for _, i := range s.State.Invitations {
 		if i.Expires > now.Unix() {
@@ -126,7 +135,7 @@ func (s *Store) Invite(name string, now time.Time) (Invitation, error) {
 	if len(s.State.Devices)+len(active) >= 3 {
 		return Invitation{}, errors.New("three device limit")
 	}
-	i := Invitation{Random(), Random(), now.Add(3 * time.Minute).Unix(), name}
+	i := Invitation{ID: Random(), Secret: Random(), Expires: now.Add(3 * time.Minute).Unix(), Name: name, WakeNumbers: numbers}
 	s.State.Invitations = append(active, i)
 	return i, s.Save()
 }
@@ -151,11 +160,22 @@ func (s *Store) Pair(id, secret, public string, now time.Time) (Device, error) {
 			if e != nil {
 				return Device{}, e
 			}
-			d := Device{ID: Random(), Name: i.Name, Key: Encoding.EncodeToString(key)}
+			d := Device{ID: Random(), Name: i.Name, Key: Encoding.EncodeToString(key), WakeNumbers: i.WakeNumbers, InvitationID: i.ID}
 			s.State.Devices = append(s.State.Devices, d)
 			s.State.Invitations = append(s.State.Invitations[:n], s.State.Invitations[n+1:]...)
 			return d, s.Save()
 		}
 	}
 	return Device{}, errors.New("invalid invitation")
+}
+
+// Caller holds Mu. Cancelling an already consumed invitation never revokes a phone.
+func (s *Store) CancelInvite(id string) error {
+	for n, invitation := range s.State.Invitations {
+		if invitation.ID == id {
+			s.State.Invitations = append(s.State.Invitations[:n], s.State.Invitations[n+1:]...)
+			return s.Save()
+		}
+	}
+	return nil
 }
