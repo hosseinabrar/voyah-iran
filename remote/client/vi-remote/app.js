@@ -1,3 +1,4 @@
+import {setupInstallGuide} from './install-guide.js';
 import './interaction.js';
 import {setupOfflineSMS} from './offline-sms.js';
 import {setupClimate} from './climate.js';
@@ -24,7 +25,7 @@ const controlsUI=setupControls({send:m=>exchange(paired,paired.key,m),onExpired:
 const securityUI=setupSecurity({send:m=>exchange(paired,paired.key,m),onExpired:()=>{page("expired");socket.stop()},onReply:at=>{lastCarReply=Date.now();securityUpdated=at||Date.now();connection();if(activeTab==="security")text("updated",updatedTime(securityUpdated))}});
 const messagesUI=setupMessages({send:m=>exchange(paired,paired.key,m),onExpired:()=>{page("expired");socket.stop()},onReply:at=>{lastCarReply=Date.now();smsUpdated=at||Date.now();connection();if(activeTab==="messages")text("updated",updatedTime(smsUpdated))}});
 let wakeDeadline=0,wakeReplySentAt=0;
-let paired,cache,dataBusy=0,refreshQueued=false,stream,scanFrame,installPrompt,lastCarReply=0;
+let paired,cache,dataBusy=0,refreshQueued=false,stream,scanFrame,lastCarReply=0;
 const socket=new EnvelopeSocket(location.origin.replace(/^http/,'ws')+'/v2/stream/phone',()=>refresh());
 const db=new Promise((resolve,reject)=>{const r=indexedDB.open('vi-remote',1);r.onupgradeneeded=()=>r.result.createObjectStore('state');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
 async function read(k){const d=await db;return new Promise((resolve,reject)=>{const r=d.transaction('state').objectStore('state').get(k);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
@@ -45,7 +46,7 @@ function selectTab(tab){offlineSMS.tabChanged();if(tab==='climate')climateUI.ent
 for(const el of document.querySelectorAll('[data-page]')){el.onclick=()=>selectTab(el.dataset.page);el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click()}}}
 function start(){page('vehicle');render();socket.start();connection()}
 $('retrySubscription').onclick=()=>start();
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('installButton').hidden=false});$('installButton').onclick=()=>installPrompt?.prompt();
+setupInstallGuide($('install'));
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
-if(!standalone){page('install');const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);const steps=ios?['دکمه اشتراک‌گذاری (Share) مرورگر را بزنید.','گزینه Add to Home Screen را انتخاب کنید.','افزودن (Add) را بزنید و سپس VI Remote را از صفحه اصلی باز کنید.']:['منوی سه‌نقطه مرورگر را باز کنید.','گزینه Install app یا Add to Home screen را انتخاب کنید.','نصب را تأیید کنید؛ سپس VI Remote را از صفحه اصلی باز کنید.'];for(const s of steps){const li=document.createElement('li');li.textContent=s;$('steps').append(li)}}else{try{paired=await read('pair');cache=await read('snapshot');if(paired)start();else page('pair')}catch{page('pair');$('pairError').textContent='ذخیره‌سازی مرورگر در دسترس نیست.'}}
+if(!standalone){page('install');}else{try{paired=await read('pair');cache=await read('snapshot');if(paired)start();else page('pair')}catch{page('pair');$('pairError').textContent='ذخیره‌سازی مرورگر در دسترس نیست.'}}
 setInterval(()=>{if(paired&&!document.hidden&&$('expired').hidden)refresh()},5000);setInterval(()=>{if(paired&&!document.hidden){render();connection()}},1000);document.addEventListener('visibilitychange',()=>{if(document.hidden){securityUI.leave();stopCamera();socket.stop()}else if(paired&&$('expired').hidden){if(activeTab==='security')securityUI.enter();socket.start();connection()}});window.addEventListener('pagehide',()=>{securityUI.leave();stopCamera();socket.stop()});window.addEventListener('pageshow',()=>{if(paired&&!document.hidden&&$('expired').hidden){if(activeTab==='security')securityUI.enter();socket.start()}});if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'});

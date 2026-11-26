@@ -1,0 +1,14 @@
+/* Approved onboarding structure; shared typography and relative spacing for all browsers. */
+#install{max-width:430px;min-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));margin:0 auto;padding:36px 0 24px;text-align:center;display:flex;flex-direction:column;gap:0;line-height:1.65}
+#install h1{font:700 29px/1.45 VI,sans-serif;margin:0 0 10px}
+.install-intro{font-size:16px;margin:0 0 18px}
+.install-browser{align-self:center;display:flex;align-items:center;justify-content:center;gap:9px;padding:7px 18px;border-radius:30px;background:#303b49;font-size:17px;font-weight:700;margin-bottom:27px}
+.install-browser img{width:28px;height:28px;object-fit:contain}.install-browser-name{unicode-bidi:plaintext}
+#steps{list-style:none;padding:0;margin:0;display:grid;gap:13px;line-height:1.65}
+.install-step{display:grid;grid-template-columns:34px minmax(0,1fr) 46px;gap:12px;align-items:center;min-height:102px;padding:12px;background:url(assets/install/card.png) center/100% 100%;border-radius:14px;text-align:right}
+.install-step-number{display:grid;place-items:center;width:32px;height:34px;border-radius:9px;background:#34404e;color:#fff;font:700 22px/1 VI,sans-serif}
+.install-step-copy strong{display:block;font:700 18px/1.65 VI,sans-serif}.install-step-hint{display:block;margin-top:3px;font:400 14px/1.45 Arial,sans-serif;text-align:right;overflow-wrap:anywhere}
+.install-step-icon{width:42px;height:42px;object-fit:contain;justify-self:center}
+#installButton{margin-top:14px;width:100%;font-weight:700}
+@media(max-height:740px){#install{padding-top:18px;padding-bottom:16px}.install-browser{margin-bottom:19px}.install-intro{margin-bottom:13px}.install-step{min-height:94px;padding:10px}}
+.install-step-symbols{display:flex;flex-direction:column;gap:5px;align-items:center}.install-step-symbols:has(img + img) img{width:30px;height:30px;object-fit:contain}
