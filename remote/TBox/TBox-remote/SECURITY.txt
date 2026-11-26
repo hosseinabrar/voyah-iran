@@ -679,3 +679,5 @@ capture is stored on HU; verify HU wake (screen off if supported), wake/capture
 ordering, file completion and request correlation, and HU-to-TBox transfer. Never
 return an unrelated latest file. OEM HU storage API alone doesn't prove remote
 photo location. Deferred by owner; not implemented or validated.
+
+2026-11-26 installed command regression: climate_commands.py was packaged/transferred but omitted from install.sh copy loop. control_engine imports it unconditionally, so on a clean upgrade availability/commands fail (ImportError mapped to failed). Added module to shared macOS/Windows install copy set and on-device import preflight before service startup. test_installed_command_modules.py tests actual copy set in isolation; home availability rules and browser climate rules pass. No vehicle connected; repaired package requires rerunning install_mac.command. No OEM condition removed. Climate window/roof shortcuts now show request/job progress and poll result instead of silently accepting requests.

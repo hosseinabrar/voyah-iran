@@ -1,4 +1,4 @@
-import {createShortcut} from './home-shortcuts.js';
+import {createShortcut,shortcutReasons} from './home-shortcuts.js';
 import {numberWheel} from './number-wheel.js';
 import {setImage,setText} from './motion.js';
 import {temperatureWheel} from './climate-temperature.js';
@@ -8,7 +8,7 @@ export const climateCommands={hvacCool:v=>`900:${v?6:5}`,hvacOn:v=>`900:${v?1:0}
 export function setupClimate({getSnapshot,send,isConnected,onExpired=()=>{},onReply=()=>{}}){
  const $=id=>document.getElementById(id),pending=new Map(),art=climateArtwork($('climateDashboard'),$('climateSeats'));
  const shortcuts=Array.from({length:4},(_,i)=>createShortcut(()=>shortcut(i)));
- const drafts=new Map();let draftTimer=0,confirming=false;
+ const drafts=new Map();let draftTimer=0,confirming=false,shortcutBusy=false,shortcutJob=null,shortcutIndex=-1;
  const seatKeys=['driverHeat','driverVent','passengerHeat','passengerVent'];
  const scheduled=()=>timers.startAt>Date.now();
  const plan=()=>{const v=values();return {temperature:v.hvacTemperature,...Object.fromEntries(seatKeys.map(k=>[k,v[k]]))}};
@@ -19,7 +19,7 @@ export function setupClimate({getSnapshot,send,isConnected,onExpired=()=>{},onRe
 
  const wheel=temperatureWheel($('climateTemperature'),v=>change('hvacTemperature',v));
  let lastResult='',active=false,timers={startAt:0,stopAt:0},refreshing=false,timerVersion=0,sequence=0,editing=null,submitting=false;
- function show(reason){setText($('climateDialogMessage'),reasons[reason]||reasons.failed);if(!$('climateDialog').open)$('climateDialog').showModal()}
+ function show(reason){setText($('climateDialogMessage'),reasons[reason]||shortcutReasons[reason]||reasons.failed);if(!$('climateDialog').open)$('climateDialog').showModal()}
  $('climateDialogClose').onclick=()=>$('climateDialog').close();
  function fresh(key){const s=getSnapshot(),at=s?.fieldTimes?.[key];return at>0&&Date.now()-at<10000&&at<Date.now()+1000}
  function values(){const s=getSnapshot();const v={};for(const key of [...Object.keys(climateCommands),'cabin','outside'])if(s?.values?.[key]!=null)v[key]=s.values[key];if(scheduled()&&timers.settings){v.hvacTemperature=timers.settings.temperature;for(const k of seatKeys)v[k]=timers.settings[k]}for(const [key,p] of pending)v[key]=p.value;return v}
@@ -31,7 +31,7 @@ export function setupClimate({getSnapshot,send,isConnected,onExpired=()=>{},onRe
   if(expired&&active)show('unconfirmed');
   const v=values();art.update(scheduled()?{...v,...Object.fromEntries(seatKeys.map(k=>[k,0]))}:v);
   for(const side of ['driver','passenger']){const label=$(side+'SeatSchedule'),waiting=scheduled()&&(v[side+'Heat']>0||v[side+'Vent']>0);label.hidden=!waiting;if(waiting)setText(label.querySelector('b'),'زمان‌بندی شده')}
-  shortcutStates(snap?.values||{}).forEach(([asset,label],i)=>shortcuts[i].update(asset,label,false,false));
+  shortcutStates(snap?.values||{}).forEach(([asset,label],i)=>shortcuts[i].update(asset,label,shortcutBusy||shortcutJob?.status==='running',i===shortcutIndex&&(shortcutBusy||shortcutJob?.status==='running')));
   wheel.sync(v.hvacTemperature);
   for(const [id,key,stem] of [['climatePower','hvacOn','switch'],['climateAC','hvacCool','ac'],['climateDefrost','hvacDefrost','front_defrost']]){setImage($(id).querySelector('img'),`assets/climate/air_ic_${stem}_${v[key]===true?'on':'off'}_normal.webp`);$(id).setAttribute('aria-pressed',String(v[key]===true));$(id).setAttribute('aria-busy',String(pending.has(key)))}
   $('climateAC').disabled=v.hvacOn!==true;
@@ -48,10 +48,18 @@ export function setupClimate({getSnapshot,send,isConnected,onExpired=()=>{},onRe
   const wOpen=ws.includes('open'),wVent=!wOpen&&ws.includes('vent');
   return [[wVent?'windows-closed':'windows-vent',wVent?'بستن شیشه':'تهویه شیشه',wVent?'8:0':'8:2'],[wOpen?'windows-closed':'windows-full-open',wOpen?'بستن شیشه':'باز کردن شیشه',wOpen?'8:0':'8:1'],[v.sunroof==='vent'?'sunroof-closed':'sunroof-vent',v.sunroof==='vent'?'بستن سانروف':'تهویه سانروف',v.sunroof==='vent'?'9:0':'9:2'],[v.sunroof==='open'?'sunroof-closed':'sunroof-open',v.sunroof==='open'?'بستن سانروف':'باز کردن سانروف',v.sunroof==='open'?'9:0':'9:1']];
  }
+ function shortcutReply(r){
+  if(r.status==='subscription_expired'){onExpired();return}
+  if(r.control?.job){shortcutJob=r.control.job;show(shortcutJob.reason||shortcutJob.status)}
+  else{shortcutJob=null;show(r.reason||r.status)}
+ }
  async function shortcut(i){
+  if(shortcutBusy||shortcutJob?.status==='running'){show('busy');return}
   if(!isConnected()){show('offline');return}
   const keys=i<2?['windowFL','windowFR','windowRL','windowRR']:['sunroof'];if(!keys.every(fresh)){show('data_unavailable');return}
-  try{const r=await send({kind:'vehicle-command',action:'start',command:shortcutStates(getSnapshot()?.values||{})[i][2],parameters:{}});onReply();if(r.status==='subscription_expired')onExpired();else if(!['accepted','confirmed','already'].includes(r.status))show(r.reason||r.status)}catch{show('unconfirmed')}
+  shortcutIndex=i;shortcutBusy=true;show('running');render();
+  try{const r=await send({kind:'vehicle-command',action:'start',command:shortcutStates(getSnapshot()?.values||{})[i][2],parameters:{}});onReply();shortcutReply(r)}catch{show('unconfirmed')}
+  finally{shortcutBusy=false;render()}
  }
  function stage(key,value){const p={value,at:Date.now(),id:++sequence,sent:false};pending.set(key,p);return p}
  function clearDrafts(){for(const t of drafts.values())clearTimeout(t);drafts.clear();clearTimeout(draftTimer)}
@@ -122,7 +130,7 @@ export function setupClimate({getSnapshot,send,isConnected,onExpired=()=>{},onRe
   try{const r=await send(req);onReply();if(r.status==='subscription_expired'){onExpired();return}if(r.status!=='ok'){show(r.status);return}if(version===timerVersion){timers=r.control||timers;if(kind==='start'&&!cancel){clearDrafts();pending.clear()}$('climateTimerDialog').close();editing=null}}catch{show('unconfirmed')}finally{render()}
  }
  $('climateDurationSet').onclick=()=>openTimer('stop');$('climateScheduleSet').onclick=()=>openTimer('start');
- async function refresh(){if(!active||refreshing)return;refreshing=true;const version=timerVersion;try{const r=await send({kind:'vehicle-command',action:'climate-state'});if(r.status==='subscription_expired'){onExpired();return}onReply();if(r.status==='ok'&&version===timerVersion)timers=r.control||timers}catch{}finally{refreshing=false;render()}}
+ async function refresh(){if(!active||refreshing)return;refreshing=true;const version=timerVersion;try{if(shortcutJob?.status==='running'&&!shortcutBusy){const r=await send({kind:'vehicle-command',action:'status',job:shortcutJob.id});onReply();shortcutReply(r)}const r=await send({kind:'vehicle-command',action:'climate-state'});if(r.status==='subscription_expired'){onExpired();return}onReply();if(r.status==='ok'&&version===timerVersion)timers=r.control||timers}catch{}finally{refreshing=false;render()}}
  document.addEventListener('visibilitychange',()=>{if(active&&!document.hidden)art.start();else art.stop()});
  return {render,refresh,enter(){active=true;art.start();render();requestAnimationFrame(alignShortcuts)},leave(){confirm.close();$('climateTimerDialog').close();editing=null;wheel.cancel();active=false;art.stop();$('climateDialog').close()}};
 }

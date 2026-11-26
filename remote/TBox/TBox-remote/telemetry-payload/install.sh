@@ -28,7 +28,7 @@ if [ ! -d "$BASE/bin" ] && [ "$(df -k /data | awk 'NR==2 {print $4}')" -lt 51200
 fi
 mkdir -p "$BASE/bin" "$BASE/units"
 chmod 700 "$BASE"
-for f in vi-remote-agent vi-remote-collector vns-battery vns-battery.py vns-control vns-control.py control_engine.py control_parameters.py control-plans.json native-check.sh sms-runtime.py uninstall.sh oem-env.sh python-runtime run-service location-read.py sms-pdu.py; do
+for f in vi-remote-agent vi-remote-collector vns-battery vns-battery.py vns-control vns-control.py control_engine.py control_parameters.py climate_commands.py control-plans.json native-check.sh sms-runtime.py uninstall.sh oem-env.sh python-runtime run-service location-read.py sms-pdu.py; do
  cp "$f" "$BASE/bin/$f.new"
  chmod 755 "$BASE/bin/$f.new"
  mv "$BASE/bin/$f.new" "$BASE/bin/$f"
@@ -37,6 +37,8 @@ if ! /usr/bin/python -c "import ctypes,json,hashlib,fcntl,subprocess,threading" 
  mkdir -p "$BASE/python"
  tar -xzf python-runtime.tar.gz -C "$BASE/python"
 fi
+# Fail before service startup if a command engine dependency was omitted.
+"$BASE/bin/python-runtime" -c "import sys; sys.path.insert(0, '/data/vi-remote/bin'); import control_engine, control_parameters, climate_commands" || { echo 'ERROR: Command runtime import check failed'; exit 1; }
 # Side-by-side fallback only when the installed native dependency is absent.
 if [ ! -r /mnt/hirain_app/usr/lib/libvns.so ] || [ ! -r /mnt/hirain_app/usr/lib/libhcore.so ]; then
  mkdir -p "$BASE/native"

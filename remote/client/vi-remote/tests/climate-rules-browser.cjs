@@ -55,6 +55,7 @@ await p.evaluate(()=>patchClimate({windowFL:'vent',sunroof:'vent'}));
 assert.match(await buttons.nth(0).textContent(),/بستن/);assert.match(await buttons.nth(1).textContent(),/باز کردن/);
 assert.match(await buttons.nth(2).textContent(),/بستن/);assert.match(await buttons.nth(3).textContent(),/باز کردن/);
 await buttons.nth(1).click();assert.equal(await p.evaluate(()=>sent.at(-1).command),'8:1');
+assert(await p.locator('#climateDialog').isVisible());assert.match(await p.locator('#climateDialogMessage').textContent(),/درخواست دریافت شد/);await p.locator('#climateDialogClose').click();
 await p.evaluate(()=>patchClimate({windowFL:'open',sunroof:'open'}));
 assert.match(await buttons.nth(0).textContent(),/تهویه/);assert.match(await buttons.nth(1).textContent(),/بستن/);
 assert.match(await buttons.nth(2).textContent(),/تهویه/);assert.match(await buttons.nth(3).textContent(),/بستن/);
