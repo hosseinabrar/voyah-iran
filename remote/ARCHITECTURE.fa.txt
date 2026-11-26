@@ -410,3 +410,87 @@ all focusable controls, keyboard outline restored, touch outline removed again,
 message text selectable and wheel pan-y/temperature drag preserved. This is
 browser-engine coverage, not a physical iPhone test. Safari-prefixed text selection
 is explicitly retained on SMS body. Native packages and server not changed.
+
+هدیونیت / صفحهٔ بدون گوشی — 2026-11-26
+- RemoteEmptyView نمای native جدید فقط برای list خالی است. تصویر Free318 خاکستری
+  با رینگ مشکی/کالیپر قرمز و پیش‌نمایش موبایل، شمارنده۰از۳ و افزودن گوشی.
+- فونت IRANSansX برنامه؛ متن و دکمه native هستند، تصویر جایگزین تعامل نیست.
+- افزودن گوشی به همان name -> invite -> QR موجود وصل است؛ مراحل جدید کانسپت
+  برای فرم دو شماره و صفحات گوشی‌های پیرشده هنوز در این مرحله پیاده نشده‌اند.
+- منابع سبک WebP در app/src/main/assets/remote؛ decode در IO و cache مشترک.
+- پنل و دکمه native با گرادینت و گوشه‌های گرد هستند؛ تصویر تمام‌صفحه ممنوع.
+  فقط تصویر خودرو/گوشی و نور تزئینی کوچک asset هستند؛ ریل سمت راست تغییر ندارد.
+- کانسپت و رندرهای واقعی Android: ../work/headunit-remote-concepts-20261126/.
+  رندر با Robolectric native در1775x670 و list خالی شبیه‌سازی‌شده؛ تست روی
+  هدیونیت واقعی یا جفت‌سازی تی‌باکس در این مرحله انجام نشده است.
+
+اصلاح قرارداد وفاداری هدیونیت — 2026-11-26
+- مالک روش screenshot/background plate با متن و hit-target روی آن را رد کرد.
+  فایل pairing-empty-dark.webp حذف شد؛ RemoteEmptyView پنل، شمارنده، دکمه و
+  متن native دارد. asset فقط pairing-free318.webp و pairing-light.webp است.
+- مختصات مرجع محتوا1658x763 است؛ پنل(45,173,1585,490)، دکمه(919,443,647,99)،
+  شعاع پنل34 و دکمه28 پیکسل مرجع؛ متن‌های کارت وسط‌چین. مختصات از یک مبنا
+  با ابعاد واقعی content تغییر مقیاس می‌دهند. فونتIRANSansX با وزنbold واقعی.
+- ناوبری سمت راست متعلق به shell فعلی است؛ نه ظاهرش و نه موقعیتش تغییر نکرده.
+- خروجی native و تست اندازه/کلیک دکمه در هر دو تم در پوشهٔ کانسپت‌ها نگهداری
+  می‌شود. تأیید روی دستگاه واقعی همچنان انجام نشده است.
+
+- اصلاح دکمهٔ افزودن گوشی: فونت44به39.6پیکسل مرجع (۱۰٪ کاهش)؛ علامت+
+  داخل همان متنRTLدکمه و هم‌خط با عنوان است؛ padding رزروشده و علامت جدا حذف شد.
+  اندازه و موقعیت خود دکمه ثابت ماند.
+
+ریموت کنترل / نمایش معرفی بدون دسترسی — 2026-11-26
+- تب ریموت کنترل همیشه قابل مشاهده است. تغییر remoteState در صفحهٔ باز باعث
+  بازخوانی همان صفحه می‌شود؛ کاربر به تنظیمات منتقل نمی‌شود.
+- بدون remoteAllowed، همان کارت با عنوان کنترل خودرو با گوشی و متن قیمت
+  ۵۰میلیون تومان و @hosseinabrar نمایش داده می‌شود. هیچ list/invite برای این
+  نما فرستاده نمی‌شود و دکمهٔ جفت‌سازی ندارد. محدودیت عملیات سر جای خود است.
+- شمارنده۰از۳ و پس‌زمینهٔ آن حذف شد. کاربران مجاز مسیر جفت‌سازی قبلی را دارند.
+- رندر native هر دو وضعیت و تست نبود دکمه/API در وضعیت بدون دسترسی پاس شد.
+
+هدیونیت / گوشی‌های جفت‌شده — 2026-11-26
+- RemoteDevicesView سه کارت هم‌اندازه دارد؛ ترتیب از راست است. تعداد۱و۲و۳
+  چیدمان یکسان دارند؛ جای خالی کارت با + و افزودن گوشی، قابل لمس برای invite.
+- شمارنده و پیام ظرفیت تکمیل است وجود ندارند. نام تب همان ریموت کنترل است.
+- کارت شامل نام، متصل‌شده (یعنی paired، نه online زنده)، دو شمارهٔ بیدارباش،
+  ویرایش و حذف است. ویرایش نام/شماره‌ها در یک dialog با همان normalization
+  قبلی انجام می‌شود. حذف همچنان تأیید دارد؛ مجوز عملیات در controller چک می‌شود.
+- رندرهای native paired-1/2/3 در work/headunit-remote-concepts-20261126 ذخیره‌اند؛
+  دادهٔ تست ساختگی است. assert تعداد ثابت۳کارت و تعداد صحیح کارت‌های خالی پاس شد.
+
+هدیونیت / جریان افزودن گوشی و نتیجه‌ها — 2026-11-26
+- فرم native نام گوشی، شمارهٔ اول اجباری و شمارهٔ دوم اختیاری؛ همان normalization
+  فارسی/عربی/09/+98؛ اطلاعات فرم قبل از QR به دعوت تی‌باکس ارسال می‌شود.
+- QR صفحهٔ مستقل با فقط بیخیال؛ کد واقعی ZXing، TTL180ثانیه با elapsedRealtime،
+  بررسی دوره‌ای list و تطبیق دقیق invitationId، نه افزایش صرف تعداد گوشی‌ها.
+- نتیجهٔ موفقیت با تمام؛ پایان مهلت و قطع تی‌باکس modal مشترک با retry/بیخیال؛
+  شکست تلاش دوباره اطلاعات draft را نگه می‌دارد. حذف، تأیید قرمز و درخواست واقعی دارد.
+- API محلی invite اکنون wakeNumbers را داخل Invitation ذخیره می‌کند؛ Pair شماره‌ها
+  و invitationId را اتمیک همراه Device ذخیره می‌کند. cancel-invite فقط دعوت معلق
+  را حذف می‌کند و روی گوشی قبلاً جفت‌شده اثر ندارد. حذف تکراری idempotent است.
+- این جریان به نسخهٔ جدید سرویس تی‌باکس همین سورس نیاز دارد؛ بستهٔ تی‌باکس در
+  این مرحله ساخته/نصب نشده و سرور منتشر نشده است. لغو دعوت best-effort محلی است؛
+  اگر دسترسی قطع باشد، دعوت پس از TTLسرور معتبر نیست.
+- تست Go برای persistence شماره‌ها، تطبیق invitationId، لغو و عدم پذیرش دعوت
+  لغوشده پاس شد؛ تست native شش مسیر فرم/QR/موفقیت/مهلت/قطع ارتباط/حذف اجرا شد.
+  تست QR تنها یک دکمه و لغو واقعی؛ حذف درخواست واقعی را با APIشبیه‌سازی‌شده بررسی کرد.
+- رندرها و harness: ../work/headunit-remote-concepts-20261126/flow/.
+
+اصلاح فرم افزودن گوشی ـ 2026-11-26:
+قاعدهٔ قبلی AGENTS.md دربارهٔ artwork اجرا نشده بود: شش vector و tint زمان اجرا و crop/Canvas گوشی وجود داشت. این مسیرها حذف شدند؛ آیکون‌ها PNG با دو theme، گوشی WebP آماده با cache و decode در IO است. QR چون دادهٔ متغیر است همچنان هنگام اجرا encode می‌شود. ابزارهای تولید آفلاین در tools/artwork هستند؛ داخل APK اجرا نمی‌شوند.
+verifyRemoteArtwork به preBuild متصل شد و vector آیکون‌های remote، tint و Canvas/crop ثابت را رد می‌کند. این guard محدودهٔ مشخص دارد و جای بررسی بصری را نمی‌گیرد.
+متن‌های فرم راست‌چین شدند؛ پس‌زمینه تزئینی پنل raster شد؛ کنترل‌ها native باقی ماندند. رندر واقعی: ../work/headunit-remote-concepts-20261126/flow/form-corrected.png. مقایسه: ../work/headunit-remote-concepts-20261126/comparisons/01-add-phone-corrected.png. تطابق پیکسلی کامل با کانسپت هنوز تأیید نشده؛ تصویر گوشی استخراج مولد از مرجع است، نه پیکسل‌های اصلی. سایر صفحه‌های flow هنوز باید جداگانه تطبیق داده شوند.
+
+پولیش فرم افزودن گوشی ـ 2026-11-26:
+لبه راست عنوان شماره‌های بیدارباش، توضیح و سه برچسب مشترک و برابر formRight=1560 است. رنگ پنل از نواحی خالی مرجع pairing-flow.png نمونه‌برداری شد (بالا حدود RGB34/43/58 و پایین24/31/44). حلقه روشن ورودی‌ها در remote_form_input.png آفلاین آماده شده است. گوشی با image_gen داخلی مجدداً ساخته شد: گوشی باریک و مایل مشابه مرجع، نماد سفید خودرو، انعکاس ملایم روی شیشه و نور خاکستری‌آبی بسیار لطیف زیر گوشی، بدون حلقه آبی درخشان و بدون اجزای UI، زمینه شفاف. فایل مصرفی assets/remote/pairing-phone.webp است. اندازه/جای عنصر بر اساس لبه واقعی بدنه در رندر تنظیم شد تا پایین بدنه نزدیک پایین شماره دوم قرار بگیرد؛ نور جزو حاشیه بدنه محسوب نمی‌شود.
+
+QR polish 2026-11-27: cancellation uses the former Back slot (1135,615,425,76 in reference coordinates), with no Back button. Right-aligned heading/name/status/instructions, raster phone icon and three separator lines restored. Scaled line heights clamp to at least one pixel. QR display reduced to400 reference units with rounded white native container; encoder margin2 plus container padding. Countdown separated from its label for bold typography. QR panel colors sampled from the approved QR concept and baked offline. Native QR render/cancel test passed; physical scan remains untested. Render: ../work/headunit-remote-concepts-20261126/flow/qr-polished.png.
+QR spacing 2026-11-27: name right edge moved toward visible raster phone bounds for ~10px visual gap at1775x670; countdown moved17 reference units (~15px) right. QR outer width/height reduced11 reference units (~10px), centered on previous bounds; retained5px corner inset so the white bitmap cannot cover the rounded container corners. Native QR render/cancel check passed.
+QR margin follow-up 2026-11-27: name moved5 actual render pixels down. RemoteQrView separates dynamic encoded content from white surround: surround reduced20px per dimension, prior QR scale retained. Render bounds verified: white353x341 ->333x321; black QR272x272 ->273x273 (integer rounding, not reduced). QR/cancel native test passed. No static artwork generated at runtime.
+Success screen polish 2026-11-27: measured from third pairing-flow concept panel. Increased success title/name/button typography, tightened vertical grouping, adjusted checkmark and Done bounds. Dedicated offline success surface restores soft top/bottom edge lights, without changing QR/form artwork. Native success render test passed. Render: ../work/headunit-remote-concepts-20261126/flow/success-polished.png.
+Success follow-up 2026-11-27: panel bottom restored to shared703 reference baseline (height=703-panelTop). Checkmark reduced10% about unchanged center; success title font reduced10%. Title, phone name and Done shifted down12 reference units matching restored panel height. Native success render passed.
+Timeout polish 2026-11-27: modal geometry derived from390x228 reference, width390/1161 of screen. Icon44, title23 bold, body18, buttons22 reference typography. Cancel143 vs positive176 width,44 height, measured vertical spacing. Dedicated offline theme artwork adds correct blue-gray surface and edge lighting. Other modal layouts unchanged. Render harness now uses actual dialog window width rather than hardcoded700. Native timeout render passed; screenshots flow/timeout-polished.png and comparisons/04-timeout-polished.png in ../work/headunit-remote-concepts-20261126.
+Owner correction 2026-11-27: timeout buttons MUST have equal widths. Both159.5x44 reference units; original outer bounds and15-unit gap preserved. Supersedes unequal button-width interpretation above. Other modal geometry unchanged. Native timeout render passed.
+Unified popups 2026-11-27: RemoteDialog.kt is the only Dialog construction point for headunit remote. Timeout, offline, delete and edit share panel artwork, width, spacing tokens, font sizes and equal action buttons. Destructive/edit header puts raster icon beside title; informational header retains accepted stacked icon/title. Form content expands common panel height. Removed legacy AlertDialog edit path and duplicate old modal implementation. Native timeout/offline/delete tests passed, including actual delete action; edit physical interaction not tested. Render: ../work/headunit-remote-concepts-20261126/flow/delete-unified.png.
+Panel palette correction 2026-11-27: timeout and QR had independent, brighter/bluer surface colors. All four panel assets now use PANEL_PALETTE in tools/artwork/bake-remote-panel.py; per-panel geometry, edge-light strength and border remain unchanged. Both themes regenerated offline. Verified center samples identical across four: dark28/36/50, light242/244/248. Preview ../work/headunit-remote-concepts-20261126/panel-palette.png. Supersedes previous per-panel base-color choices.
+Edit form owner change 2026-11-27: edit now uses the SAME phoneForm layout as add-phone, including artwork, labels, input sizes, spacing and panel. Existing name/two numbers prefilled; actions are Save/Cancel only. Save validates and normalizes numbers, uses existing rename/wake-numbers requests; Cancel returns without writes. Existing edit policy allows empty wake numbers. Modal edit path replaced by the approved full form. Add/edit native render checks passed; physical save still needs vehicle test. Render ../work/headunit-remote-concepts-20261126/flow/edit-shared-form.png.

@@ -55,3 +55,20 @@ Record accepted changes in the feature runbook; do not rely on chat memory alone
 
 ## Remote render presentation (owner requirement, 2026-11-24)
 Always present app renders inside the owner's supplied iPhone mockup on a pure white exterior background. The preserved frame is at ../work/render-frames/iphone-user-frame.png. Use remote/tools/render-phone-mockup.cjs with actual browser screenshots; do not regenerate app UI with image generation. Keep safe areas visible; status bar/home indicator are mock presentation chrome, not app UI. Current UI validation remains393x852 (iPhone15Pro); supplied frame filename is15ProMax, so do not claim native ProMax layout validation from composition alone.
+
+## Approved concepts are a pixel-level contract (owner correction, 2026-11-26)
+When implementing an approved concept, do not substitute a similar composition.
+Match measured bounds, alignment, typography weight, button size, corner geometry,
+artwork, shadows, highlights and edge lighting against that exact reference.
+Permission to use the app font changes the font family only, not weight, alignment,
+spacing or element dimensions. Reuse approved artwork instead of regenerating it.
+Before claiming completion, render the real implementation at the reference aspect
+ratio and compare side-by-side/overlaid. Fix every visible discrepancy within scope;
+a passing build or an approximate render is not completion. Record the reference,
+measured geometry, comparison evidence and any unresolved mismatch. Never call an
+unmatched implementation finished or require the owner to identify obvious drift.
+The visual contract must be implemented as real UI components: native buttons,
+labels, cards and layout. Never use a generated full-screen image/background plate
+with invisible or overlaid controls as a shortcut. Import only individual artwork
+that cannot reasonably be represented by the existing UI components, at appropriate
+asset dimensions, and place it explicitly. Preserve the existing navigation rail.
