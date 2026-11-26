@@ -35,7 +35,7 @@ body{padding-bottom:0}
 @media(max-width:370px){.home-shortcut-label{font-size:10px}}
 
 .home-shortcut:active{transform:translateY(2px);background:linear-gradient(180deg,#315c7d,#234563);border-color:#69a9dc;box-shadow:inset 0 2px 4px #00000038,0 1px 0 #09121d}
-.home-shortcut:focus-visible{outline:2px solid #83c8ff;outline-offset:3px}
+
 @media(prefers-reduced-motion:reduce){.home-shortcut{transition:none}}
 
 .home-shortcut.is-blocked{background:linear-gradient(180deg,#333d47,#26313a);border-color:#56616c;box-shadow:inset 0 1px 0 #ffffff0a,0 3px 0 #09121d;color:#a4adb6}

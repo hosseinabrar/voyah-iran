@@ -1,3 +1,4 @@
+import './interaction.js';
 import {setupOfflineSMS} from './offline-sms.js';
 import {setupClimate} from './climate.js';
 import {setupHomeShortcuts} from './home-shortcuts.js';

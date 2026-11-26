@@ -1,0 +1,18 @@
+/* Shared interaction policy for all pages, dialogs and dynamically added UI.
+   Never disable zoom, scrolling, selection of message text or keyboard focus.
+   Any future hover decoration must live inside (hover:hover) and (pointer:fine). */
+html{-webkit-tap-highlight-color:transparent}
+html,body{overscroll-behavior-y:none}
+button{-webkit-appearance:none;appearance:none}
+:is(button,a[href],[role=button],[role=tab],.number-wheel,.climate-temperature-wheel,nav,h1,h2,label){-webkit-user-select:none;user-select:none}
+:is(button,a[href],[role=button],[role=tab]){-webkit-touch-callout:none;touch-action:manipulation}
+:is(button,a,[role=button]) img{-webkit-user-drag:none;pointer-events:none}
+html :focus{outline:none}
+html[data-input=keyboard] :is(button,a[href],input,textarea,select,[tabindex],[contenteditable=true]):focus-visible{outline:2px solid #83c8ff;outline-offset:3px}
+/* Momentary press feedback, never a retained hover/focus background. Home
+   shortcuts retain their existing physical press styling. */
+:is(button:not(.home-shortcut),a[href],[role=button]):not(:disabled):active{opacity:.78}
+@media(pointer:coarse){
+ .control-parameter-grid :is(input,select){font-size:16px}
+ #smsCompose textarea{resize:none}
+}

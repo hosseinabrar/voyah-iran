@@ -393,3 +393,20 @@ Security polish: header/title and first-card top match climate; camera card/titl
 بازکردن برنامهٔ پیامک و تأیید کاربر. دریافت «لوکیشن» از شمارهٔ مجاز همان
 بیدارباش180ثانیه را آغاز می‌کند و GPS واقعاً تازه را با پیامک پاسخ می‌دهد؛
 بدون اینترنت و هدیونیت. جزئیات و مرز تأیید نرم‌افزاری/تست خودرو در SMS.txt.
+
+2026-11-26 — سیاست مشترک تعامل موبایل در interaction.js/css:
+حالت ورودی از pointerdown واقعی و کلیدهای پیمایش تعیین می‌شود؛ بازگشت فوکوس
+از پاپ‌آپ دیگر برای لمس کادر آبی ایجاد نمی‌کند. فوکوس کیبورد با outline مشترک
+حفظ می‌شود؛ blur یا preventDefault سراسری نداریم. قواعد پراکندهٔ focus-visible
+در خانه/تهویه/تب‌ها حذف شدند. tap highlight بومی مرورگر و انتخاب/منوی لمس طولانی
+روی کنترل‌ها حذف؛ بازخورد فشردن موقت حفظ. متن پیام همچنان انتخاب و کپی می‌شود،
+اسکرول چرخ‌ها/نقشه و بزرگنمایی صفحه محدود نشده. overscroll ریشه مانع رفرش
+تصادفی هنگام کشیدن صفحه است؛ اسکرول داخلی باقی است. در CSS خود اپ hover
+تعریف نشده؛ هر hover آینده باید به hover:hover و pointer:fine محدود شود.
+ظاهر کارت‌ها/چیدمان/رنگ وضعیت و شروط اجرای فرمان تغییر نکرده‌اند.
+Validation: interaction-browser.cjs passed on Chromium and Playwright WebKit26
+at393x852 with mobile/touch emulation: HVAC tap→error dialog→close, five tabs,
+all focusable controls, keyboard outline restored, touch outline removed again,
+message text selectable and wheel pan-y/temperature drag preserved. This is
+browser-engine coverage, not a physical iPhone test. Safari-prefixed text selection
+is explicitly retained on SMS body. Native packages and server not changed.

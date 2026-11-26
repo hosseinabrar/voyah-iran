@@ -26,7 +26,7 @@
 #smsBack img{width:24px;height:24px;flex:0 0 24px;object-fit:contain}#smsBack span{min-width:0}
 #smsSender{font-size:23px;text-align:right;margin:9px 4px 26px;overflow-wrap:anywhere}
 .sms-full-message{border:1px solid transparent;padding:14px 16px}
-#smsBody{font-size:19px;font-weight:700;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 20px;text-align:start;user-select:text}
+#smsBody{font-size:19px;font-weight:700;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 20px;text-align:start;-webkit-user-select:text;user-select:text}
 #smsDate{display:block;text-align:left;color:#c8d2df;font-size:14px}
 .sms-actions{display:flex;gap:10px;margin-top:30px}
 .sms-actions button{font:700 17px/26px VI,sans-serif;white-space:nowrap;padding:0 8px;height:54px;min-width:0;background:#26313c;flex:1.25}
