@@ -1,0 +1,18 @@
+Remote PWA deployment access
+
+Host: 193.242.125.144; SSH user: root.
+On the owner's Mac the authorized SSH password is stored in macOS Keychain:
+  service: voyah-remote-ssh-193.242.125.144
+  account: root
+Retrieve with subprocess capture_output, never print or persist the returned value:
+  security find-generic-password -a root -s voyah-remote-ssh-193.242.125.144 -w
+Pass decoded stdout with only the final newline removed to deploy-static.py deploy().
+Check this entry before asking the owner for the password again. This is a local
+Keychain entry, not a portable secret; do not put the password in Git or artifacts.
+
+PWA-only publication: prepare-web-cache.py, stage client/vi-remote under
+server/dist/vi-remote excluding artwork/tests/README*, then deploy-static.py.
+The publisher backs up changed files, verifies transfer and HTTPS hashes, preserves
+service/config checksums, and rolls back changed files on failure. For an isolated
+UI commit, FILES may be limited to changed web paths plus precache.js and sw.js last.
+Verify public HTTPS hashes after completion. Do not deploy gateway/TBox for UI edits.
