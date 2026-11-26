@@ -207,3 +207,52 @@ No vehicle installation, actuation or physical/deep-sleep test performed.
 2026-11-26: blocked sender artwork shifted down5 CSSpx without moving hitbox. Vehicle tab now uses white vector tab-vehicle.svg inspired by owner front-view Voyah reference; active tint remains blue. Browser393x852 render in supplied phone frame, sample SMS.
 
 2026-11-26 vehicle tab: owner selected solid option3, approved wider proportions. Applied approved SVG; normalized viewBox to58x58 so58-unit artwork width matches climate alpha width256/256 in shared28px tab image frame. Browser render in phone mockup verified.
+
+2026-11-26 — Offline SMS recovery drawer and location reply (source only).
+PWA offline-sms.js/css: after10s without vehicle contact, paired users get a
+bottom sheet below the tab bar stacking level, with tabs still accessible.
+First entry validates Iranian mobile09/989/00989 forms and normalizes Persian/
+Arabic digits; number is saved in IndexedDB under tbox-phone:<vehicle>, never
+sent to gateway. Dismissal persists until tab change or an online/offline cycle.
+Online replies hide the sheet. Edit/cancel retains the previously saved number.
+Only user-tapped SMS anchors launch the OS composer; no automatic SMS send.
+Bodies are exactly «وویا بیدار شو» and «لوکیشن». Android uses ?body=; iOS uses
+&body= (including iPad desktop UA). This body convention needs physical iOS/PWA
+and Android verification; Apple's archived SMS URL reference documents recipient
+only and does not promise body-prefill. No native composer receipt is fabricated.
+References: https://developer.apple.com/library/archive/featuredarticles/iPhoneURLScheme_Reference/SMSLinks/SMSLinks.html
+https://developer.android.com/guide/components/intents-common#Messaging
+
+TBox sms_location.go extends the existing pre-persistence receiveWakeSMS hook:
+exact location phrase, canonical full-number pairing allowlist, entitlement and
+bounded SMS dedup all apply before starting the existing180s OEM wake window.
+Control SMS is not stored. A bounded worker (one per sender, at most6) waits up
+to90s for a GPS fix timestamp AFTER reception, at most15s old, through the
+existing security.runLocation NMEA/shared-memory OEM readers. Never re-label a
+cached coordinate as fresh. On success send coordinates as a clickable map URL;
+on no fresh fix send a Persian failure SMS. Recheck original owner/number and
+entitlement before replying. Send once through the existing Unicode rild bus
+adapter, max15s context; unknown modem result is not retried. No internet or
+headunit operation is used; unpairing suppresses reply. No persistent outbox.
+New Go source is compiled by existing shared agent build, no payload module or
+platform-specific installer added. Existing artifact binaries NOT rebuilt.
+
+Verification: focused Go -race wake/location tests passed (authorization,
+Persian sender equivalence, no stale GPS, fresh reply to sender, duplicate SMS,
+unpairing). Browser393x852 checks passed for input normalization/validation,
+number persistence, cancel semantics, SMS body URLs, offline close/tab reopen,
+reconnect hiding, and sheet/tab alignment. Renders in parent
+work/offline-sms-20261126, owner iPhone frame on white. Physical SMS composer,
+180s sleep wake and GPS response without mobile data remain vehicle tests.
+No deployment/install/commit in this change.
+
+Offline drawer visual refinement: connection explanation is a single unbroken
+line (responsive12px at393px); connection heading reuses the exact red warning
+triangle path,25px geometry,2px stroke and optical offset of power confirmation.
+Number entry/edit titles remain without a warning triangle. No behavior changes.
+
+2026-11-26 publication: owner requested PWA deployment only. Published app.js,
+index.html, offline-sms.js/css, precache.js and sw.js; all six verified over HTTPS.
+Server backup: /root/vi-remote-sms-web-backup-20261126-134748.
+Gateway and credential/nginx configuration unchanged. TBox location-reply source
+is NOT built/installed by this web deployment; it needs a subsequent TBox update.

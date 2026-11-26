@@ -27,7 +27,8 @@ func wakePhrase(body string) bool {
 	return strings.Join(strings.Fields(body), " ") == "وویا بیدار شو"
 }
 func (s *service) receiveWakeSMS(sender, body, stamp string) bool {
-	if !wakePhrase(body) {
+	locationRequest := locationPhrase(body)
+	if !wakePhrase(body) && !locationRequest {
 		return false
 	}
 	number := t.WakeNumber(sender)
@@ -86,6 +87,9 @@ func (s *service) receiveWakeSMS(sender, body, stamp string) bool {
 	}
 	w.seen[key] = now
 	w.owner, w.number, w.until = owner, number, now.Add(smsWakeDuration)
+	if locationRequest {
+		s.queueSMSLocation(owner, number, now)
+	}
 	log.Print("SMS wake accepted: window=180s")
 	select {
 	case w.notify <- struct{}{}:

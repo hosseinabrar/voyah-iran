@@ -23,6 +23,7 @@ import (
 
 type service struct {
 	smsWake                       smsWakeWindow
+	smsLocation                   smsLocationRequests
 	controls                      controlState
 	commandMu                     sync.Mutex
 	security                      securityService
