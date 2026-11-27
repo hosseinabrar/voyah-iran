@@ -667,3 +667,25 @@ reduced-motion regression passes. No physical iPhone validation or publication.
 All6 changed/runtime manifest files verified through server and public HTTPS.
 Backup: /root/vi-remote-sms-web-backup-20261127-103855.
 Gateway, TBox and server configuration unchanged.
+
+SMS drawer initial delay — owner correction2026-11-27: first automatic opening
+waits for window load + document.fonts.ready, then500ms and two animation frames
+before the existing slide animation. Subsequent tab reopenings are immediate.
+The callback rechecks current vehicle eligibility/offline/dismissed state; incoming
+data or leaving the page during the delay cannot open an obsolete drawer. Browser
+regression checks initial hidden state and online-before-delay suppression.
+
+Drawer flash / downloaded-update notice — 2026-11-27
+First drawer preparation decodes the baked surface image before opening. A fresh
+reveal conceals sheet/shade until WAAPI effects are attached; nested content entry
+is reserved for form/action switches, avoiding double entrance fades.
+app-update.js observes registration.waiting/installed after existing SW completes
+its SHA256-verified cache. First install, incomplete/failed download and repeated
+events do not show a notice. Shared native dialog asks user to fully close/reopen;
+it waits behind existing dialogs and while document is hidden. No skipWaiting,
+forced reload or command interruption. Rechecks updates on visible resume after
+60s. Notification capability starts once this client version has been loaded.
+Source lifecycle reference: https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerRegistration/waiting
+Tests: browser state flow in Chromium/WebKit; actual service-worker lifecycle on
+isolated localhost fixture in Chromium; drawer entry/exit regressions both engines.
+Physical iPhone flash verification still required; not published in this step.

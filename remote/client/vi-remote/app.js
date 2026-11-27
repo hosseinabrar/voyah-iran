@@ -1,3 +1,4 @@
+import {setupAppUpdate} from './app-update.js';
 import {openDialog,closeDialog,enterSurface} from './motion.js';
 import {showFeedback,commandFeedback} from './feedback.js';
 import {createCommandState} from './command-state.js';
@@ -54,4 +55,4 @@ $('retrySubscription').onclick=()=>start();
 setupInstallGuide($('install'));
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 if(!standalone){page('install');}else{try{paired=await read('pair');cache=await read('snapshot');if(paired)start();else page('pair')}catch{page('pair');showFeedback('ذخیره‌سازی مرورگر در دسترس نیست.')}}
-setInterval(()=>{if(paired&&!document.hidden&&$('expired').hidden)refresh()},5000);setInterval(()=>{if(paired&&!document.hidden){render();connection()}},1000);document.addEventListener('visibilitychange',()=>{if(document.hidden){securityUI.leave();stopCamera();socket.stop()}else if(paired&&$('expired').hidden){if(activeTab==='security')securityUI.enter();socket.start();connection()}});window.addEventListener('pagehide',()=>{securityUI.leave();stopCamera();socket.stop()});window.addEventListener('pageshow',()=>{if(paired&&!document.hidden&&$('expired').hidden){if(activeTab==='security')securityUI.enter();socket.start()}});if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'});
+setInterval(()=>{if(paired&&!document.hidden&&$('expired').hidden)refresh()},5000);setInterval(()=>{if(paired&&!document.hidden){render();connection()}},1000);document.addEventListener('visibilitychange',()=>{if(document.hidden){securityUI.leave();stopCamera();socket.stop()}else if(paired&&$('expired').hidden){if(activeTab==='security')securityUI.enter();socket.start();connection()}});window.addEventListener('pagehide',()=>{securityUI.leave();stopCamera();socket.stop()});window.addEventListener('pageshow',()=>{if(paired&&!document.hidden&&$('expired').hidden){if(activeTab==='security')securityUI.enter();socket.start()}});setupAppUpdate();

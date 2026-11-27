@@ -20,15 +20,21 @@ export function reveal(root,visible,{panel=root,shade=null,slide=false,onHidden=
  if(!old&&root.hidden===!visible)return;
  const opacity=getComputedStyle(panel).opacity,transform=getComputedStyle(panel).transform;
  old?.animations.forEach(a=>a.cancel());
- const fresh=root.hidden;root.hidden=false;root.inert=!visible;
+ const fresh=root.hidden;
+ // Keep the initial exposed frame concealed until both animations are installed.
+ const panelVisibility=panel.style.visibility,shadeVisibility=shade?.style.visibility;
+ if(fresh){panel.style.visibility='hidden';if(shade)shade.style.visibility='hidden'}
+ root.hidden=false;root.inert=!visible;
+ const expose=()=>{if(fresh){panel.style.visibility=panelVisibility;if(shade)shade.style.visibility=shadeVisibility}};
  const state={visible,animations:[]};surfaces.set(root,state);
  const finish=()=>{if(surfaces.get(root)!==state)return;if(!visible){root.hidden=true;onHidden()}state.animations.forEach(a=>a.cancel());state.animations=[]};
- if(reduced()){finish();return}
+ if(reduced()){expose();finish();return}
  const start=fresh?{opacity:0,transform:slide?'translateY(100%)':'translateY(8px) scale(.97)'}:{opacity,transform};
  const end=visible?{opacity:1,transform:'none'}:{opacity:slide?1:0,transform:slide?'translateY(100%)':'translateY(8px) scale(.97)'};
  const duration=slide?240:(visible?220:160),easing=visible?'cubic-bezier(.2,.8,.2,1)':'cubic-bezier(.4,0,.6,1)';
  state.animations.push(panel.animate([start,end],{duration,easing,fill:'both'}));
  if(shade)state.animations.push(shade.animate([{opacity:fresh?0:getComputedStyle(shade).opacity},{opacity:visible?1:0}],{duration,easing,fill:'both'}));
+ expose();
  Promise.all(state.animations.map(a=>a.finished)).then(finish).catch(()=>{});
 }
 export function openDialog(dialog){

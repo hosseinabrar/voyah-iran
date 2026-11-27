@@ -33,11 +33,33 @@ export function setupOfflineSMS({read,save}){
  const visibility=visible=>reveal(root,visible,{panel:sheet,shade:root.querySelector('.offline-sms-shade'),slide:true});
  function close(){visibility(false);dismissed=true;if(returnFocus?.isConnected)returnFocus.focus({preventScroll:true})}
  let resizeAnimation;
- function show(edit=false){const previousHeight=!root.hidden?getComputedStyle(sheet).height:null;resizeAnimation?.cancel();if(root.hidden||root.inert)returnFocus=document.activeElement;warning.toggleAttribute('hidden',edit);title.textContent=edit?'شماره تی‌باکس':'ارتباط با خودرو';form.hidden=!edit;content.hidden=edit;cancel.hidden=!number;input.value=number?('0'+number.slice(3)):'';
+ function show(edit=false){const opening=root.hidden||root.inert;const previousHeight=!root.hidden?getComputedStyle(sheet).height:null;resizeAnimation?.cancel();if(root.hidden||root.inert)returnFocus=document.activeElement;warning.toggleAttribute('hidden',edit);title.textContent=edit?'شماره تی‌باکس':'ارتباط با خودرو';form.hidden=!edit;content.hidden=edit;cancel.hidden=!number;input.value=number?('0'+number.slice(3)):'';
  if(!edit){root.querySelector('[data-sms=wake]').href=smsURL(number,'وویا بیدار شو');root.querySelector('[data-sms=location]').href=smsURL(number,'لوکیشن')}
- visibility(true);fit();requestAnimationFrame(fit);enterSurface(edit?form:content);if(previousHeight&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const height=getComputedStyle(sheet).height;if(height!==previousHeight)resizeAnimation=sheet.animate([{height:previousHeight},{height}],{duration:220,easing:'cubic-bezier(.2,.8,.2,1)'})}
+ visibility(true);fit();requestAnimationFrame(fit);if(!opening)enterSurface(edit?form:content);if(previousHeight&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const height=getComputedStyle(sheet).height;if(height!==previousHeight)resizeAnimation=sheet.animate([{height:previousHeight},{height}],{duration:220,easing:'cubic-bezier(.2,.8,.2,1)'})}
  }
- function showIfNeeded(){if(loaded&&eligible&&offline&&!dismissed&&(root.hidden||root.inert))show(!number)}
+ // Only the first automatic opening waits for page assets/fonts and the initial layout.
+ // Later tab-triggered openings retain the immediate animated behavior.
+ let firstOpenReady=false,firstOpenPending=false;
+ const surfaceImage=new Image();surfaceImage.src=new URL('./assets/launcher-card-dark.webp',import.meta.url).href;
+ const pageReady=Promise.all([
+  surfaceImage.decode().catch(()=>{}),
+  document.readyState==='complete'?Promise.resolve():new Promise(resolve=>window.addEventListener('load',resolve,{once:true})),
+  document.fonts.ready
+ ]);
+ function showIfNeeded(){
+  if(!loaded||!eligible||!offline||dismissed||(!root.hidden&&!root.inert))return;
+  if(!firstOpenReady){
+   if(firstOpenPending)return;
+   firstOpenPending=true;
+   pageReady.then(()=>setTimeout(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    firstOpenReady=true;firstOpenPending=false;
+    // A reply, page exit or vehicle change during the delay must not open a stale drawer.
+    showIfNeeded();
+   })),500));
+   return;
+  }
+  show(!number);
+ }
  function update({active,vehicle:id,online}){
   eligible=active;offline=!online;
   if(id!==vehicle){vehicle=id;number='';loaded=false;dismissed=false;visibility(false);const rev=++revision;if(id)read('tbox-phone:'+id).then(v=>{if(rev===revision){number=tboxNumber(v||'');loaded=true;showIfNeeded()}}).catch(()=>{if(rev===revision){loaded=true;showIfNeeded()}});}
