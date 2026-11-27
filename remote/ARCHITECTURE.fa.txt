@@ -689,3 +689,18 @@ Source lifecycle reference: https://developer.mozilla.org/en-US/docs/Web/API/Ser
 Tests: browser state flow in Chromium/WebKit; actual service-worker lifecycle on
 isolated localhost fixture in Chromium; drawer entry/exit regressions both engines.
 Physical iPhone flash verification still required; not published in this step.
+
+Home startup flash correction — 2026-11-27
+Owner clarified flash affects the whole initial vehicle screen, not SMS drawer.
+Removed whole-vehicle entry fade. Inline black html/body canvas is available before
+stylesheets. Vehicle composition remains visibility:hidden (measurable) until fonts
+and the first viewport fit are ready; data-layout-ready reveals it at final scale.
+Motion helpers skip hidden composition ghosts; first decoded image assignment is
+direct, later image changes retain transitions. First20 RAF samples in Chromium
+and WebKit verify black canvas, measured first visible frame, opacity1, no root
+animation, stable stage transform and no placeholder ghosts. Drawer regression
+also passes. Physical iPhone cold launch still needs owner validation. Not deployed.
+
+2026-11-27 publication: initial vehicle-screen flash correction published before
+commit. All7 web files verified through server and public HTTPS. Backup:
+/root/vi-remote-sms-web-backup-20261127-110639. No gateway/TBox/config changes.
