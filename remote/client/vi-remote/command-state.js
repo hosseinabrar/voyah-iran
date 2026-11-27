@@ -46,7 +46,7 @@ export function createCommandState({send,getSnapshot,onChange,notify,onExpired=(
   const id=++sequence,at=now(),patch=commandPatch(m,snapshot().values),token=notify.begin();
   overlays.set(id,{patch,at});onChange();
   try{
-   let r=await request(m);let job=r.control?.job;const deadline=at+(m.action.startsWith('climate-')?240000:m.kind==='battery-command'?45000:180000);const requestId=r.id;
+   let r=await request(m);if(r.snapshot)onSnapshot(r.snapshot);let job=r.control?.job;const deadline=at+(m.action.startsWith('climate-')?240000:m.kind==='battery-command'?10000:180000);const requestId=r.id;
    while(job?.status==='running'&&now()<deadline){await sleep(800);r=await request({kind:'vehicle-command',action:'status',job:job.id});const next=r.control?.job;if(!next||next.id!==job.id)throw Error('Missing command result');job=next}
    let status=job?.status||r.status;
    if(status==='accepted'&&Object.keys(patch).length){

@@ -171,15 +171,15 @@ func (s *service) executeBattery(req t.Request) string {
 	if parent == nil {
 		parent = context.Background()
 	}
-	ctx, cancel := context.WithTimeout(parent, 6*time.Second)
+	ctx, cancel := context.WithTimeout(parent, 7*time.Second)
 	defer cancel()
-	deadline := time.Now().Add(5500 * time.Millisecond).UnixMilli()
+	deadline := time.Now().Add(6500 * time.Millisecond).UnixMilli()
 	// []byte encodes as base64; use integers for the Python JSON contract.
 	payload := make([]int, 8)
 	for i, b := range data {
 		payload[i] = int(b)
 	}
-	input, _ := json.Marshal(map[string]any{"canID": 126, "data": payload, "deadline": deadline})
+	input, _ := json.Marshal(map[string]any{"settings": map[string]any{"chargeLimit": snap.Values["chargeLimit"], "chargeScheduled": snap.Values["chargeScheduled"], "chargeStart": snap.Values["chargeStart"], "chargeEnd": snap.Values["chargeEnd"]}, "action": req.Action, "percent": req.Percent, "enabled": req.Enabled, "start": req.Start, "end": req.End, "canID": 126, "data": payload, "deadline": deadline})
 	run := s.nativeRun
 	if run == nil {
 		run = func(ctx context.Context, input []byte) ([]byte, error) {
@@ -200,8 +200,8 @@ func (s *service) executeBattery(req t.Request) string {
 	for _, line := range strings.Split(string(output), "\n") {
 		if strings.HasPrefix(line, "VI_RESULT ") {
 			var r struct{ Status string }
-			if json.Unmarshal([]byte(strings.TrimPrefix(line, "VI_RESULT ")), &r) == nil && r.Status == "accepted" {
-				return "accepted"
+			if json.Unmarshal([]byte(strings.TrimPrefix(line, "VI_RESULT ")), &r) == nil && (r.Status == "accepted" || r.Status == "confirmed") {
+				return r.Status
 			}
 		}
 	}

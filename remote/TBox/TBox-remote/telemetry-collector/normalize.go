@@ -5,7 +5,7 @@ import "fmt"
 // The remotecontrol/control_atoms.xml result predicates, not the generic
 // veh_common_stat defaults, define these OEM wire values. See README-telemetry.txt.
 func normalize(raw map[string]float64, times map[string]int64, out *sample, now int64) {
-	for _, key := range []string{"charging", "chargeComplete", "chargeConnected", "locked", "trunk", "sunroof", "windowFL", "windowFR", "windowRL", "windowRR", "power", "lights"} {
+	for _, key := range []string{"charging", "chargeComplete", "chargeConnected", "locked", "trunk", "sunroof", "windowFL", "windowFR", "windowRL", "windowRR", "power", "lights", "chargeScheduled", "chargeStart", "chargeEnd"} {
 		delete(out.Values, key)
 		delete(out.FieldTimes, key)
 	}
@@ -69,17 +69,18 @@ func normalize(raw map[string]float64, times map[string]int64, out *sample, now 
 		}
 	}
 	// Headunit setting feedback is distinct from our transmitted TBOX command.
-	if mode, ok := get("ivi_reservationChargeModeSet"); ok && (mode == 0 || mode == 1) {
-		put("chargeScheduled", mode == 1, "ivi_reservationChargeModeSet")
+	// OEM form1=immediate, form2=scheduled. The reservation bit means repeat.
+	if form, ok := get("ivi_chargeFormSet"); ok && (form == 1 || form == 2) {
+		put("chargeScheduled", form == 2, "ivi_chargeFormSet")
 	}
 	for _, part := range []string{"Start", "End"} {
 		prefix := "ivi_Charge" + part + "Time"
 		hour, a := get(prefix + "Hour")
 		minute, b := get(prefix + "Minute")
 		half, c := get(prefix + "HalfDay")
-		valid, d := get(prefix + "Valid")
-		if a && b && c && d && valid == 1 && hour >= 1 && hour <= 12 && minute >= 0 && minute <= 59 && (half == 0 || half == 1) {
-			put("charge"+part, fmt.Sprintf("%02d:%02d", int(hour)%12+int(half)*12, int(minute)), prefix+"Hour", prefix+"Minute", prefix+"HalfDay", prefix+"Valid")
+		// Valid is a transient write strobe, not validity of stored time feedback.
+		if a && b && c && hour >= 1 && hour <= 12 && minute >= 0 && minute <= 59 && (half == 0 || half == 1) {
+			put("charge"+part, fmt.Sprintf("%02d:%02d", int(hour)%12+int(half)*12, int(minute)), prefix+"Hour", prefix+"Minute", prefix+"HalfDay")
 		}
 	}
 	p, pok := get("bcm_pepsPowerMode")

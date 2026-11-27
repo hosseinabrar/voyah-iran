@@ -66,7 +66,7 @@ func TestChargingNormalization(t *testing.T) {
 
 func TestScheduleSettingsFeedback(t *testing.T) {
 	out := sample{Values: map[string]any{}, FieldTimes: map[string]int64{}}
-	raw := map[string]float64{"ivi_reservationChargeModeSet": 1, "ivi_ChargeStartTimeHour": 12, "ivi_ChargeStartTimeHalfDay": 0, "ivi_ChargeStartTimeMinute": 5, "ivi_ChargeStartTimeValid": 1, "ivi_ChargeEndTimeHour": 12, "ivi_ChargeEndTimeHalfDay": 1, "ivi_ChargeEndTimeMinute": 30, "ivi_ChargeEndTimeValid": 1}
+	raw := map[string]float64{"ivi_chargeFormSet": 2, "ivi_reservationChargeModeSet": 0, "ivi_ChargeStartTimeHour": 12, "ivi_ChargeStartTimeHalfDay": 0, "ivi_ChargeStartTimeMinute": 5, "ivi_ChargeStartTimeValid": 0, "ivi_ChargeEndTimeHour": 12, "ivi_ChargeEndTimeHalfDay": 1, "ivi_ChargeEndTimeMinute": 30, "ivi_ChargeEndTimeValid": 0}
 	times := map[string]int64{}
 	for k := range raw {
 		times[k] = 1000
@@ -77,6 +77,19 @@ func TestScheduleSettingsFeedback(t *testing.T) {
 	}
 }
 
+func TestScheduleClearsStaleOrInvalidFeedback(t *testing.T) {
+	out := sample{Values: map[string]any{}, FieldTimes: map[string]int64{}}
+	raw := map[string]float64{"ivi_chargeFormSet": 1, "ivi_reservationChargeModeSet": 1}
+	times := map[string]int64{"ivi_chargeFormSet": 1000, "ivi_reservationChargeModeSet": 1000}
+	normalize(raw, times, &out, 1000)
+	if out.Values["chargeScheduled"] != false {
+		t.Fatal("repeat bit must not enable schedule")
+	}
+	normalize(raw, times, &out, 62000)
+	if _, ok := out.Values["chargeScheduled"]; ok {
+		t.Fatal("stale schedule retained")
+	}
+}
 func TestLivePressureAndRangeContracts(t *testing.T) {
 	for _, name := range []string{"bcm_tyreLFPressure", "bcm_tyreRFPressure", "bcm_tyreLRPressure", "bcm_tyreRRPressure"} {
 		m := mappings[name]

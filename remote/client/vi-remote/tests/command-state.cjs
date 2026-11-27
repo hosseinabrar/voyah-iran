@@ -15,4 +15,14 @@ let reads=0;c=createCommandState({send:async m=>m.kind==='snapshot'?(reads++,{sn
 clock=1000;c=createCommandState({send:async m=>m.kind==='snapshot'?{snapshot:{values:commandPatch(cmd),fieldTimes:{}}}:{status:'accepted'},getSnapshot:()=>raw,onChange:()=>{},notify,now:()=>clock,sleep:async()=>{clock+=60000}});await assert.rejects(c.execute(cmd));assert.equal(c.snapshot().values.windowFL,'vent');
 // A matching TBox climate-result failure terminates without replaying the mutation.
 let writes=0;c=createCommandState({send:async m=>{if(m.action==='climate-send'){writes++;return {status:'accepted',id:'abc'}}return {status:'ok',control:{result:{id:'abc',status:'failed'}}}},getSnapshot:()=>raw,onChange:()=>{},notify,now:()=>clock});await assert.rejects(c.execute({...cmd,action:'climate-send',command:'900:1',parameters:{temperature:23}}));assert.equal(writes,1);
+// Confirmed battery replies carry authoritative feedback and must not poll again.
+let batteryReads=0,batteryFeedback;
+const batteryCommand={kind:'battery-command',action:'schedule',enabled:true,start:'23:05',end:'07:10'};
+const batterySnapshot={values:{chargeScheduled:true,chargeStart:'23:05',chargeEnd:'07:10'},fieldTimes:{chargeScheduled:clock,chargeStart:clock,chargeEnd:clock}};
+c=createCommandState({send:async m=>{batteryReads++;return {status:'confirmed',snapshot:batterySnapshot}},getSnapshot:()=>raw,onSnapshot:s=>batteryFeedback=s,onChange:()=>{},notify,now:()=>clock});
+await c.execute(batteryCommand);assert.equal(batteryReads,1);assert.equal(batteryFeedback,batterySnapshot);
+// Older TBox receipts must fail promptly instead of spinning for45s.
+clock=1000;let batteryStarted=clock;
+c=createCommandState({send:async m=>m.kind==='snapshot'?{snapshot:{values:{chargeScheduled:false},fieldTimes:{}}}:{status:'accepted'},getSnapshot:()=>raw,onChange:()=>{},notify,now:()=>clock,sleep:async()=>{clock+=800}});
+await assert.rejects(c.execute(batteryCommand));assert.ok(clock-batteryStarted<=10800);
 assert.deepEqual(commandPatch({...cmd,command:'10:0'}),{locked:false});assert.deepEqual(commandPatch({...cmd,command:'11:1'}),{trunk:true});console.log('PASS command state: optimistic/rollback, newer intent, telemetry confirmation, stale timeout, correlated climate failure, no mutation retries');})();

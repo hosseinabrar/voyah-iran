@@ -102,3 +102,93 @@ JS matrix checks5120 combinations, browser AC/DC/preheat/waiting/full/disconnect
 regeneration plus in-dialog state transition and2500ms cooldown. Matching Go matrix
 added; no APK/native build or vehicle test in this change. This is eligibility work;
 the previously documented unverified charging command executor remains unresolved.
+
+2026-11-27 live diagnosis (supersedes archive native return-code interpretation):
+Owner's connected VT/C TBox log20:41:05 reports nativeCode1 -> helper exit1.
+Installed libvns SHA193d4f... / libhcore920d73... match archived ABI. Disassembly
+of vnsSendCanData0x2074c returns TerminalSession::sendCANData0x27c44 boolean:
+zero path invokes error callback, nonzero skips it; terminal sends header/payload
+and returns its successful send-header boolean, zero on socket/write failure.
+Fixed ONLY this hash-guarded profile to accept1, preserving accepted vs confirmed.
+Other X profile semantics unchanged pending separate audit. Backed up installed
+helper to vns-battery.py.before-return-fix and installed Python-only correction.
+Live snapshot limit90/current67/form1/scheduledfalse, fields under1s old.
+Same-limit request reproduced old false failure and after patch returns accepted1.
+Test85 returns accepted1 but BMS telemetry remains90 after5s. Thus transport return
+fix does NOT fix physical limit application; one-shot0x7e executor remains unproven.
+Follow-up90 sent to preserve original intent. No gateway/app/MCU/firmware changes.
+Private test script and installed-library evidence ../work/charge-live-20261127.
+Need correct OEM charge-setting/reservecontrol path, not treating accepted as applied.
+
+2026-11-27 live fix: maximum SOC via OEM reservecontrol (owner custom C/VT)
+Disassembled archived Voyah Tweaks2.2.2vtr1.9 reservecontrol, matching live binary
+SHA2564aef11f667aef9ed0541951bcc40d341c5b83fc2e0cbccb54d4fe145abf75307.
+Service gdbus.app.reservecontrol, path /gdbus/app/reservecontrol, interface same.
+send_can_signal(sd)->i posts MessageSendOtherSignal to ChargeControlBase output map.
+Write tbox_MaxChargeSOCSet=target, then tbox_ChargeSetEnable=1. Wait for fresh
+collector chargeLimit feedback, clear tbox_ChargeSetEnable=0 in finally. This is
+NOT tbox_ChargeEnable: no charge-start/stop or schedule mutation is sent here.
+Raw IVI0x7e transport receipt alone was insufficient on this car. Explicit action
+and percent now travel from executeBattery to the helper; limit bypasses native
+VNS initialization and uses OEM bus discovered by oem-env.sh. Schedule executor is
+unchanged and remains a separate unverified vehicle test.
+Owner explicitly requests attempting this service contract on ALL ROMs, not a C
+hash allowlist. No success claim for other ROMs until tester feedback. Missing bus,
+method, service, busy flag, expired request, rejected write or missing fresh BMS
+feedback fails the command. No speculative raw-CAN fallback. D-Bus timeout500ms,
+independent process kill800ms, helper deadline5500ms, parent timeout6s. Enable flag
+clear is attempted even when enabling raises; transient cleanup failure retries
+once. A wholly unavailable OEM service can prevent cleanup; errors are surfaced,
+not silently reported as success. Shared vehicle-command flock is nonblocking.
+Regression tests: native/test_battery_reserve.py (6 cases); encrypted dispatch
+contract test; opt-in TestLiveBatteryLimit (never runs in normal go test).
+Live encrypted handler test on device0123456789ABCDEF:90 ->85 ->90, PASS5.62s.
+Fresh actual collector feedback confirmed both writes; schedule/start/end/current/
+form preserved. Initial manual OEM test also persisted85 after flag reset0.
+Updated vi-remote-agent and vns-battery.py installed; original limit restored90.
+Backups on device: vi-remote-agent.before-charge-fix and prior
+vns-battery.py.before-return-fix. No OEM firmware/library patch or server change.
+Private evidence ../work/charge-live-20261127; no pairing secrets exported.
+
+2026-11-27 follow-up: schedule commands and battery feedback (supersedes above)
+Owner clarified charging schedule is managed by vehicle/BMS; do NOT implement a
+second app wake timer or require reservecontrol's local RTC/config to mirror it.
+Live tests prove IVI CAN settings echo follows OEM output writes even while the
+reservecontrol get_charge_info local config remains old. That config is therefore
+not suitable as the app's schedule confirmation source. Charging at the future
+scheduled instant still requires a charger-connected end-to-end test.
+OEM ChargeControlH97::setupOutputSignals0x2305c sets tbox_ChargeFormSet2 for
+scheduled/reserve,1 for immediate; tbox_reservationChargeMode is repeat, not the
+schedule enable selector. Collector now derives chargeScheduled from IVI form1/2.
+Actual continuous IVI feedback contains correct time components with TimeValid0;
+these are transient write strobes. Normalize bounded, fresh hour/minute/halfday
+without requiring the strobe to remain1. Remove stale schedule/time fields rather
+than retaining invalid prior observations. Verified midnight/noon and overnight.
+Schedule helper writes both times (12-hour+halfday), valid strobes, repeat and
+form through reservecontrol send_can_signal; pulses ChargeSetEnable, clears in
+finally, requires fresh collector confirmation of mode AND both times. Disabling
+uses form1/repeat0. No direct charging start/stop, RTC or firmware mutation.
+Further live finding: changing maxSOC invokes OEM syncMaxSoc, which rebuilds
+outputs from its old local config and can reset an active schedule. Limit helper
+now first confirms SOC change, then restores the complete previously observed
+schedule/times and confirms those too. Without this second phase the combined
+regression test failed; with it ALL cases passed. Agent supplies only relevant
+settings in bounded JSON (not the entire telemetry map). Shared OEM contract is
+attempted on every ROM as requested by owner, with controlled error handling.
+Helper6500ms/parent7s bounds (within socket8s), per-bus call500ms and independent
+800ms process kill; staging checks remaining budget, cleanup retry retained.
+Helper returns confirmed ONLY after fresh actual feedback. Encrypted reply also
+carries battery snapshot, allowing app-wide banner to show success without another
+poll. Legacy accepted receipts get10s confirmation budget instead of45s; failure
+still rolls back optimistic state and uses the same red app-wide banner.
+Live opt-in encrypted battery command test PASS17.14s total:
+- Enable23:05-07:10:1.156s; change00:05-12:30:2.064s.
+- Change SOC90->85 with active schedule preserved:4.806s.
+- Disable:1.168s; restore original00:00-14:00 then disabled:2.047s+0.956s.
+- Restore SOC90 with original settings preserved:4.900s.
+Charge gun was disconnected. These prove settings accepted/read back, not energy
+flow at the scheduled time. Original final state90%, schedule off,00:00-14:00.
+Updated agent, collector and helper installed on connected owner's TBox. Shared
+payload manifest refreshed for both installers. No commit requested/performed.
+PWA command-state+precache+sw published using deploy-static verification; HTTPS
+hashes matched; backup /root/vi-remote-sms-web-backup-20261127-130557.

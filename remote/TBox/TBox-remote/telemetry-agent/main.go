@@ -132,6 +132,10 @@ func (s *service) handle(q t.Envelope) (t.Envelope, error) {
 			reply.Status, reply.Control = s.executeControl(d.ID, req)
 		} else if req.Kind == "battery-command" {
 			reply.Status = s.executeBattery(req)
+			if reply.Status == "confirmed" {
+				reply.Snapshot = s.pageSnapshot("battery")
+				batteryCapabilities(reply.Snapshot)
+			}
 		} else if req.Kind != "ping" {
 			reply.Status = "unsupported"
 		}

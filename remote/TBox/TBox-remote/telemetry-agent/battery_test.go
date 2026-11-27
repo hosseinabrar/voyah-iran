@@ -114,11 +114,13 @@ func TestEncryptedBatteryDispatch(tst *testing.T) {
 	svc := service{store: store, snapshotPath: path, nativeRun: func(ctx context.Context, b []byte) ([]byte, error) {
 		calls++
 		var q struct {
+			Action   string
+			Percent  int
 			CanID    int
 			Data     []int
 			Deadline int64
 		}
-		if json.Unmarshal(b, &q) != nil || q.CanID != 126 || len(q.Data) != 8 || q.Data[6] != 90 || q.Deadline <= now {
+		if json.Unmarshal(b, &q) != nil || q.Action != "limit" || q.Percent != 90 || q.CanID != 126 || len(q.Data) != 8 || q.Data[6] != 90 || q.Deadline <= now {
 			tst.Fatalf("bad native request %s", b)
 		}
 		return []byte("VI_RESULT {\"status\":\"accepted\"}\n"), nil
