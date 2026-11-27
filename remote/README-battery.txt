@@ -192,3 +192,103 @@ Updated agent, collector and helper installed on connected owner's TBox. Shared
 payload manifest refreshed for both installers. No commit requested/performed.
 PWA command-state+precache+sw published using deploy-static verification; HTTPS
 hashes matched; backup /root/vi-remote-sms-web-backup-20261127-130557.
+
+2026-11-27 live range-mode comparison (separate from charging commands)
+Owner's custom-C TBox/vehicle at SOC23.4%, fuel100%:
+Driving-adapted cluster46km EV /578km fuel; NEDC51km EV /740km fuel;
+owner switched to NEDC and back, confirming46/578 again. Current phone EV51 is
+vcu_remainingMileage (standard), while vcu_remainingMileageReal46 is already
+collected as batteryRangeReal; IC_OilRemainingMileage stays578 in BOTH modes.
+Do not label this car's standard mode CLTC: owner confirmed UI says NEDC.
+Three private snapshots: ../work/charge-live-20261127/range-{driving,nedc,driving2}.json.
+No known decoded selector changed;92 captured arbitration IDs in each snapshot.
+No stable mode selector established from raw-frame differences. No740 unsigned
+10/11/12/16-bit little-endian value found in sampled frames; this is evidence of
+absence in these captures only, NOT proof no signal exists anywhere on vehicle.
+Archived OEM ChargeFragment.updateOdometer uses ClusterState.REMAIN_MILE_TYPE
+(1 real,3 WLTC,otherwise standard) for H97C; other variants use
+DFVehicleState.REMAIN_MILE_SWITCH with same branching. Cluster service caches and
+persists REMAIN_MILE_TYPE and writes it into mSettingValues_06D byte7; this is an
+internal headunit/cluster packet, not proven TBox CAN arbitrationID0x06D (not seen).
+Exact mode-following and fuel NEDC therefore remain unresolved. Asked owner whether
+to use both driving-adapted ranges temporarily or preserve exact mode-following
+requirement. Do not infer a fuel conversion or silently hardcode740/full tank.
+Owner decision: REJECTED always-driving-adapted fallback. Exact selected-mode
+matching for BOTH fuel and EV is required. No range mapping/display change made.
+Further static evidence: BaseInstrumentCluster.saveClusterStateData persists
+state.name() via QGSettings.System.putInt; REMAIN_MILE_TYPE is thus an actual OEM
+persisted preference. CanBusService DongfengH97C onOdometer payload provides
+mCanTravelMileage (bytes14/15) and mCanTravelMileage_real (bytes24/25), alongside
+standard/real/WLTC EV values. These offsets refer to MCU-to-Android decoded payload,
+not8-byte TBox CAN; do NOT reuse them as CAN bit positions. Existing sources:
+../work/cluster-category-audit/smali/com/qinggan/cluster/service/protocol/{base, voyah}
+../work/dow-canbus-h97x-audit/smali/com/qinggan/canbus/service/protocol/dongfeng_h97c.
+Headunit172.16.104.40 TCP5555/22 both refused from TBox. Requested USB headunit
+connection to verify live selected mode and both OEM fuel fields before choosing
+an integration path. Operation execution remains TBox-owned; any future preference
+sync must not require a sleeping headunit to execute remote commands.
+
+Live headunit verification (USB266b6ae1): provider
+content://qinggan.settings/system, name REMAIN_MILE_TYPE changes1(driving-adapted)
+to2(NEDC) with owner selection. Reconfirmed2 after owner's latest reply.
+Read-only qg.canbus getOdometer(transaction1) simultaneously returns:
+mEVCruisingRange51, mEVCruisingRang_real46, mCanTravelMileage578,
+mCanTravelMileage_real740. Fuel field suffix is misleading on this installed ROM:
+_real is STANDARD fuel here, not driving-adapted. Do not blindly generalize field
+names or archived CLTC enum3 to this live NEDC enum2. Both mode captures have same
+four range values; selection is separate. No production range patch yet.
+Headunit can reach TBox172.16.104.20:22 (SSH-2.0-OpenSSH_7.8); authentication and
+remote install not verified. A headunit preference/data sync requires explicit
+freshness handling for standard fuel while headunit sleeps, and must not introduce
+a headunit dependency for remote commands. Persistent mode alone does not supply
+fresh standard fuel range. Do not report the complete bug fixed based only on
+these successful read-only headunit measurements.
+
+2026-11-27 focused TBox selector audit, requested before any headunit sync:
+Searched archived C,Original-X,Russian-X VNS XML signal/status registries and
+printable symbols/strings in their usr binaries/libraries, plus saved live
+work/tbox-remote-tools/live-can-in.xml. No REMAIN_MILE_TYPE/REMAIN_MILE_SWITCH,
+NEDC/WLTC/CLTC or range/mileage selector contract found. C/Russian-X expose
+vcu_remainingMileage, vcu_remainingMileageReal, IC_OilRemainingMileage and
+ic_RemainingMileage; Original-X has corresponding suffixed identifiers.
+VEH_DRIVING_MILEAGE/drivingMileage is a range value, not a display-mode selector;
+H97 veh_common_stat maps it to ic_RemainingMileage (disabled enable=0).
+Together with earlier live mode-toggle captures, no supported direct TBox getter
+for selected display mode is established. This is NOT proof an undocumented MCU
+or raw CAN signal cannot exist. No headunit sync or production change introduced.
+
+2026-11-27 owner replaced mode-following requirement with simultaneous labels:
+EV displays batteryRangeReal(Cond) and batteryRange(NEDC). Fuel displays
+fuelRange(Cond); NEDC stays unavailable (em dash) until a verified source exists.
+No headunit sync, guessed conversion or fixed740 value. Shared ranges.js formats
+both cards LTR on one line; no card geometry changes.
+
+2026-11-27 reconnected TBox USB0123456789ABCDEF, focused fuel-NEDC audit:
+Owner confirms cluster NEDC fuel still740. Fresh snapshot range-reconnected.json:
+SOC23.1, EVreal45, EVstandard50, fuel578, IC remaining1023 (invalid).
+Pulled INSTALLED /mnt/hirain_app/etc/vns to work/charge-live-20261127/live-vns;
+H97 and dbc expose fuel IC_OilRemainingMileage on0x482, startbit39,width10 only;
+ic_RemainingMileage on0x2fe startbit31,width10 is invalid in this vehicle sample.
+92 raw CAN frames: no unsigned740 or7400 in any contiguous10..16bit window in
+little OR big endian. This bounded search does not cover arbitrary scaling,
+encoding, multiplexed fragments or signals unavailable to the captured bus.
+Read installed ivi and vehinfo binaries. vehinfo protobuf setters include
+ic_oilremainingmileage,ic_remainingmileage,vcu_remainingmileagereal, not a second
+named fuel-range contract. Live D-Bus introspection: ivi exposes ecall_display;
+cloudlink exposes transport/send/response interfaces, not a range getter;
+vehinfo unique bus name :1.15 has no interface at root. No vehicle write called.
+Native VNS still offers common/custom vehicle status; no confirmed additional
+fuel-NEDC field found. Result: direct supported second fuel range NOT established,
+not proof impossible. Keep NEDC fuel unavailable, never substitute740 as constant.
+
+2026-11-27 FINAL owner decision supersedes mode-following and dual-range requests:
+Display ONLY driving-adapted range, with original single-value km appearance and
+font size; no Cond/NEDC labels. EV now reads batteryRangeReal, fuel stays fuelRange.
+No standard EV fallback when real range is missing. Removed dual formatter and
+restored original card markup/styles. Headunit sync no longer needed/requested.
+
+Deployment: reinstalled current shared TBox payload using macOS installer;
+installation SUCCESS, agent/collector active and installed SHA256 match payload.
+Live driving ranges45km EV/578km fuel. No new TBox logic needed for range UI.
+PWA published, complete inventory verified over HTTPS by deploy-static.py; backup
+/root/vi-remote-sms-web-backup-20261127-133124. Original font/layout retained.
