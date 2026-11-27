@@ -610,3 +610,16 @@ Render ../work/command-feedback-20261127/header-scaled-phone.png. No deploy/comm
 
 ترنزیشن‌های وب‌اپ — ۲۰۲۶/۱۱/۲۷
 همه پنجره‌ها از openDialog/closeDialog در motion.js عبور می‌کنند. خروج ۱۴۰ و ورود صفحه ۱۸۰ میلی‌ثانیه است. کشوی SMS با reveal ورود ۲۲۰ و خروج ۱۶۰ میلی‌ثانیه، محوشدن سایه و تغییر نرم ارتفاع فرم دارد. بازگشایی سریع خروج قبلی را لغو می‌کند. کنترل‌ها هنگام خروج inert هستند. فوکوس بومی dialog حفظ می‌شود. reduced-motion بدون انتظار اجرا می‌شود. تعویض تب و بخش‌های پیامک فقط هنگام تغییر واقعی صفحه انیمیشن دارد. تلمتری انیمیشن کل صفحه را تکرار نمی‌کند. تست motion-browser.cjs موتورهای Chromium و WebKit را پوشش می‌دهد.
+
+Headunit remote motion — 2026-11-27
+RemoteMotion.kt owns native content swaps (welcome, device list, add/edit form,
+invitation preparation, QR, success): 180ms Fade targeting whole compositions,
+with previous transitions ended on replacement/RemotePage.close. Shell navigation
+and approved layout/artwork bounds are untouched. Existing content remains during
+list refresh; welcome artwork is loaded before its composition is installed,
+avoiding a blank intermediary and late decorative pop-in. System animator-disable
+is respected. All RemoteDialog paths share native window enter/exit animations
+(180/140ms opacity + centered 98–100% scale); native dismissal, Back, focus and
+callbacks retain their original timing. Window animation scale remains OS-owned.
+Validation: XML parse and diff whitespace checks, source lifecycle review. Per
+owner instruction no Android build, emulator run or headunit test performed.

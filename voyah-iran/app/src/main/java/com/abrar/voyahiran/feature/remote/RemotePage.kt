@@ -18,37 +18,33 @@ class RemotePage(private val activity: ComponentActivity, private val root: Line
     private var invitationId: String? = null
     private data class Draft(val name:String,val numbers:JSONArray)
     private var visible = false
-    private val pagePadding = intArrayOf(root.paddingLeft, root.paddingTop, root.paddingRight, root.paddingBottom)
     private val allowed get() = (activity.application as VoyahIranApplication).subscriptions.remoteAllowed
-    fun close() { val id=invitationId;invitationId=null;if(id!=null) activity.lifecycleScope.launch { runCatching { request(JSONObject().put("action","cancel-invite").put("id",id)) } }; visible=false; qrDialog?.setOnDismissListener(null);qrDialog?.dismiss();qrDialog=null;job?.cancel(); job = null }
+    fun close() { RemoteMotion.stop(root);val id=invitationId;invitationId=null;if(id!=null) activity.lifecycleScope.launch { runCatching { request(JSONObject().put("action","cancel-invite").put("id",id)) } }; visible=false; qrDialog?.setOnDismissListener(null);qrDialog?.dismiss();qrDialog=null;job?.cancel(); job = null }
     fun open() { close(); visible=true; job = activity.lifecycleScope.launch { refresh() } }
     private suspend fun request(body: JSONObject) = withContext(Dispatchers.IO) { RemoteApi.call(body) }
     private fun text(value: String) = TextView(activity).apply { text=value; textSize=24f; setPadding(20,20,20,20) }
     private suspend fun refresh() {
         if (!allowed) { showWelcome(false); return }
-        root.setPadding(pagePadding[0], pagePadding[1], pagePadding[2], pagePadding[3])
-        root.removeAllViews(); root.addView(text("ریموت کنترل"))
+        // Keep the current composition while loading; avoid a blank/title-only flash.
+        if (root.childCount == 0) root.addView(text("ریموت کنترل"))
         try {
             val devices = JSONArray(request(JSONObject().put("action","list")))
             if (!allowed) { showWelcome(false); return }
             if (devices.length() == 0) { showWelcome(true); return }
-            root.removeAllViews();root.setPadding(0,0,0,0)
-            root.addView(RemoteDevicesView(activity,devices,
+            RemoteMotion.replace(root,RemoteDevicesView(activity,devices,
                 onAdd={ index -> if(allowed) addPhone("گوشی ${index+1}") },
                 onEdit={ device -> if(allowed) edit(device) },
                 onDelete={ device -> if(allowed) confirmDelete(device) }
-            ),LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,LinearLayout.LayoutParams.MATCH_PARENT))
+            ))
         } catch(e: CancellationException) { throw e }
         catch(e: Exception) { connectionError(e) { open() } }
     }
     private suspend fun showWelcome(hasAccess: Boolean) {
-        root.removeAllViews()
-        root.setPadding(0,0,0,0)
         val welcome = RemoteEmptyView(activity, hasAccess) {
             if (allowed) addPhone("گوشی ۱")
         }
-        root.addView(welcome, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT))
         welcome.loadArtwork()
+        RemoteMotion.replace(root,welcome)
     }
     private fun edit(device: JSONObject) = phoneForm(
         device.getString("name"),
@@ -69,8 +65,7 @@ class RemotePage(private val activity: ComponentActivity, private val root: Line
         return v
     }
     private fun surface(title:String,panelArtwork:Int?=null,panelTop:Float=173f): RemoteFlowView {
-        root.removeAllViews();root.setPadding(0,0,0,0)
-        return RemoteFlowView(activity,title,panelArtwork,panelTop).also { root.addView(it,LinearLayout.LayoutParams(-1,-1)) }
+        return RemoteFlowView(activity,title,panelArtwork,panelTop).also { RemoteMotion.replace(root,it) }
     }
     private fun addPhone(default:String, draft:Draft?=null) = phoneForm(default,draft)
     private fun phoneForm(default:String,draft:Draft?=null,device:JSONObject?=null) {

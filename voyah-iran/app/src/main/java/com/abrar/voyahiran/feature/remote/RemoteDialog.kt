@@ -52,6 +52,9 @@ internal object RemoteDialog {
         }.apply { id=android.R.id.button1 },202.5f,buttonY,159.5f,44f,22f)
         dialog.setContentView(panel);dialog.setCanceledOnTouchOutside(false);dialog.setOnCancelListener { onCancel() }
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        // Platform window animations cover buttons, Back/cancel and programmatic dismissal.
+        // The OS window-animation scale (including disabled animations) is respected.
+        dialog.window?.setWindowAnimations(R.style.RemoteDialogMotion)
         dialog.show()
         dialog.window?.setLayout(minOf((resources.displayMetrics.widthPixels*390f/1161f).toInt(),resources.displayMetrics.widthPixels-48),-2)
         return dialog
