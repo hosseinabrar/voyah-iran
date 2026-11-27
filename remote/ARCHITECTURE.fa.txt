@@ -623,3 +623,47 @@ is respected. All RemoteDialog paths share native window enter/exit animations
 callbacks retain their original timing. Window animation scale remains OS-owned.
 Validation: XML parse and diff whitespace checks, source lifecycle review. Per
 owner instruction no Android build, emulator run or headunit test performed.
+
+Headunit-driven TBox installation feasibility — 2026-11-27
+Owner asks whether USB installation/antenna enablement/updates can be initiated
+inside Voyah Iran. No implementation or device modification authorized/performed
+in this research. RemoteApi.kt already addresses local172.16.104.20:18782/local;
+that API depends on the installed agent and cannot bootstrap a stock TBox.
+Archived system.img trees under ../work/tbox-firmware-audit/extracted and
+voyah-tweaks-2.2.2vtr1.9/extracted contain sshd, sshd.socket ListenStream22,
+sshd@.service (sshd -i), sshd_config[_readonly] ListenAddress172.16.104.20,
+PermitRootLogin/PasswordAuthentication/PermitEmptyPasswords yes, UsePAM yes.
+No SSH enablement links found under extracted etc/systemd; other activation paths
+not yet audited. Config does not prove reachable service, valid credentials, empty
+root password or successful root login. Stock-X identity must not be inferred
+from the older extracted image; follow firmware/SOURCE-CORRECTION.txt.
+telemetry-installer/main.go only discovers via ADB, transfers telemetry-payload
+to /tmp/vi-remote-install and invokes install.sh. Device-side install requires
+root/aarch64/schema hashes, validates SHA256SUMS, installs services/persistent files.
+An SSH transfer/exec adapter can reuse this shared payload instead of duplicating
+Mac/Windows installation logic. Antenna installer similarly runs device-side;
+current kit is specific to validated2.0.7 binary hashes, not arbitrary C/X firmware.
+For productization: authenticate local privileged access, verify signed packages,
+preflight model/hash/storage/power, retain backup and rollback, run install detached
+from the connection with persistent status, reconnect/verify after network restart.
+First physical check: awake headunit -> stock TBox TCP22, authentication and id,
+small temporary transfer/checksum/removal; then controlled install/reconnect test.
+Without preexisting privileged LAN access, first-time bootstrap may still need USB.
+No universal firmware flashing or recovery capability established by SSH access.
+
+SMS drawer first-entry/exit correction — 2026-11-27
+Page-root entry now fades without translation: translating the main element creates
+a containing block for its fixed bottom navigation. Drawer clearance measures the
+actual dock top relative to its fixed root bottom (not dock height alone), updates
+on window/visual viewport resize/scroll and first animation frame. Removed unused
+CSS entry keyframes. Drawer entry/exit240ms; exit retains sheet opacity while
+sliding behind tabs, fading only the shade, so it does not vanish before movement.
+Regression offline-sms-motion-browser.cjs exercises first entry with saved number,
+clickable edit link above dock, actual entry/exit travel, reopening, dock offset,
+edit/cancel and online exit in Chromium/WebKit. Shared motion interruption/Escape/
+reduced-motion regression passes. No physical iPhone validation or publication.
+
+2026-11-27 publication: SMS drawer correction published before commit as requested.
+All6 changed/runtime manifest files verified through server and public HTTPS.
+Backup: /root/vi-remote-sms-web-backup-20261127-103855.
+Gateway, TBox and server configuration unchanged.

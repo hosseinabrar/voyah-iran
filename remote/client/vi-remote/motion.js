@@ -14,7 +14,7 @@ export function setImage(el,src){if(el.getAttribute('src')===src)return;const pr
 // Shared lifecycle motion: cancellation prevents stale exits from hiding a reopened UI.
 const surfaces=new WeakMap(),dialogs=new WeakSet();
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
-export function enterSurface(el){if(!el||reduced())return;el.getAnimations().filter(a=>a.id==='surface-entry').forEach(a=>a.cancel());const a=el.animate([{opacity:0,translate:'0 6px'},{opacity:1,translate:'0 0'}],{duration:180,easing:'cubic-bezier(.2,.8,.2,1)'});a.id='surface-entry'}
+export function enterSurface(el,{move=true}={}){if(!el||reduced())return;el.getAnimations().filter(a=>a.id==='surface-entry').forEach(a=>a.cancel());const a=el.animate([{opacity:0,translate:move?'0 6px':'none'},{opacity:1,translate:move?'0 0':'none'}],{duration:180,easing:'cubic-bezier(.2,.8,.2,1)'});a.id='surface-entry'}
 export function reveal(root,visible,{panel=root,shade=null,slide=false,onHidden=()=>{}}={}){
  const old=surfaces.get(root);if(old?.visible===visible)return;
  if(!old&&root.hidden===!visible)return;
@@ -25,9 +25,10 @@ export function reveal(root,visible,{panel=root,shade=null,slide=false,onHidden=
  const finish=()=>{if(surfaces.get(root)!==state)return;if(!visible){root.hidden=true;onHidden()}state.animations.forEach(a=>a.cancel());state.animations=[]};
  if(reduced()){finish();return}
  const start=fresh?{opacity:0,transform:slide?'translateY(100%)':'translateY(8px) scale(.97)'}:{opacity,transform};
- const end=visible?{opacity:1,transform:'none'}:{opacity:0,transform:slide?'translateY(100%)':'translateY(8px) scale(.97)'};
- state.animations.push(panel.animate([start,end],{duration:visible?220:160,easing:'cubic-bezier(.2,.8,.2,1)',fill:'both'}));
- if(shade)state.animations.push(shade.animate([{opacity:fresh?0:getComputedStyle(shade).opacity},{opacity:visible?1:0}],{duration:visible?220:160,fill:'both'}));
+ const end=visible?{opacity:1,transform:'none'}:{opacity:slide?1:0,transform:slide?'translateY(100%)':'translateY(8px) scale(.97)'};
+ const duration=slide?240:(visible?220:160),easing=visible?'cubic-bezier(.2,.8,.2,1)':'cubic-bezier(.4,0,.6,1)';
+ state.animations.push(panel.animate([start,end],{duration,easing,fill:'both'}));
+ if(shade)state.animations.push(shade.animate([{opacity:fresh?0:getComputedStyle(shade).opacity},{opacity:visible?1:0}],{duration,easing,fill:'both'}));
  Promise.all(state.animations.map(a=>a.finished)).then(finish).catch(()=>{});
 }
 export function openDialog(dialog){

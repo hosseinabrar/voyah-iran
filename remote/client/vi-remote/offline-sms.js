@@ -18,14 +18,24 @@ export function setupOfflineSMS({read,save}){
  const sheet=root.querySelector('.offline-sms-sheet'),form=root.querySelector('form'),input=root.querySelector('input'),content=root.querySelector('.offline-sms-content'),cancel=root.querySelector('.offline-sms-cancel'),title=root.querySelector('h2 span'),warning=root.querySelector('h2 svg');
  let vehicle='',number='',loaded=false,dismissed=false,offline=false,eligible=false,revision=0,returnFocus;
  const nav=document.querySelector('.bottom-tabs');
- const fit=()=>{const visible=window.visualViewport;const keyboard=visible?Math.max(0,innerHeight-visible.height-visible.offsetTop):0;root.style.setProperty('--sms-bottom',`${Math.max(nav?.getBoundingClientRect().height||96,keyboard)}px`)};
- new ResizeObserver(fit).observe(nav);window.visualViewport?.addEventListener('resize',fit);fit();
+ const fit=()=>{
+  if(root.hidden)return;
+  const bottom=root.getBoundingClientRect().bottom,viewport=window.visualViewport;
+  const navRect=nav?.getBoundingClientRect();
+  const dock=navRect?.height?Math.max(0,bottom-navRect.top):96;
+  const keyboard=viewport?Math.max(0,bottom-viewport.height-viewport.offsetTop):0;
+  root.style.setProperty('--sms-bottom',`${Math.max(dock,keyboard)}px`);
+ };
+ if(nav)new ResizeObserver(fit).observe(nav);
+ window.addEventListener('resize',fit);
+ window.visualViewport?.addEventListener('resize',fit);
+ window.visualViewport?.addEventListener('scroll',fit);
  const visibility=visible=>reveal(root,visible,{panel:sheet,shade:root.querySelector('.offline-sms-shade'),slide:true});
  function close(){visibility(false);dismissed=true;if(returnFocus?.isConnected)returnFocus.focus({preventScroll:true})}
  let resizeAnimation;
  function show(edit=false){const previousHeight=!root.hidden?getComputedStyle(sheet).height:null;resizeAnimation?.cancel();if(root.hidden||root.inert)returnFocus=document.activeElement;warning.toggleAttribute('hidden',edit);title.textContent=edit?'شماره تی‌باکس':'ارتباط با خودرو';form.hidden=!edit;content.hidden=edit;cancel.hidden=!number;input.value=number?('0'+number.slice(3)):'';
  if(!edit){root.querySelector('[data-sms=wake]').href=smsURL(number,'وویا بیدار شو');root.querySelector('[data-sms=location]').href=smsURL(number,'لوکیشن')}
- visibility(true);fit();enterSurface(edit?form:content);if(previousHeight&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const height=getComputedStyle(sheet).height;if(height!==previousHeight)resizeAnimation=sheet.animate([{height:previousHeight},{height}],{duration:220,easing:'cubic-bezier(.2,.8,.2,1)'})}
+ visibility(true);fit();requestAnimationFrame(fit);enterSurface(edit?form:content);if(previousHeight&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const height=getComputedStyle(sheet).height;if(height!==previousHeight)resizeAnimation=sheet.animate([{height:previousHeight},{height}],{duration:220,easing:'cubic-bezier(.2,.8,.2,1)'})}
  }
  function showIfNeeded(){if(loaded&&eligible&&offline&&!dismissed&&(root.hidden||root.inert))show(!number)}
  function update({active,vehicle:id,online}){
