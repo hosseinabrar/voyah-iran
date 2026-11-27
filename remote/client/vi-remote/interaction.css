@@ -16,3 +16,12 @@ html[data-input=keyboard] :is(button,a[href],input,textarea,select,[tabindex],[c
  .control-parameter-grid :is(input,select){font-size:16px}
  #smsCompose textarea{resize:none}
 }
+
+/* Short state transitions; dimensions and control positions remain unchanged. */
+@media(prefers-reduced-motion:no-preference){
+ button,a[href],input,textarea{transition:background-color 160ms ease,border-color 160ms ease,color 160ms ease,opacity 120ms ease,box-shadow 160ms ease}
+ dialog[open]::backdrop{animation:dialog-shade-in 180ms ease-out both}
+ dialog.motion-closing::backdrop{animation:dialog-shade-out 140ms ease-in both}
+ @keyframes dialog-shade-in{from{opacity:0}to{opacity:1}}
+ @keyframes dialog-shade-out{from{opacity:1}to{opacity:0}}
+}

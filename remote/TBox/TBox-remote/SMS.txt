@@ -256,3 +256,15 @@ index.html, offline-sms.js/css, precache.js and sw.js; all six verified over HTT
 Server backup: /root/vi-remote-sms-web-backup-20261126-134748.
 Gateway and credential/nginx configuration unchanged. TBox location-reply source
 is NOT built/installed by this web deployment; it needs a subsequent TBox update.
+
+Inbox pagination2026-11-27: web UI pages now contain50 message previews. Native
+transport remains20 per response (no TBox update needed): client fills a UI page
+using bounded cursor requests and uses the50th message ID as the next page anchor.
+Previous-page anchors retained in memory. Paging commits only after a successful
+fetch; errors retain current messages and use global feedback. Missing/expired
+page anchors recover toward previous pages. Refresh preserves scroll position;
+page navigation resets to top. Inbox scrolls inside available frame with controls
+at its end; message panel is excluded from viewport auto-scaling, preserving card
+size and the fixed app header/navigation. Tested120 messages as50/50/20, previous/
+next boundaries, refresh scroll retention, network failure and empty inbox recovery
+with tests/messages-pagination-browser.cjs. No deploy or commit.

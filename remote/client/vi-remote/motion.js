@@ -10,3 +10,38 @@ function reconcileNow(el,fragment){const old=new Map([...el.children].map(n=>[ke
 const revisions=new WeakMap();
 export function reconcile(el,fragment){const rev=(revisions.get(el)||0)+1;revisions.set(el,rev);const images=[...fragment.querySelectorAll('img')].filter(i=>!i.complete);if(images.length){Promise.all(images.map(i=>i.decode().catch(()=>{}))).then(()=>{if(revisions.get(el)===rev)reconcileNow(el,fragment)})}else reconcileNow(el,fragment)}
 export function setImage(el,src){if(el.getAttribute('src')===src)return;const probe=new Image();probe.src=src;el.dataset.nextSrc=src;probe.decode().catch(()=>{}).then(()=>{if(el.dataset.nextSrc===src)change(el,()=>el.src=src)})}
+
+// Shared lifecycle motion: cancellation prevents stale exits from hiding a reopened UI.
+const surfaces=new WeakMap(),dialogs=new WeakSet();
+const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+export function enterSurface(el){if(!el||reduced())return;el.getAnimations().filter(a=>a.id==='surface-entry').forEach(a=>a.cancel());const a=el.animate([{opacity:0,translate:'0 6px'},{opacity:1,translate:'0 0'}],{duration:180,easing:'cubic-bezier(.2,.8,.2,1)'});a.id='surface-entry'}
+export function reveal(root,visible,{panel=root,shade=null,slide=false,onHidden=()=>{}}={}){
+ const old=surfaces.get(root);if(old?.visible===visible)return;
+ if(!old&&root.hidden===!visible)return;
+ const opacity=getComputedStyle(panel).opacity,transform=getComputedStyle(panel).transform;
+ old?.animations.forEach(a=>a.cancel());
+ const fresh=root.hidden;root.hidden=false;root.inert=!visible;
+ const state={visible,animations:[]};surfaces.set(root,state);
+ const finish=()=>{if(surfaces.get(root)!==state)return;if(!visible){root.hidden=true;onHidden()}state.animations.forEach(a=>a.cancel());state.animations=[]};
+ if(reduced()){finish();return}
+ const start=fresh?{opacity:0,transform:slide?'translateY(100%)':'translateY(8px) scale(.97)'}:{opacity,transform};
+ const end=visible?{opacity:1,transform:'none'}:{opacity:0,transform:slide?'translateY(100%)':'translateY(8px) scale(.97)'};
+ state.animations.push(panel.animate([start,end],{duration:visible?220:160,easing:'cubic-bezier(.2,.8,.2,1)',fill:'both'}));
+ if(shade)state.animations.push(shade.animate([{opacity:fresh?0:getComputedStyle(shade).opacity},{opacity:visible?1:0}],{duration:visible?220:160,fill:'both'}));
+ Promise.all(state.animations.map(a=>a.finished)).then(finish).catch(()=>{});
+}
+export function openDialog(dialog){
+ const old=surfaces.get(dialog);old?.animations.forEach(a=>a.cancel());surfaces.delete(dialog);dialog.classList.remove('motion-closing');dialog.inert=false;
+ if(!dialogs.has(dialog)){dialogs.add(dialog);dialog.addEventListener('cancel',event=>{if(!event.defaultPrevented){event.preventDefault();closeDialog(dialog)}})}
+ const opening=!dialog.open;if(opening)dialog.showModal();if(opening)enterSurface(dialog);
+}
+export function closeDialog(dialog){
+ if(!dialog.open||surfaces.get(dialog)?.visible===false)return;
+ dialog.classList.add('motion-closing');dialog.inert=true;
+ // Dialogs use the native top layer until exit finishes; never replace focus handling.
+ const state={visible:false,animations:[]};surfaces.set(dialog,state);
+ const finish=()=>{if(surfaces.get(dialog)!==state)return;dialog.close();dialog.inert=false;dialog.classList.remove('motion-closing');state.animations.forEach(a=>a.cancel());surfaces.delete(dialog)};
+ if(reduced()){finish();return}
+ state.animations.push(dialog.animate([{opacity:1,translate:'0 0'},{opacity:0,translate:'0 6px'}],{duration:140,easing:'ease-in',fill:'both'}));
+ state.animations[0].finished.then(finish).catch(()=>{});
+}

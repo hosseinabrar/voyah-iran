@@ -10,6 +10,6 @@
 #pair #scan{width:100%;min-height:54px;padding:10px 16px;font:700 20px/1.5 VI,sans-serif;border-radius:12px}
 #pair .pair-actions{margin-top:auto;padding-top:16px}
 #pair .pair-help{font-size:14px;margin:0 0 12px;color:#d0d6de}
-#pair #pairError{font-size:14px;margin:0 0 10px}
-#pair #pairError:empty{display:none}
+
+
 @media(max-height:740px){#pair{padding-top:18px}#pair .scanner{margin-bottom:26px}}

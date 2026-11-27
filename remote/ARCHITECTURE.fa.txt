@@ -516,3 +516,97 @@ Install icon optical-size correction 2026-11-27: bounding-box-only normalization
 Pair scan polish 2026-11-27: matched onboarding-fa-v2 right panel geometry, title29/instructions16, scanner440:332 with baked blue corners, full-width camera activation button54px and permission helper. Black/title-only later requirements retained. Live preview uses transparent corners instead of opaque panel; exchange unchanged. Render393x852 no overflow; physical camera test pending. Evidence ../work/install-guide-polish-20261127/pair-before.png and pair-after-phone.png.
 
 Pair owner correction: copy now «در نمایشگر خودرو وارد برنامه «وویا ایران» شوید و از قسمت ریموت کنترل گزینه افزودن گوشی را بزنید.» Camera action anchored via flex auto margin12px above bottom safe area, permission helper above it. Scanner geometry retained; flow grows naturally if content needs more space.
+
+Wake drawer startup correction 2026-11-27: removed initial10s grace from offline-sms.js. App starts with lastCarReply=0 (cached telemetry does not establish a connection). Drawer appears immediately when vehicle-scoped phone lookup completes, without waiting for next connection tick. Live vehicle reply closes it. Async lookup reconciles current active/online state to avoid reopening after a reply or leaving page; dismiss/tab reopen behavior retained.
+
+Inline feedback audit 2026-11-27: removed batteryNotice, smsNotice, controlsNotice,
+pairError and unused notice nodes/styles. Shared feedback.js renders action outcomes
+in the existing shortcut dialog style outside page flow. Battery pending/success
+status lines removed; failed actions retain Persian popup feedback. SMS background
+poll failure is silent; explicit action errors are allowlisted Persian text, never
+raw socket/HTTP exceptions. Legacy control errors deduplicated, pairing failures
+use popup, map load failure no longer adds error text (waiting-for-location is a
+normal state). Existing climate/home/camera feedback already uses dialogs. Form
+validation inside dialogs and wake sheet retained. Browser failure-injection checks:
+SMS background timeout silent; SMS action timeout sanitized popup; battery pending
+no inline node and failure popup. No deploy or commit in this change.
+
+
+Global command feedback / optimistic UI — 2026-11-27
+Supersedes the inline-feedback audit above: feedback.js now owns one top banner,
+not a dialog. Pending spinner → green check or red exclamation + «خطایی رخ داد»;
+terminal result hides after3.5s with180ms slide. Manual Popover top layer keeps it
+visible above editors; it never takes focus or changes layout. PNG artwork is
+baked offline by tools/artwork/bake-command-feedback.py,96px cached assets.
+
+command-state.js owns mutation lifetime independently of tabs. Vehicle/battery
+optimism is an overlay, never saved as telemetry. Failed requests remove their
+own overlay; newer user intentions and newer actual telemetry are preserved.
+Successful overlays reconcile against post-confirmation field timestamps. Native
+job polling verifies job ID; plain accepted state-changing requests require fresh
+matching fields. Climate results additionally correlate the encrypted reply ID
+with climate-state.result.id. No mutation retry: only status/snapshot reads.
+Timeout bounds: native job180s (native deadline175s), climate queue240s, battery45s.
+Ordinary5s telemetry cadence remains unchanged. Active command result polling is
+separate and continues across tabs. It does not promise execution while iOS has
+suspended the entire web app; later telemetry remains authoritative.
+
+Browser controls use this one gateway: home, climate, battery, SMS and legacy
+controls. Climate4s adjustment debounce retained. Timer edits/cancellation,
+seats/HVAC, battery values and SMS drafts/list mutations roll back on failure.
+Security owns a banner token through capture, chunk transfer, SHA256 and decode;
+leaving its tab does not release/cancel the capture. Off-tab successful photo is
+kept in memory for returning to Security. Failures no longer open a fullscreen
+cross or modal. Old inline validation/error elements removed; validation uses the
+same banner. Only confirmation, editing, navigation and photo-viewer dialogs remain.
+Background read/poll failures stay silent; raw transport exceptions never render.
+
+Source audit: telemetry-agent/{controls.go,climate.go,climate_timer.go,snapshot.go,
+battery.go}, telemetry-payload/{control-plans.json,climate_commands.py}.
+Do not infer optimistic effects from labels: native1:241 sets power on,56:0 unlocks;
+VT-C48:1/49:1 are bundle-stop recipes. These mappings affect presentation only;
+no command payload/native execution or vehicle safety rule was changed.
+
+Validation: tests/command-state.cjs covers rollback, newer concurrent intent,
+stale telemetry rejection, accepted→confirmed, correlated climate failure and no
+mutation replay. tests/command-feedback-browser.cjs passes Chromium and WebKit:
+windows/HVAC/timer/battery/SMS rollback, cross-tab camera failure, job polling,
+auto-hide, feedback above an editor, no page exceptions or inline result text.
+Renders393x852 with emulated59/34 safe areas; mock transport only, no physical
+vehicle verification. Evidence ../work/command-feedback-20261127/. User iPhone
+frame composition by remote/tools/render-phone-mockup.cjs. Not deployed/committed.
+
+Feedback refinement2026-11-27: fixed180×52px frame across all three states; labels
+اجرای فرمان / انجام شد / خطایی رخ داد share identical typography. Entrance slides
+from fully above viewport in180ms, result content animates in140–160ms, exit slides
+fully upward in140ms after3.5s. Spinner700ms. Reduced-motion preference respected.
+Browser verified all three texts, identical measured dimensions and automatic hide;
+command-feedback regression suite passed. No deployment or commit.
+
+Feedback optical alignment2026-11-27: Persian label shifted3px down inside the
+unchanged180×52 frame. Pending uses a byte-identical copy of passenger/baked/
+loading-dark.png from the launcher; LauncherDashboard map placeholder rotates
+this artwork once per1200ms, matched in feedback.css. Generator copies the source
+instead of redrawing the ring. Transition geometry and other state icons retained.
+
+Messages layout2026-11-27: owner explicitly requests scroll for inbox. This
+supersedes the original no-scroll rule for this list.50 previews per UI page,
+previous/next at bottom; full-size cards in an internal scroll container. Details
+in remote/TBox/TBox-remote/SMS.txt. Other panels retain their viewport behavior.
+
+Home energy alignment2026-11-27: percentage/icon row uses flex-end. Roboto Bold
+32px/1 in the Numbers/VI stack has approximately7.67px visible-ink bottom inset
+(measured from the actual3x browser raster); shared .24em translation aligns visible
+percentage bottoms with25px icons. Both PNG alpha bounds fill their canvases.
+Removed obsolete5/10px amount transforms from style.css; viewport.css owns the
+alignment. Both icon/percentage raster bottoms align within one physical pixel at393×852; card dimensions,
+range/bar placement and icon/font sizes unchanged. Browser render evidence:
+../work/command-feedback-20261127/energy-aligned.png. No deploy or commit.
+
+Home header2026-11-27: entire vehicleState group (lock icon, lock caption, power
+state) scaled to90% about top right. Group layout reservation retained so online,
+car and cards do not move. Browser bounds verified0.9 ratio with invariant top/right.
+Render ../work/command-feedback-20261127/header-scaled-phone.png. No deploy/commit.
+
+ترنزیشن‌های وب‌اپ — ۲۰۲۶/۱۱/۲۷
+همه پنجره‌ها از openDialog/closeDialog در motion.js عبور می‌کنند. خروج ۱۴۰ و ورود صفحه ۱۸۰ میلی‌ثانیه است. کشوی SMS با reveal ورود ۲۲۰ و خروج ۱۶۰ میلی‌ثانیه، محوشدن سایه و تغییر نرم ارتفاع فرم دارد. بازگشایی سریع خروج قبلی را لغو می‌کند. کنترل‌ها هنگام خروج inert هستند. فوکوس بومی dialog حفظ می‌شود. reduced-motion بدون انتظار اجرا می‌شود. تعویض تب و بخش‌های پیامک فقط هنگام تغییر واقعی صفحه انیمیشن دارد. تلمتری انیمیشن کل صفحه را تکرار نمی‌کند. تست motion-browser.cjs موتورهای Chromium و WebKit را پوشش می‌دهد.

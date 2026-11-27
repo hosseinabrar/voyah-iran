@@ -1,3 +1,4 @@
+import {showFeedback} from './feedback.js';
 import {commandConfirmation} from './command-confirmation.js';
 import {setImage,setText} from './motion.js';
 
@@ -51,16 +52,11 @@ export function createShortcut(onClick){
 export function setupHomeShortcuts(container,{getSnapshot=()=>null,isConnected=()=>false,send,onExpired=()=>{},onReply=()=>{},onRefresh=()=>{},onClimate=()=>{}}={}){
  const confirmation=commandConfirmation();
  let confirming=false;
- let busy=false,job=null,selected=null,polling=false,uncertain=false,startedAt=0;
- const dialog=document.createElement('dialog');dialog.className='shortcut-dialog';dialog.setAttribute('aria-labelledby','shortcutDialogTitle');dialog.setAttribute('aria-describedby','shortcutDialogMessage');
- const title=document.createElement('h2');title.id='shortcutDialogTitle';
- const message=document.createElement('p');message.id='shortcutDialogMessage';message.setAttribute('aria-live','polite');
- const close=document.createElement('button');close.type='button';close.textContent='باشه';close.onclick=()=>dialog.close();dialog.append(title,message,close);document.body.append(dialog);
- function show(caption,reason){title.textContent=caption;setText(message,shortcutReasons[reason]||shortcutReasons.state_blocked);if(!dialog.open)dialog.showModal()}
- function updateDialog(reason){if(dialog.open)setText(message,shortcutReasons[reason]||shortcutReasons.state_blocked)}
+ let busy=false,job=null,selected=null;
+ function show(){showFeedback()}
  const items=Array.from({length:8},(_,index)=>createShortcut(()=>click(index)));container.replaceChildren(...items.map(x=>x.button));
  function render(){const snapshot=getSnapshot();shortcutStates(snapshot?.values).forEach((state,index)=>{const blocked=shortcutBlock(snapshot,state,isConnected(),busy||job?.status==='running');items[index].update(state[0],state[1],blocked,selected===state[2]&&(busy||job?.status==='running'))})}
- function reply(r){if(r.status==='subscription_expired'){dialog.close();onExpired();return}onReply();if(r.control?.job){const next=r.control.job;if(uncertain&&(next.command!==selected||next.updatedAt<startedAt)){job=null;uncertain=false;updateDialog('unconfirmed');return}job=next;uncertain=false;updateDialog(job.reason||job.status)}else if(r.status==='not_found'){job=null;uncertain=false;updateDialog('unconfirmed')}else{updateDialog(r.reason||r.status)}}
+ function reply(r){if(r.status==='subscription_expired'){onExpired();return}onReply();job=null}
  async function click(index){
   if(confirming)return;
   const snapshot=getSnapshot(),state=shortcutStates(snapshot?.values)[index];if(!state[2]){onClimate();return;}
@@ -71,16 +67,11 @@ export function setupHomeShortcuts(container,{getSnapshot=()=>null,isConnected=(
   if(currentState[2]!==state[2]){show(state[1],'already');return}
   const reason=shortcutBlock(current,currentState,isConnected(),busy||job?.status==='running');
   if(reason){show(state[1],reason);return}
-  selected=state[2];startedAt=Date.now();busy=true;job=null;show(state[1],'running');render();
+  selected=state[2];busy=true;job=null;render();
   try{reply(await send({kind:'vehicle-command',action:'start',command:selected,parameters:{}}))}
-  catch{uncertain=true;job={status:'running'};updateDialog('unconfirmed')}
+  catch{job=null}
   finally{busy=false;render();onRefresh()}
  }
- async function refresh(){
-  if(polling||busy||job?.status!=='running'||!isConnected())return;polling=true;
-  try{reply(await send({kind:'vehicle-command',action:'status',job:uncertain?'':job.id||''}))}
-  catch{updateDialog('unconfirmed')}
-  finally{polling=false;render()}
- }
+ async function refresh(){}
  return {render,refresh};
 }

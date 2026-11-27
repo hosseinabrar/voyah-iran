@@ -6,7 +6,7 @@
 #controlsGrid button:disabled{opacity:.4}
 .controls-paging{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .controls-paging button{padding:9px 18px;font:inherit}
-#controlsNotice{font-size:14px;min-height:42px;margin:0;text-align:center}
+
 #controlParametersDialog{box-sizing:border-box;width:calc(100% - 24px);max-width:440px;max-height:85dvh;overflow:auto;background:#1b2935;color:#f3f6fa;border:1px solid #536575;border-radius:16px;padding:18px}
 #controlParametersDialog::backdrop{background:rgba(0,0,0,.7)}
 #controlParametersTitle{font-size:20px;margin:0 0 14px}

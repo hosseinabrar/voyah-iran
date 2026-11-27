@@ -40,11 +40,11 @@
 .battery-health{display:grid;grid-template-columns:1fr 1fr;gap:10px;direction:ltr}
 .battery-health article{text-align:center;padding:12px 5px}.battery-health h2{direction:rtl;font-size:14px;display:flex;gap:8px;align-items:center;justify-content:center;margin-bottom:10px}
 .battery-health img{width:22px;height:22px;object-fit:contain}.battery-health strong{font-size:28px}.battery-health b{font-size:23px}.battery-health .main-battery-health strong{font-size:34px}
-#batteryNotice:empty{display:none}
-#batteryNotice{font-size:12px;margin:0 0 8px;text-align:center;color:#b9c7d5}
+
+
 .bottom-tabs [data-page]{cursor:pointer}
 dialog{max-width:350px;width:calc(100% - 32px);border:1px solid #526170;border-radius:16px;background:#1b2630;color:#f3f6fa;font-family:VI}
-dialog::backdrop{background:#0009}dialog h2{font-size:19px}dialog p{font-size:12px;line-height:1.8}dialog label{display:flex;align-items:center;justify-content:space-between;margin:14px 0}dialog input{color-scheme:dark;direction:ltr;font:18px Numbers,VI}dialog button{font-size:12px;margin:4px}#scheduleError{color:#ffbf28}
+dialog::backdrop{background:#0009}dialog h2{font-size:19px}dialog p{font-size:12px;line-height:1.8}dialog label{display:flex;align-items:center;justify-content:space-between;margin:14px 0}dialog input{color-scheme:dark;direction:ltr;font:18px Numbers,VI}dialog button{font-size:12px;margin:4px}
 @media(max-width:370px){#batteryPercent{font-size:50px}.battery-hero>img{width:75px}.battery-hero{gap:8px}#batteryEta{font-size:10px}.schedule-heading h2{font-size:14px}.schedule-details b{font-size:17px}.battery-health strong{font-size:24px}.battery-health b{font-size:20px}.battery-health h2{font-size:12px}}
 /* Phone-scale line boxes mirror the reference rather than font-default leading. */
 #batteryTitle{line-height:36px}
@@ -149,4 +149,3 @@ dialog::backdrop{background:#0009}dialog h2{font-size:19px}dialog p{font-size:12
 #scheduleDialog .climate-time-colon{font-size:26px}
 #scheduleDialog .climate-timer-actions button{flex:1;width:auto;height:42px;padding:12px 20px}
 #scheduleCancel.climate-action{background:#35435b}
-#scheduleError:empty{display:none}

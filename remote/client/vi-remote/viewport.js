@@ -8,7 +8,7 @@ function fit(){queued=false;const h=frame.clientHeight;if(!h||root.hidden)return
  frame.style.setProperty('--nav-frame-gap',`${dockGap}px`);
  const scene=document.querySelector('.car-scene');
  document.querySelector('.car-stage').style.setProperty('--stage-scale',String(Math.min(1,scene.clientHeight/450,frame.clientWidth/390)));
- for(const panel of panels.slice(1)){if(panel.hidden||['climatePanel','securityPanel'].includes(panel.id))continue;const scale=Math.min(1,h/Math.max(1,panel.scrollHeight));panel.style.setProperty('--panel-scale',String(scale));}
+ for(const panel of panels.slice(1)){if(panel.hidden||['climatePanel','securityPanel','messagesPanel'].includes(panel.id))continue;const scale=Math.min(1,h/Math.max(1,panel.scrollHeight));panel.style.setProperty('--panel-scale',String(scale));}
 }
 function schedule(){if(!queued){queued=true;requestAnimationFrame(fit)}}
 function viewport(){document.documentElement.style.setProperty('--app-height',`${window.visualViewport?.height||innerHeight}px`);schedule()}

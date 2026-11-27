@@ -1,3 +1,4 @@
+import {openDialog,closeDialog} from './motion.js';
 // Confirmation is local UI only. No command is sent by opening or dismissing it.
 const confirmations={
  '1:241':{title:'اخطار',message:'با اجرای این فرمان درب‌های خودرو باز و خودرو به حالت آماده برای رانندگی در می‌آید.',delay:10,danger:true},
@@ -10,7 +11,7 @@ export function commandConfirmation(){
  document.body.append(dialog);
  const execute=dialog.querySelector('[data-confirm]'),dismiss=dialog.querySelector('[data-dismiss]');
  let resolve=null,deadline=0,tick=null;
- function finish(accepted){clearInterval(tick);tick=null;const done=resolve;resolve=null;if(dialog.open)dialog.close();done?.(accepted)}
+ function finish(accepted){clearInterval(tick);tick=null;const done=resolve;resolve=null;if(dialog.open)closeDialog(dialog);done?.(accepted)}
  function update(){const remaining=Math.max(0,Math.ceil((deadline-performance.now())/1000));execute.disabled=remaining>0;execute.textContent=remaining?`اجرا (${remaining})`:'اجرا'}
  execute.onclick=()=>{if(resolve&&performance.now()>=deadline)finish(true)};
  dismiss.onclick=()=>finish(false);
@@ -22,6 +23,6 @@ export function commandConfirmation(){
   const icon=dialog.querySelector('h2 img');icon.hidden=!config.icon;if(config.icon)icon.src=`assets/shortcuts/${config.icon}.png`;
   dialog.querySelector('p').textContent=config.message;execute.classList.toggle('danger-action',!!config.danger);
   deadline=performance.now()+config.delay*1000;update();
-  const answer=new Promise(done=>resolve=done);dialog.showModal();dismiss.focus();tick=setInterval(update,100);return answer;
+  const answer=new Promise(done=>resolve=done);openDialog(dialog);dismiss.focus();tick=setInterval(update,100);return answer;
  },cancel(){finish(false)}};
 }

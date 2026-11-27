@@ -51,7 +51,7 @@ svg.climate-time-icon{fill:none;stroke:#f3f6fa;stroke-width:1.8;stroke-linecap:r
 #climatePanel button{touch-action:manipulation;transition:background .2s,color .2s,opacity .2s}
 #climatePanel button[aria-busy=true]{outline:1px solid #81b4d777;outline-offset:2px}
 
-#climateDialog p{margin-bottom:20px}
+
 .bottom-tabs [data-page="climate"].selected img{filter:brightness(0) saturate(100%) invert(47%) sepia(97%) saturate(2037%) hue-rotate(181deg) brightness(104%) contrast(103%)}
 .bottom-tabs [data-page="climate"] img{width:25px;height:25px;object-fit:contain}
 @media(max-height:760px){#climatePanel{padding-bottom:0}}

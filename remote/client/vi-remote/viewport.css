@@ -7,7 +7,7 @@ body{padding-bottom:0}
 .page-frame>#telemetry{height:calc(100% + var(--nav-frame-gap,10px) - var(--shortcut-clearance));min-height:0}
 .page-frame>#telemetry .car-scene{min-height:0;flex:1}
 .page-frame .car-stage{transform:scale(var(--stage-scale,1));transform-origin:center bottom;bottom:0}
-.page-frame>#batteryPanel,.page-frame>#securityPanel,.page-frame>#messagesPanel{transform:scale(var(--panel-scale,1));transform-origin:top center;width:100%}
+.page-frame>#batteryPanel,.page-frame>#securityPanel{transform:scale(var(--panel-scale,1));transform-origin:top center;width:100%}
 .sms-paging{display:flex;justify-content:space-between;gap:12px}.sms-paging button{font-size:14px;padding:8px 14px}
 #navigationDialog{box-sizing:border-box;width:calc(100% - 40px);max-width:360px;padding:20px;border:1px solid transparent;color:#f3f6fa}
 #navigationDialog::backdrop{background:rgba(0,0,0,.7)}
@@ -19,8 +19,9 @@ body{padding-bottom:0}
 #telemetry{--home-gap:10px}
 #telemetry .energy{gap:var(--home-gap)}
 #telemetry .energy article{padding:7px 12px;}
-#telemetry .amount{margin:5px 0 3px;gap:8px}
-#telemetry .amount b{font-size:32px;transform:none}
+#telemetry .amount{margin:5px 0 3px;gap:8px;align-items:flex-end}
+/* Rendered Numbers/VI at32px: visible digits end about .24em above the line box bottom. */
+#telemetry .amount b{font-size:32px;transform:translateY(.24em)}
 #telemetry .amount img{height:25px}
 #telemetry .range{font-size:17px;margin:4px 0 7px}
 #telemetry .bar{height:9px}

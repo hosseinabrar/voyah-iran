@@ -1,4 +1,4 @@
-@font-face{font-family:VI;src:url(assets/iransansx_regular.ttf)}@font-face{font-family:VI;src:url(assets/iransansx_bold.ttf);font-weight:700}@font-face{font-family:Numbers;src:url(assets/Roboto-Bold.ttf);font-weight:700;unicode-range:U+0030-0039,U+0025}@font-face{font-family:Numbers;src:url(assets/Roboto-Regular.ttf);unicode-range:U+0030-0039,U+0025}*{box-sizing:border-box}body{margin:0;background:#000000;color:#f3f6fa;font:16px Numbers,VI,sans-serif;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom)}[hidden]{display:none!important}button{font:inherit;background:#168ff2;color:white;border:0;border-radius:12px;padding:12px 20px;cursor:pointer}button:disabled{opacity:.6}.center{max-width:480px;margin:8vh auto;text-align:center;line-height:2}.app-icon{width:96px;height:96px}ol{text-align:right;line-height:2.8}main{max-width:470px;margin:auto}header{display:flex;justify-content:space-between;align-items:start;padding:20px 4px 0;font-size:19px}.connection{display:flex;align-items:center;gap:7px;font-size:11px}.connection button{background:none;padding:0;width:25px;height:25px}.connection img{width:22px}.loading img{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}.dot{width:9px;height:9px;border-radius:50%;background:#f4444e}.dot.online{background:#26d651}#power{color:#a9b6c8;font-size:16px}.car-scene{position:relative;height:540px}.car{position:absolute;height:500px;width:auto;left:50%;top:20px;transform:translateX(-50%)}.tire{position:absolute;width:95px;text-align:center;font:700 20px Numbers,VI}.tire small{display:block;font-size:15px;font-weight:400}.fl{top:75px;left:0}.fr{top:75px;right:0}.rl{bottom:75px;left:0}.rr{bottom:75px;right:0}.warning{position:absolute;color:#ffb900;text-align:center;font-size:12px;max-width:100px;line-height:1.4;font-weight:700}.danger{color:#ff3f47}.energy{display:grid;grid-template-columns:1fr 1fr;gap:12px;direction:ltr}.energy article{border:1px solid transparent;padding:15px;text-align:left}.amount{display:flex;align-items:center;gap:12px;direction:ltr;margin-top:8px}.amount img{height:35px;width:auto}.amount b{font:700 42px Numbers,VI}.range{font-size:20px;margin:4px 0 12px}.bar{height:10px;background:url(assets/clock-stack-track-dark.png) center/100% 100%;overflow:hidden;border-radius:5px}.bar>div{height:100%;background:url(assets/clock-stack-bar-blue-body.png) center/auto 100%;border-radius:5px}.temperatures{display:flex;justify-content:space-around;margin-top:12px;padding:15px;}.stale{filter:grayscale(1);opacity:.58}#notice{text-align:center;color:#a9b6c8;font-size:12px}.overlay{position:absolute;pointer-events:none}#pairError{color:#ff8b8b}@media(max-width:370px){.car-scene{height:470px}.car{height:430px}.tire{font-size:17px;width:75px}.amount b{font-size:34px}}
+@font-face{font-family:VI;src:url(assets/iransansx_regular.ttf)}@font-face{font-family:VI;src:url(assets/iransansx_bold.ttf);font-weight:700}@font-face{font-family:Numbers;src:url(assets/Roboto-Bold.ttf);font-weight:700;unicode-range:U+0030-0039,U+0025}@font-face{font-family:Numbers;src:url(assets/Roboto-Regular.ttf);unicode-range:U+0030-0039,U+0025}*{box-sizing:border-box}body{margin:0;background:#000000;color:#f3f6fa;font:16px Numbers,VI,sans-serif;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom)}[hidden]{display:none!important}button{font:inherit;background:#168ff2;color:white;border:0;border-radius:12px;padding:12px 20px;cursor:pointer}button:disabled{opacity:.6}.center{max-width:480px;margin:8vh auto;text-align:center;line-height:2}.app-icon{width:96px;height:96px}ol{text-align:right;line-height:2.8}main{max-width:470px;margin:auto}header{display:flex;justify-content:space-between;align-items:start;padding:20px 4px 0;font-size:19px}.connection{display:flex;align-items:center;gap:7px;font-size:11px}.connection button{background:none;padding:0;width:25px;height:25px}.connection img{width:22px}.loading img{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}.dot{width:9px;height:9px;border-radius:50%;background:#f4444e}.dot.online{background:#26d651}#power{color:#a9b6c8;font-size:16px}.car-scene{position:relative;height:540px}.car{position:absolute;height:500px;width:auto;left:50%;top:20px;transform:translateX(-50%)}.tire{position:absolute;width:95px;text-align:center;font:700 20px Numbers,VI}.tire small{display:block;font-size:15px;font-weight:400}.fl{top:75px;left:0}.fr{top:75px;right:0}.rl{bottom:75px;left:0}.rr{bottom:75px;right:0}.warning{position:absolute;color:#ffb900;text-align:center;font-size:12px;max-width:100px;line-height:1.4;font-weight:700}.danger{color:#ff3f47}.energy{display:grid;grid-template-columns:1fr 1fr;gap:12px;direction:ltr}.energy article{border:1px solid transparent;padding:15px;text-align:left}.amount{display:flex;align-items:center;gap:12px;direction:ltr;margin-top:8px}.amount img{height:35px;width:auto}.amount b{font:700 42px Numbers,VI}.range{font-size:20px;margin:4px 0 12px}.bar{height:10px;background:url(assets/clock-stack-track-dark.png) center/100% 100%;overflow:hidden;border-radius:5px}.bar>div{height:100%;background:url(assets/clock-stack-bar-blue-body.png) center/auto 100%;border-radius:5px}.temperatures{display:flex;justify-content:space-around;margin-top:12px;padding:15px;}.stale{filter:grayscale(1);opacity:.58}.overlay{position:absolute;pointer-events:none}@media(max-width:370px){.car-scene{height:470px}.car{height:430px}.tire{font-size:17px;width:75px}.amount b{font-size:34px}}
 
 #lockIcon{vertical-align:middle;margin-right:7px}#beams{position:absolute;width:210px;height:85px;top:0;left:50%;transform:translateX(-50%)}#overlays{position:absolute;inset:0}.car-scene{height:565px}@media(max-width:370px){#overlays{transform:scale(.87);transform-origin:50% 0}.car-scene{height:505px}}
 
@@ -32,7 +32,7 @@
 .window-FL:before,.window-RL:before{left:auto;right:-9px}.window-FR:before,.window-RR:before{left:-9px}
 .sunroof-label{left:calc(50% - 39px);top:231px}.sunroof-label:before{left:33px;top:-14px}
 .lights-label{left:calc(50% - 39px);top:0}.lights-label:before{display:none}
-.amount b{transform:translateY(10px)}.amount{margin-bottom:10px}
+.amount{margin-bottom:10px}
 @media(max-width:370px){.tire{width:66px;font-size:16px}.fl,.rl{left:calc(50% - 151px)}.warning,.port-caption{font-size:10px}.bottom-tabs{font-size:10px}}
 
 /* Keep the summary docked above navigation and move the shared artwork stage together. */
@@ -42,7 +42,7 @@
 .car-scene{height:auto;min-height:450px;flex:1}
 .car-stage{position:absolute;bottom:0;left:0;right:0;height:420px}
 .energy,.temperatures{flex-shrink:0}
-#notice:empty{display:none}
+
 .tire small{font-size:11px;line-height:16px}
 .window-FL:before,.window-RL:before{right:-25px}
 .window-FR:before,.window-RR:before{left:-25px}
@@ -51,7 +51,7 @@
 .port-caption.fuel{right:calc(50% - 134px)}
 #beams{width:300px;height:100px;top:-55px;pointer-events:none}
 .lights-label{top:-18px;z-index:2;white-space:nowrap;width:100px;max-width:100px;left:calc(50% - 50px)}
-.amount b{transform:translateY(5px)}
+
 
 /* Compact summary and headlight sources anchored to the front lamp corners. */
 .port-caption{top:368px}
@@ -86,8 +86,8 @@
 #beams img{-webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 30%,#000 85%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0%,#000 30%,#000 85%,transparent 100%)}
 
 /* Align the lock caption and enlarge beams around their lamp source. */
-#vehicleState{direction:rtl;text-align:right;display:grid;grid-template-columns:24px auto;column-gap:3px;align-items:end}
-#lockIcon{display:block;margin:0;align-self:end}
+#vehicleState{direction:rtl;text-align:right;display:grid;grid-template-columns:24px auto;column-gap:3px;align-items:end;transform:scale(.9);transform-origin:top right}
+#lockIcon{display:block;margin:0;align-self:end;transform:translateY(calc(-3px / .9))}
 #lock{line-height:24px;transform:translateY(3px)}
 #power{grid-column:1 / -1;padding-top:5px}
 #beams img{transform-origin:50% 94%;transform:translateY(-10px) scale(1.8)}

@@ -1,3 +1,5 @@
+import {openDialog,closeDialog} from './motion.js';
+import {showFeedback} from './feedback.js';
 import {numberWheel} from './number-wheel.js';
 import {setText,setVisible,change} from './motion.js';
 const $=id=>document.getElementById(id);
@@ -73,14 +75,13 @@ export function setupBattery({getSnapshot,send,refresh,onExpired}){
  async function command(action,parameters){
   const policy=batteryPolicy(getSnapshot(),Date.now(),busy());
   if(action==='limit'?policy.limit:policy.schedule)return;
-  pending=true;cooldownUntil=performance.now()+2500;setTimeout(()=>render(),2500);render();$('batteryNotice').textContent='در حال ارسال…';
+  if($('scheduleDialog').open)closeDialog($('scheduleDialog'));pending=true;cooldownUntil=performance.now()+2500;setTimeout(()=>render(),2500);render();
   try{
    const r=await send({kind:'battery-command',action,...parameters});
    if(r.status==='subscription_expired'){onExpired();return}
-   $('batteryNotice').textContent=({accepted:'درخواست به خودرو ارسال شد.',failed:'ارسال درخواست انجام نشد؛ دوباره تلاش کنید.',confirmed:'تنظیم با پاسخ خودرو تأیید شد.',state_blocked:'وضعیت خودرو تغییر کرده؛ دوباره تازه‌سازی کنید.',data_unavailable:'اطلاعات تازهٔ خودرو در دسترس نیست.',unsupported:'تنظیم از راه دور برای این خودرو در دسترس نیست.',invalid:'مقدار واردشده معتبر نیست.'})[r.status]||'نتیجه تأیید نشد؛ وضعیت خودرو را تازه‌سازی کنید.';
-   if(r.status==='confirmed'||r.status==='accepted'){dirty=false;$('scheduleDialog').close()}
-  }catch{$('batteryNotice').textContent='پاسخ خودرو نرسید؛ پیش از ارسال دوباره، وضعیت را تازه‌سازی کنید.'}
-  finally{pending=false;await refresh();render()}
+   dirty=false;
+  }catch{dirty=false}
+  finally{pending=false;render();await refresh();render()}
  }
  $('chargeLimitInput').oninput=()=>{dirty=true;$('chargeLimitInput').style.setProperty('--fill',`${(Number($('chargeLimitInput').value)-60)/40*100}%`);$('chargeLimitValue').textContent=$('chargeLimitInput').value+'%';$('applyChargeLimit').disabled=!!batteryPolicy(getSnapshot(),Date.now(),busy()).limit};
  $('applyChargeLimit').onclick=()=>command('limit',{percent:Number($('chargeLimitInput').value)});
@@ -90,10 +91,10 @@ export function setupBattery({getSnapshot,send,refresh,onExpired}){
   command('schedule',{enabled:$('scheduleToggle').checked,start:v.chargeStart,end:v.chargeEnd});
  };
  const scheduleWheels=['StartHour','StartMinute','EndHour','EndMinute'].map(key=>numberWheel($('schedule'+key),{min:0,max:key.endsWith('Hour')?23:59,pad:true}));
- function openSchedule(){if(batteryPolicy(getSnapshot(),Date.now(),busy()).schedule)return;const v=getSnapshot()?.values||{};const times=[validTime(v.chargeStart)?v.chargeStart:'23:00',validTime(v.chargeEnd)?v.chargeEnd:'07:00'];$('scheduleError').textContent='';$('scheduleDialog').showModal();times.flatMap(t=>t.split(':').map(Number)).forEach((n,i)=>scheduleWheels[i].set(n));scheduleWheels[0].focus();render()}
+ function openSchedule(){if(batteryPolicy(getSnapshot(),Date.now(),busy()).schedule)return;const v=getSnapshot()?.values||{};const times=[validTime(v.chargeStart)?v.chargeStart:'23:00',validTime(v.chargeEnd)?v.chargeEnd:'07:00'];openDialog($('scheduleDialog'));times.flatMap(t=>t.split(':').map(Number)).forEach((n,i)=>scheduleWheels[i].set(n));scheduleWheels[0].focus();render()}
  const selectedTime=offset=>scheduleWheels.slice(offset,offset+2).map(w=>String(w.value).padStart(2,'0')).join(':');
- $('editSchedule').onclick=openSchedule;$('scheduleCancel').onclick=()=>$('scheduleDialog').close();
- $('scheduleSave').onclick=()=>{const start=selectedTime(0),end=selectedTime(2);if(!validTime(start)||!validTime(end)||start===end){$('scheduleError').textContent='ساعت شروع و پایان متفاوت و معتبر وارد کنید.';return}command('schedule',{enabled:true,start,end})};
+ $('editSchedule').onclick=openSchedule;$('scheduleCancel').onclick=()=>closeDialog($('scheduleDialog'));
+ $('scheduleSave').onclick=()=>{const start=selectedTime(0),end=selectedTime(2);if(!validTime(start)||!validTime(end)||start===end){showFeedback();return}command('schedule',{enabled:true,start,end})};
  return {render};
 }
 function validTime(v){return typeof v==='string'&&/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(v)}
