@@ -704,3 +704,9 @@ also passes. Physical iPhone cold launch still needs owner validation. Not deplo
 2026-11-27 publication: initial vehicle-screen flash correction published before
 commit. All7 web files verified through server and public HTTPS. Backup:
 /root/vi-remote-sms-web-backup-20261127-110639. No gateway/TBox/config changes.
+
+۲۰۲۶-۱۱-۲۸ — رفع دورخط کنترل‌های تهویه در حالت pending:
+قانون climate.css برای button[aria-busy=true] حذف شد. این قانون با یک فرمان
+ترکیبی دور چند کنترل هم‌زمان کادر می‌کشید؛ مشکل فوکوس لمس نبود. aria-busy
+حفظ می‌شود، اما نمایش انتظار/نتیجه فقط در اعلان عمومی بالای صفحه است.
+فوکوس مخصوص کیبورد در interaction.css همچنان برای دسترس‌پذیری حفظ شده است.
