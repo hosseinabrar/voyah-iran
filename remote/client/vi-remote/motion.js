@@ -1,7 +1,15 @@
 // Animate only changed items. Old/new layers overlap; no blank frame or page rebuild.
 const active=new WeakMap();
-function painted(el){return getComputedStyle(el).visibility==='visible'&&el.getBoundingClientRect().width>0}
-function ghost(el){if(!painted(el))return null;const rect=el.getBoundingClientRect();if(!rect.width||!rect.height||matchMedia('(prefers-reduced-motion: reduce)').matches)return null;const copy=el.cloneNode(true),sources=[el,...el.querySelectorAll('*')],targets=[copy,...copy.querySelectorAll('*')];for(let i=0;i<sources.length;i++){const c=getComputedStyle(sources[i]);targets[i].removeAttribute('id');targets[i].removeAttribute('hidden');for(const name of c)targets[i].style.setProperty(name,c.getPropertyValue(name));targets[i].style.animation='none';targets[i].style.transition='none'}copy.setAttribute('aria-hidden','true');copy.inert=true;Object.assign(copy.style,{position:'fixed',left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px',margin:'0',transform:'none',pointerEvents:'none',zIndex:'50'});document.body.append(copy);const a=copy.animate([{opacity:1},{opacity:0}],{duration:260,easing:'ease-out'});a.finished.catch(()=>{}).finally(()=>copy.remove());return copy}
+const ghosts=new Map();
+// A crossfade belongs to its source page, including when its source is removed.
+export function clearPageMotion(root){
+ for(const [copy,state] of ghosts)if(state.ancestors.includes(root)){
+  state.animation.cancel();copy.remove();ghosts.delete(copy);
+ }
+ for(const el of [root,...root.querySelectorAll('*')])active.get(el)?.cancel();
+}
+function painted(el){return el.isConnected&&!el.closest('[hidden]')&&getComputedStyle(el).visibility==='visible'&&el.getBoundingClientRect().width>0}
+function ghost(el){if(!painted(el))return null;const rect=el.getBoundingClientRect();if(!rect.width||!rect.height||matchMedia('(prefers-reduced-motion: reduce)').matches)return null;const copy=el.cloneNode(true),sources=[el,...el.querySelectorAll('*')],targets=[copy,...copy.querySelectorAll('*')];for(let i=0;i<sources.length;i++){const c=getComputedStyle(sources[i]);targets[i].removeAttribute('id');for(const name of c)targets[i].style.setProperty(name,c.getPropertyValue(name));targets[i].style.animation='none';targets[i].style.transition='none'}copy.setAttribute('aria-hidden','true');copy.inert=true;Object.assign(copy.style,{position:'fixed',left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px',margin:'0',transform:'none',pointerEvents:'none',zIndex:'50'});document.body.append(copy);const a=copy.animate([{opacity:1},{opacity:0}],{duration:260,easing:'ease-out'});const ancestors=[];for(let node=el;node;node=node.parentElement)ancestors.push(node);ghosts.set(copy,{ancestors,animation:a});a.finished.catch(()=>{}).finally(()=>{copy.remove();ghosts.delete(copy)});return copy}
 export function change(el,mutate){if(!el)return;active.get(el)?.cancel();ghost(el);mutate();if(painted(el)&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const a=el.animate([{opacity:0},{opacity:1}],{duration:260,easing:'ease-out'});active.set(el,a);a.finished.catch(()=>{}).finally(()=>{if(active.get(el)===a)active.delete(el)})}}
 export function setText(el,value){value=String(value);if(el.textContent!==value)change(el,()=>el.textContent=value)}
 export function setVisible(el,visible){if(el.hidden===!visible)return;change(el,()=>el.hidden=!visible)}
