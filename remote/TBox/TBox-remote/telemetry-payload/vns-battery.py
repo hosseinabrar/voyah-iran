@@ -8,7 +8,20 @@ PROFILES={
  ('193d4f764c952c7e177f4afae92634402ae237a439ae1d5693c0ba6b5f3a1420','920d73326a61c10faf218783595b18120a5f182daaecdf2c5ceb31254be33828'):(24,True)}
 def digest(p):
  with open(p,'rb') as f:return hashlib.sha256(f.read()).hexdigest()
+_charge_names=None
+def charge_signal_name(name):
+ global _charge_names
+ if _charge_names is None:
+  # Use the installed service's exact signal literals, not the marketing ROM name.
+  with open('/mnt/hirain_app/usr/bin/reservecontrol','rb') as f:
+   literals=set(f.read().split(b'\0'))
+  _charge_names=literals
+ for candidate in (name,name+'_0x7E_1'):
+  if candidate.encode('ascii') in _charge_names:return candidate
+ raise RuntimeError('OEM charge signal unavailable: '+name)
 def reserve_call(method,*args):
+ if method in ('get_charge_signal','send_can_signal'):
+  args=(args[0],charge_signal_name(args[1]))+args[2:]
  address=os.environ.get('VI_OEM_BUS_ADDRESS')
  if not address:raise RuntimeError('OEM bus unavailable')
  process=subprocess.Popen(['busctl','--timeout=500ms','--address='+address,'call',

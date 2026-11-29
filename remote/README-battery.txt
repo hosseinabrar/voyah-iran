@@ -292,3 +292,62 @@ installation SUCCESS, agent/collector active and installed SHA256 match payload.
 Live driving ranges45km EV/578km fuel. No new TBox logic needed for range UI.
 PWA published, complete inventory verified over HTTPS by deploy-static.py; backup
 /root/vi-remote-sms-web-backup-20261127-133124. Original font/layout retained.
+
+2026-11-28 owner-approved vehicle-page range fallback: prefer available nonnegative
+Condition batteryRangeReal (including a valid zero). When absent, display batteryRange
+with explicit NEDC label. No standard value is relabeled Condition. Fuel unchanged.
+
+2026-11-28 follow-up: omitted X batteryRangeReal did not clear merged browser
+cache, retaining old zero. X now emits explicit null with fresh fieldTimes.
+Condition selection also requires a field timestamp no older than60s. Verified
+actual merge/render logic: cached zero -> null ->158km NEDC; fresh141 and real0
+remain Condition, stale Condition falls back. Installed X collector updated.
+
+2026-11-28 virgin-X battery telemetry completion:
+Missing collector mappings caused blank cards. Added18 OEM X scalar/settings
+signals using exact installed can-in.xml factors/offsets and verified generated
+groups. Current is unsigned raw*0.2-600 (not a signed integer reinterpretation);
+voltage raw*0.05, pack temp raw*0.5-40, SOH raw*0.1,12V voltage raw*0.1.
+Same physical bounds as C collector. Schedule uses IVI feedback form1/2 and
+12-hour+halfday; validity write strobes are not required to remain high.
+Installed collector, then requested encrypted battery snapshot through production
+relay using existing paired identity without printing/storing credentials. Result
+ok,33ms snapshot age:395.1V,1.6A,19C,SOH100%,aux14.3V/97%,limit90,
+current limit67,form1/scheduledfalse,00:00-11:00,AC/DC0,BMS3,gun disconnected.
+No setting changed, no charging command sent. This proves data delivery, not
+physical limit/schedule execution on X. Charging power/ETA remain unverified
+with connector absent; do not invent remaining-time units or power direction.
+Tests cover units, midnight/noon schedule, invalid readings; C path unchanged.
+
+2026-11-28 X charging command fix, live confirmed:
+Agent logs showed two failures: charge settings not confirmed by fresh vehicle
+telemetry. Installed X reservecontrol SHA25696e1d6c511c9c1253de9ca3561770c1537f48e334b5895dba13c7fc2598d8a09
+contains suffixed tbox_*_0x7E_1 literals, while C uses unsuffixed names.
+Generic send_can_signal returnedi0 even for our incorrect unsuffixed names.
+Helper resolves exact NUL-delimited signal literals from the installed service,
+first unsuffixed then audited0x7E/channel1 suffix. Unknown signals fail before
+write; no success inferred from receipt. Same mapping used by busy check/cleanup.
+Installed vns-battery.py, backup under/data/vi-remote/backups/x-mpu-20261128/.
+Real installed helper test, gun disconnected: limit90->85 confirmed; schedule
+23:05-07:10 enabled confirmed; disabled confirmed; limit restored90 confirmed.
+Then restored original time00:00-11:00 and disabled, each fresh feedback confirmed.
+Final state matches original90%,schedulefalse,00:00-11:00. No MCU/ROM change.
+Direct production helper used; no claim this test traversed phone/server.
+Future charging at scheduled time still requires charger-connected verification.
+10 reserve tests pass including X/C namespace, missing symbol, timeout andcleanup.
+Shared payload checksum updated; both installers share this helper.
+
+2026-11-29 — Connector and displayed current:
+Collector now prefers bms_acChargeConnection / bms_dcChargeConnection (H97
+can-in.xml bits19/20, 0x114) over vcu_chargePortIsConnected. Any fresh connected
+BMS port is sufficient; both fresh disconnected ports override VCU. Legacy VCU
+fallback retained when the pair is unavailable. Charging remains gated by a
+physical connector, never inferred from pack-current sign (regeneration).
+X shared-state equivalents verified in work/tbox-virgin-x207-20261128/signal-map.txt
+lines268/269: bms_acChargeConnection_0x114_1 and bms_dcChargeConnection_0x114_1,
+both group1. Same precedence applied in x_state.py.
+Browser reverses batteryCurrent for display only: charge positive, discharge
+negative; zero remains zero and missing remains unknown. Raw telemetry untouched.
+Go collector suite, X state suite (13 tests), and battery-policy JS tests pass.
+No connected ADB device: real AC/DC plug-in/charging validation pending.
+Collector source changed; payload binary NOT rebuilt, installed or deployed.

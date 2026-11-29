@@ -5,7 +5,7 @@ import "fmt"
 // The remotecontrol/control_atoms.xml result predicates, not the generic
 // veh_common_stat defaults, define these OEM wire values. See README-telemetry.txt.
 func normalize(raw map[string]float64, times map[string]int64, out *sample, now int64) {
-	for _, key := range []string{"charging", "chargeComplete", "chargeConnected", "locked", "trunk", "sunroof", "windowFL", "windowFR", "windowRL", "windowRR", "power", "lights", "chargeScheduled", "chargeStart", "chargeEnd"} {
+	for _, key := range []string{"hvacTemperature", "charging", "chargeComplete", "chargeConnected", "locked", "trunk", "sunroof", "windowFL", "windowFR", "windowRL", "windowRR", "power", "lights", "chargeScheduled", "chargeStart", "chargeEnd"} {
 		delete(out.Values, key)
 		delete(out.FieldTimes, key)
 	}
@@ -20,16 +20,38 @@ func normalize(raw map[string]float64, times map[string]int64, out *sample, now 
 		out.Values[key] = value
 		out.FieldTimes[key] = at
 	}
-	// OEM H97 veh_common_stat.xml: raw charging states 1/2 map to
-	// charging in park/drive; 3/4/5 map to idle/full/error. 0/6/7 unknown.
-	if v, ok := get("bms_vehicleChargingSts"); ok && v >= 1 && v <= 5 {
-		if connected, valid := get("vcu_chargePortIsConnected"); valid && (connected == 0 || connected == 1) {
-			put("charging", connected == 1 && (v == 1 || v == 2), "bms_vehicleChargingSts", "vcu_chargePortIsConnected")
-			put("chargeComplete", connected == 1 && v == 4, "bms_vehicleChargingSts", "vcu_chargePortIsConnected")
+	// Prefer fresh remote setpoint, falling back to the actual driver setpoint.
+	for _, key := range []string{"AC_RemTemp_Sts", "ac_driverTempC"} {
+		if v, ok := get(key); ok && v >= 17.5 && v <= 32.5 {
+			put("hvacTemperature", v, key)
+			break
 		}
 	}
-	if v, ok := get("vcu_chargePortIsConnected"); ok && (v == 0 || v == 1) {
+	// Prefer the BMS's physical AC/DC connector flags over the generic VCU flag.
+	ac, acOK := get("bms_acChargeConnection")
+	dc, dcOK := get("bms_dcChargeConnection")
+	acOK = acOK && (ac == 0 || ac == 1)
+	dcOK = dcOK && (dc == 0 || dc == 1)
+	if acOK && ac == 1 {
+		put("chargeConnected", true, "bms_acChargeConnection")
+	} else if dcOK && dc == 1 {
+		put("chargeConnected", true, "bms_dcChargeConnection")
+	} else if acOK && dcOK {
+		put("chargeConnected", false, "bms_acChargeConnection", "bms_dcChargeConnection")
+	} else if v, ok := get("vcu_chargePortIsConnected"); ok && (v == 0 || v == 1) {
 		put("chargeConnected", v == 1, "vcu_chargePortIsConnected")
+	}
+	// Generic BMS energy flow includes regeneration: always require a connector.
+	if v, ok := get("bms_vehicleChargingSts"); ok && v >= 1 && v <= 5 {
+		if connected, valid := out.Values["chargeConnected"].(bool); valid {
+			put("charging", connected && (v == 1 || v == 2), "bms_vehicleChargingSts")
+			put("chargeComplete", connected && v == 4, "bms_vehicleChargingSts")
+			for _, key := range []string{"charging", "chargeComplete"} {
+				if out.FieldTimes["chargeConnected"] < out.FieldTimes[key] {
+					out.FieldTimes[key] = out.FieldTimes["chargeConnected"]
+				}
+			}
+		}
 	}
 	if v, ok := get("bcm_doorFLLockSts"); ok && (v == 0 || v == 1) {
 		put("locked", v == 0, "bcm_doorFLLockSts")

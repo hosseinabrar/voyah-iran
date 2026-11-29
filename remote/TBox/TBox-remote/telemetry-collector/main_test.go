@@ -139,3 +139,46 @@ func TestPartialWindowsAndRegeneration(t *testing.T) {
 		}
 	}
 }
+
+func TestClimateSetpointFallback(t *testing.T) {
+	s := sample{Values: map[string]any{}, FieldTimes: map[string]int64{}}
+	raw := map[string]float64{"ac_driverTempC": 22, "AC_RemTemp_Sts": 24}
+	times := map[string]int64{"ac_driverTempC": 100000, "AC_RemTemp_Sts": 1}
+	normalize(raw, times, &s, 100000)
+	if s.Values["hvacTemperature"] != float64(22) || s.FieldTimes["hvacTemperature"] != 100000 {
+		t.Fatal(s)
+	}
+	times["AC_RemTemp_Sts"] = 100000
+	normalize(raw, times, &s, 100000)
+	if s.Values["hvacTemperature"] != float64(24) {
+		t.Fatal(s)
+	}
+	normalize(raw, times, &s, 200000)
+	if _, ok := s.Values["hvacTemperature"]; ok {
+		t.Fatal("stale setpoint retained")
+	}
+}
+
+func TestBMSConnectorPrecedence(t *testing.T) {
+	for _, tc := range []struct {
+		ac, dc, vcu float64
+		connected   bool
+	}{
+		{1, 0, 0, true}, {0, 1, 0, true}, {0, 0, 1, false},
+	} {
+		raw := map[string]float64{"bms_acChargeConnection": tc.ac, "bms_dcChargeConnection": tc.dc, "vcu_chargePortIsConnected": tc.vcu, "bms_vehicleChargingSts": 2}
+		times := map[string]int64{}
+		for k := range raw {
+			times[k] = 1000
+		}
+		out := sample{Values: map[string]any{}, FieldTimes: map[string]int64{}}
+		normalize(raw, times, &out, 1000)
+		if out.Values["chargeConnected"] != tc.connected || out.Values["charging"] != tc.connected {
+			t.Fatal(tc, out)
+		}
+		normalize(raw, times, &out, 62000)
+		if _, ok := out.Values["chargeConnected"]; ok {
+			t.Fatal("stale connector retained")
+		}
+	}
+}

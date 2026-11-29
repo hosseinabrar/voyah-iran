@@ -15,6 +15,14 @@ battery = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(battery)
 
 class ReserveTests(unittest.TestCase):
+    def test_installed_x_and_c_signal_names(self):
+        for literal,expected in [(b'tbox_ChargeSetEnable','tbox_ChargeSetEnable'),
+                                 (b'tbox_ChargeSetEnable_0x7E_1','tbox_ChargeSetEnable_0x7E_1')]:
+            with patch.object(battery,'_charge_names',{literal}):
+                self.assertEqual(battery.charge_signal_name('tbox_ChargeSetEnable'),expected)
+        with patch.object(battery,'_charge_names',set()):
+            with self.assertRaises(RuntimeError):battery.charge_signal_name('tbox_ChargeSetEnable')
+
     def exercise(self, confirm=True, busy=False, write_error=False):
         clock = [1000.0]
         writes = []

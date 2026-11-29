@@ -20,6 +20,8 @@ export function batteryArtworkState(percent,charging){
  const cells=known?(percent===0?0:percent<26?1:percent<51?2:percent<76?3:4):0;
  return {cells,color:cells<=1&&known?'red':'green',known};
 }
+// OEM pack current is discharge-positive; the UI displays charge-positive.
+export function displayedBatteryCurrent(value){return Number.isFinite(value)?(value===0?0:-value):null}
 export function chargingPresentation(v,now=Date.now()){
  const disconnected=v.chargeConnected===false;
  const charging=v.chargeConnected===true&&v.charging===true;
@@ -61,7 +63,7 @@ export function setupBattery({getSnapshot,send,refresh,onExpired}){
   text('batteryPower',charging?n(val('chargePowerKW'),1)+' kW':waiting?'– kW':'');
   $('batteryEta').className=waiting?'yellow':'';
   text('batteryEta',state.eta);
-  for(const [id,key,unit,d] of [['packVoltage','batteryVoltage',' V',1],['packCurrent','batteryCurrent',' A',1],['packTemp','batteryTemperature','°C',0],['batteryHealth','batteryHealth','%',0],['auxVoltage','auxVoltage',' V',1],['auxSOC','auxSOC','%',0]])text(id,n(val(key),d)+unit);
+  for(const [id,key,unit,d] of [['packVoltage','batteryVoltage',' V',1],['packCurrent','batteryCurrent',' A',1],['packTemp','batteryTemperature','°C',0],['batteryHealth','batteryHealth','%',0],['auxVoltage','auxVoltage',' V',1],['auxSOC','auxSOC','%',0]])text(id,n(key==='batteryCurrent'?displayedBatteryCurrent(val(key)):val(key),d)+unit);
   if(!dirty&&!pending){const next=String(Number.isFinite(val('chargeLimit'))?val('chargeLimit'):80);if($('chargeLimitInput').value!==next)change($('chargeLimitInput'),()=>$('chargeLimitInput').value=next);text('chargeLimitValue',n(val('chargeLimit'))+'%')}
   $('chargeLimitInput').style.setProperty('--fill',`${Math.max(0,Math.min(100,(Number($('chargeLimitInput').value)-60)/40*100))}%`);
   const policy=batteryPolicy(snapshot,Date.now(),busy());

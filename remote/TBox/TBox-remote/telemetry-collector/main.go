@@ -160,6 +160,14 @@ func main() {
 			log.Fatal(e)
 		}
 		defer cmd.Process.Kill()
+		// Only the child may retain the slave: otherwise its early exit leaves
+		// Scan blocked forever and systemd cannot restart this collector.
+		slave.Close()
+		go func() {
+			err := cmd.Wait()
+			log.Printf("OEM monitor exited: %v", err)
+			master.Close()
+		}()
 		reader = master
 	}
 	scanner := bufio.NewScanner(reader)

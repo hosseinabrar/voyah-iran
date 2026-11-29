@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-const {batteryPolicy,batteryArtworkState,chargingPresentation}=await import('data:text/javascript;base64,'+Buffer.from((await readFile(new URL('../battery.js',import.meta.url),'utf8')).replace(/^import .*;\n/gm, '')).toString('base64'));
+const {batteryPolicy,batteryArtworkState,chargingPresentation,displayedBatteryCurrent}=await import('data:text/javascript;base64,'+Buffer.from((await readFile(new URL('../battery.js',import.meta.url),'utf8')).replace(/^import .*;\n/gm, '')).toString('base64'));
 const now=100000;
 const values={chargeAcState:0,chargeDcState:0,chargeBmsState:1,charging:false,chargeComplete:false,chargeConnected:false,chargeLimit:80,chargeScheduled:false,chargeLimitControl:true,chargeScheduleControl:true};
 const make=(extra={},age=0)=>({observedAt:now,values:{...values,...extra},fieldTimes:Object.fromEntries(Object.keys(values).map(k=>[k,now-age]))});
@@ -45,3 +45,8 @@ for(const k of ['chargeAcState','chargeDcState','chargeBmsState']){
  const s=make();s.fieldTimes[k]=now-30001;assert(batteryPolicy(s,now).schedule);
 }
 console.log('PASS 5120 OEM state combinations, connector-independent policy and stale/invalid raw states');
+
+assert.equal(displayedBatteryCurrent(-12.5),12.5);
+assert.equal(displayedBatteryCurrent(8),-8);
+assert.equal(displayedBatteryCurrent(0),0);
+assert.equal(displayedBatteryCurrent(null),null);
