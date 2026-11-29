@@ -29,7 +29,11 @@ entrypoints. Configuration checksums and gateway service state must remain
 unchanged. Failure restores replaced files and removes newly added files.
 The local snapshot is written only after successful verification. A dropped
 connection never marks it successful; the next run rescans the server.
-Backups remain under /root/vi-remote-delta-backup-*.
+Only one rollback slot is kept: /root/vi-remote-previous. Each changed release
+replaces that slot after archive validation and concurrency checks. restore.json
+records newly added files to delete on rollback; files/ holds replaced originals.
+No-change publications keep the slot untouched. Temporary extraction and uploaded
+archives are removed after the transaction. Never accumulate timestamped backups.
 Old/unmanaged assets are retained for clients still using the previous SW cache.
 
 No-change release: no upload or backup; validate inventory and HTTPS cache

@@ -75,7 +75,7 @@ def deploy(password):
                 sftp.close()
             print('Uploaded %d bytes in one delta' % data.getbuffer().nbytes, flush=True)
             result = remote(action='apply', manifest=manifest, expected=actual, archive=archive,
-                            backup='/root/vi-remote-delta-backup-' + stamp)
+                            backup='/root/vi-remote-previous')
         else:
             result = remote(action='verify', manifest=manifest)
         save_state(STATE, manifest)

@@ -42,7 +42,14 @@ def apply(web, manifest, expected, archive, backup, verify, guard):
             if snapshot(web, manifest) != expected:
                 raise RuntimeError('Server changed during upload; retry')
             before = guard()
-            backup.mkdir(parents=True, exist_ok=False)
+            # A single rollback slot: replace it only once validation has succeeded.
+            if backup.exists():
+                shutil.rmtree(backup)
+            backup.mkdir(parents=True)
+            (backup / 'restore.json').write_text(json.dumps({
+                'added': [n for n in changed if expected.get(n) is None],
+                'previous': expected,
+            }))
             committed = []
             try:
                 # Cache inventory and service worker are published after their assets.

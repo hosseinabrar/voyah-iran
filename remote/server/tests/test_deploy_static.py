@@ -25,6 +25,15 @@ class DeltaTests(unittest.TestCase):
     def run_apply(self, verify=lambda names: None):
         return apply(self.web, self.manifest, self.expected, self.archive,
                      self.root/'backup', verify, lambda: ['active','same-config'])
+    def test_single_backup_slot_replaces_older_release(self):
+        backup=self.root/'backup'
+        backup.mkdir()
+        (backup/'obsolete').write_text('older backup')
+        self.run_apply()
+        self.assertFalse((backup/'obsolete').exists())
+        self.assertEqual(json.loads((backup/'restore.json').read_text())['added'],['new.js'])
+        self.assertEqual((backup/'files/changed.js').read_bytes(),b'old')
+        self.assertFalse(list(self.root.glob('.web-deploy-stage-*')))
     def test_delta_and_worker_last(self):
         untouched = (self.web/'unchanged.js').stat().st_mtime_ns
         changed = self.run_apply()
