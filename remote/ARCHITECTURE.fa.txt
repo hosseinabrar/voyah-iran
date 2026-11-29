@@ -710,3 +710,79 @@ commit. All7 web files verified through server and public HTTPS. Backup:
 ترکیبی دور چند کنترل هم‌زمان کادر می‌کشید؛ مشکل فوکوس لمس نبود. aria-busy
 حفظ می‌شود، اما نمایش انتظار/نتیجه فقط در اعلان عمومی بالای صفحه است.
 فوکوس مخصوص کیبورد در interaction.css همچنان برای دسترس‌پذیری حفظ شده است.
+
+2026-11-29 — responsive climate/cards polish:
+Shared --card-unit derives from capped content width/369. Cabin preserves369:160;
+shortcuts preserve339:280 on home/climate/security. Climate geometry scales with
+width; canvases preserve intrinsic ratios. Battery artwork and map use aspect
+ratios; text/message cards retain intrinsic content height and scroll behavior.
+Schedule placeholder conflict fixed: panel [hidden] excludes .seat-schedule,
+whose visibility:hidden retains its width. No movement of four seat controls
+between scheduled/unscheduled, in C and X. Tests climate-responsive.cjs passed
+393x852 and430x932 with no horizontal overflow or shortcut/tab overlap.
+Screenshots/mockups: ../work/remote-responsive-20261129/. Browser fixtures, not
+physical iPhone tests. No server deployment or vehicle command in this change.
+
+2026-11-29 correction: climate shortcuts dock8.5px above tabs (not centered
+in remaining space). X timer/schedule cards remain visible. X plans encode heat
+0/1 plus seat settings, without a fake temperature; temperature plans remain C.
+Scheduled heat/cool selection belongs to the existing cabin buttons, never the
+time picker. While scheduled, button changes save a debounced draft, no actuator
+request. Native X recipes support900:1 for one-touch+front heat,900:8 suspend heat,
+900:9 stop cool/heat/front heat. Unknown X seat ventilation remains guarded.
+Scheduler persistence/RTC/duration lifecycle reused unchanged. Go climate tests,
+24native tests, X browser draft/no-immediate-send and C/X responsive tests pass.
+Source/payload helper updated, no agent release build/device install/deploy yet;
+physical timed wake/start/stop on X remains unverified.
+
+2026-11-29 X seat refinement: ventilation controls hidden entirely only in X.
+Heat+reserved schedule slots form a centered pair beneath each seat cushion.
+Hidden schedule stays in flow, so heat position remains unchanged. C retains
+three slots. Responsive browser checks both sizes, visibility, fixed positions,
+and captures both seats scheduled/unscheduled. No deployment performed.
+Evidence: ../work/remote-x-seat-layout-20261129/.
+
+2026-11-29: owner refinement, X seat control pairs move15 CSSpx inward
+(left +15,right -15), including reserved schedule slots; C unchanged.
+Responsive/stable-position checks pass; unscheduled render in
+../work/remote-x-seat-inset-20261129/x-pro-phone.png. Not deployed.
+
+2026-11-29: final X seat offset refined5px outward: left+10/right-10 CSSpx
+relative to centered pairs. Reserved schedule slots move with heat controls.
+
+2026-11-29 — عمر لایه‌های crossfade هنگام تعویض تب:
+- motion.js لایهٔ موقت را به زنجیرهٔ والدهای مبدأ وابسته نگه می‌دارد؛
+  app.js پیش از تعویض تب یا خروج از vehicle آن را هم‌زمان حذف می‌کند.
+- پاسخ دیررس برای عنصر زیر والد hidden انیمیشن قابل‌نمایش نمی‌سازد.
+  hidden فرزندان در کپی انیمیشن نیز حفظ می‌شود.
+- تست مرورگر motion-page-lifecycle.cjs: پاک‌شدن فوری، پاسخ دیررس، ورود دوباره
+  و حذف مبدأ پیش از پایان انیمیشن. تأیید روی مرورگر دسکتاپ؛ بررسی Safari واقعی
+  پس از انتشار باقی است. این اصلاح به‌تنهایی منتشر نشده است.
+
+2026-11-29 — تشخیص گان با سیگنال‌های مستقل AC/DC باتری مقدم بر VCU است؛
+جزئیات و تست‌ها در README-battery.txt. علامت جریان فقط در نمایش معکوس شد
+(شارژ مثبت، مصرف منفی)؛ قرارداد خام تی‌باکس تغییر نکرد.
+
+2026-11-29 — اصلاح خواستهٔ دکمهٔ روشن کردن صفحهٔ خودرو:
+فرمان همان ورود بدون کلید56:0 تست‌شده در صفحهٔ کنترل سابق است، نه برق1:241.
+تأیید قرمز با تأخیر10ثانیه حفظ شد. availability تی‌باکس از شروط همین فرمان
+استفاده می‌کند. جزئیات و محدودیت پروفایل X در SECURITY.txt ثبت شد.
+
+2026-11-29 — صندوق پیام‌ها:
+توضیح نگهداری یک‌ماهه ابتدای inbox زیر تب‌ها قرار دارد. صفحه‌بندی مشترک
+خاکستری با فلش‌های < و > و شماره فارسی جاری/کل وسط‌چین است؛ برای صفر تا50
+پیام کل نوار مخفی، ابتدا فقط بعدی و انتها فقط قبلی نمایش داده می‌شود.
+تعداد هر صفحه50 و بستهٔ انتقال20 حفظ شد. پاسخ Store.Query(list) اکنون total
+پس از prune دارد؛ برای عامل قدیمی وب‌اپ با شمردن batchهای باقی‌مانده تعداد
+واقعی را محاسبه می‌کند (در عامل جدید درخواست اضافی لازم نیست).
+تست مرورگر120 پیام و مرزهای0/1/50/51 با پاسخ جدید و قدیمی پاس شد؛ تست Go
+internal/sms پاس شد. این تغییر منتشر یا روی تی‌باکس نصب نشده است.
+
+2026-11-29 — آماده‌سازی انتشار و کامیت‌های موضوعی:
+شبکه/DNS، مسیر فرمان X/C و ورود بدون کلید، باتری، چیدمان تهویه، عمر انیمیشن،
+پیام‌ها و GPS در کامیت‌های جدا ثبت شدند. go test ./...، همه12 فایل تست native،
+تست‌های مرورگر keyless/messages/motion/climate-responsive و battery-policy پاس شدند.
+build-telemetry.py بسته‌های عامل/collector، نصب‌کننده‌های macOS ARM/Intel و
+Windows را ساخت؛ صحت تمام هش‌های payload بررسی شد. تست اجرای نصب‌کننده
+روی Windows انجام نشده و هیچ نصب تی‌باکسی در این انتشار انجام نشده است.
+شناسهٔ وب ساخته‌شده: vi-remote-static-77168762861ac07e67e9.
