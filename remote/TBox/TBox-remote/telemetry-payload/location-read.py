@@ -10,8 +10,12 @@ import struct
 import sys
 import time
 
-# Stock C 2.2.1 and installed VT/C 2.2.2 share this exact library/ABI.
-KNOWN = {'9a876f8a7fd957b87575a2866ba76ee35aed90980a9cd4aba09584df533dde3b': 2536}
+# Exact audited library ABIs. X has a larger satellite section; the location
+# prefix offsets are verified against its native NMEA parser and getter.
+KNOWN = {
+    '9a876f8a7fd957b87575a2866ba76ee35aed90980a9cd4aba09584df533dde3b': 2536,
+    'c4c1aa8a816f62a4a37294500d3d9e7f487c72ef015f183916ef0bd304d70ec4': 3312,
+}
 
 def parse(raw, now):
     flags, stamp = struct.unpack_from('<Qq', raw, 0)
