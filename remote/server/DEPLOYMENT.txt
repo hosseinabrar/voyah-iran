@@ -12,7 +12,29 @@ Keychain entry, not a portable secret; do not put the password in Git or artifac
 
 PWA-only publication: prepare-web-cache.py, stage client/vi-remote under
 server/dist/vi-remote excluding artwork/tests/README*, then deploy-static.py.
-The publisher backs up changed files, verifies transfer and HTTPS hashes, preserves
-service/config checksums, and rolls back changed files on failure. For an isolated
-UI commit, FILES may be limited to changed web paths plus precache.js and sw.js last.
-Verify public HTTPS hashes after completion. Do not deploy gateway/TBox for UI edits.
+The publisher computes SHA-256 manifests and inspects actual remote file hashes
+in one SSH request. Only changed/missing files are compressed into a single
+delta archive and uploaded. Unchanged artwork/fonts are never re-uploaded.
+The verified release snapshot is saved atomically outside Git at:
+  <Voyah parent>/work/remote-deploy/last-success.json
+This cache contains hashes/host/time only, never credentials. It reports changes
+since the last success; actual server hashes remain authoritative against drift,
+another laptop, interrupted publication, or a missing/stale local cache.
+
+The remote transaction validates the archive before mutation, takes an exclusive
+deployment lock, checks the server still matches the inspected inventory, backs
+up only replaced files, and publishes precache.js/sw.js after assets.
+It verifies all on-server hashes and HTTPS hashes of changed files plus cache
+entrypoints. Configuration checksums and gateway service state must remain
+unchanged. Failure restores replaced files and removes newly added files.
+The local snapshot is written only after successful verification. A dropped
+connection never marks it successful; the next run rescans the server.
+Backups remain under /root/vi-remote-delta-backup-*.
+Old/unmanaged assets are retained for clients still using the previous SW cache.
+
+No-change release: no upload or backup; validate inventory and HTTPS cache
+entrypoints, then refresh local verification time.
+2026-11-29 live no-change test: 0/170 files uploaded, completed in2.2 seconds.
+Five isolated transaction tests cover delta-only writes, unchanged mtimes,
+corrupt archives, concurrent edits, HTTPS rollback and retained old assets.
+Do not deploy gateway/TBox for UI edits.

@@ -1,54 +1,92 @@
-"""Publish the verified PWA only; preserve gateway, credentials and subscriptions."""
+"""Incremental PWA-only deployment; one hash scan and one compressed delta upload."""
 from pathlib import Path
-import datetime,getpass,hashlib,paramiko,shlex
-ROOT=Path(__file__).resolve().parent
-# Deploy the complete built app inventory, including optimized artwork/fonts.
-WEB=ROOT/'dist/vi-remote'
-FILES=sorted(p.relative_to(WEB).as_posix() for p in WEB.rglob('*') if p.is_file() and p.name not in ('sw.js','precache.js'))+['precache.js','sw.js']
+import datetime, getpass, hashlib, io, json, os, shlex, subprocess, sys, tarfile, time, uuid
+import paramiko
+
+ROOT = Path(__file__).resolve().parent
+WEB = ROOT / 'dist/vi-remote'
+HOST = '193.242.125.144'
+REMOTE_WEB = '/opt/voyah-remote/vi-remote'
+# Portable project-local state, outside Git; never store credentials here.
+STATE = ROOT.parents[2] / 'work/remote-deploy/last-success.json'
+
+def inventory(web):
+    result = {p.relative_to(web).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+              for p in sorted(web.rglob('*')) if p.is_file()}
+    if not {'index.html', 'precache.js', 'sw.js'} <= result.keys():
+        raise ValueError('Incomplete web build')
+    return result
+
+def bundle(web, names):
+    data = io.BytesIO()
+    with tarfile.open(fileobj=data, mode='w:gz') as archive:
+        for name in names:
+            archive.add(web / name, arcname=name, recursive=False)
+    data.seek(0)
+    return data
+
+def save_state(path, manifest):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    state = {'host': HOST, 'web': REMOTE_WEB, 'verifiedAt': datetime.datetime.now(datetime.timezone.utc).isoformat(), 'files': manifest}
+    temp = path.with_suffix('.new')
+    temp.write_text(json.dumps(state, ensure_ascii=False, indent=2) + '\n')
+    os.replace(temp, path)
+
 def deploy(password):
- client=paramiko.SSHClient();client.load_system_host_keys()
- client.connect('193.242.125.144',username='root',password=password,timeout=15,allow_agent=False,look_for_keys=False)
- client.get_transport().set_keepalive(15)
- def run(command):
-  stdin,out,err=client.exec_command(command,timeout=30)
-  try:
-   stdout=out.read().decode();stderr=err.read().decode();status=out.channel.recv_exit_status()
-   if status:raise RuntimeError(stderr or stdout)
-   return stdout
-  finally:
-   stdin.close();out.close();err.close();out.channel.close()
- web='/opt/voyah-remote/vi-remote'
- backup='/root/vi-remote-sms-web-backup-'+datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d-%H%M%S')
- before=run('systemctl is-active voyah-remote.service; sha256sum /etc/voyah-remote/credentials.json /etc/nginx/sites-available/voyah-remote /etc/nginx/sites-available/voyah-iran')
- run('mkdir -m 700 '+shlex.quote(backup))
- sftp=client.open_sftp();changed=[];existing=[]
- try:
-  for name in FILES:
-   target=web+'/'+name;source=ROOT/'dist/vi-remote'/name
-   if not source.is_file():raise RuntimeError('Missing built asset '+name)
-   run('mkdir -p '+shlex.quote(str(Path(target).parent)))
-   try:sftp.stat(target);present=True
-   except FileNotFoundError:present=False
-   except IOError as e:
-    if e.errno==2:present=False
-    else:raise
-   if present:
-    run('mkdir -p '+shlex.quote(str(Path(backup+'/'+name).parent))+' && cp -p '+shlex.quote(target)+' '+shlex.quote(backup+'/'+name));existing.append(name)
-   sftp.put(str(source),target+'.new');sftp.chmod(target+'.new',0o644)
-   expected=hashlib.sha256(source.read_bytes()).hexdigest()
-   if run('sha256sum '+shlex.quote(target+'.new')).split()[0]!=expected:raise RuntimeError('Transfer mismatch: '+name)
-   run('mv '+shlex.quote(target+'.new')+' '+shlex.quote(target));changed.append(name)
-  after=run('systemctl is-active voyah-remote.service; sha256sum /etc/voyah-remote/credentials.json /etc/nginx/sites-available/voyah-remote /etc/nginx/sites-available/voyah-iran')
-  if before!=after:raise RuntimeError('Unrelated service/config changed')
-  for name in FILES:
-   h=run('curl --resolve remote.voyah-iran.ir:443:127.0.0.1 -fsS '+shlex.quote('https://remote.voyah-iran.ir/'+name)+' | sha256sum').split()[0]
-   if h!=hashlib.sha256((ROOT/'dist/vi-remote'/name).read_bytes()).hexdigest():raise RuntimeError('HTTPS asset mismatch '+name)
-  print('DONE: PWA files published and verified over HTTPS. Backup: '+backup)
- except Exception:
-  for name in reversed(changed):
-   target=web+'/'+name
-   if name in existing:run('cp -p '+shlex.quote(backup+'/'+name)+' '+shlex.quote(target))
-   else:run('rm -f '+shlex.quote(target))
-  raise
- finally:sftp.close();client.close()
-if __name__=='__main__':deploy(getpass.getpass('SSH password: '))
+    started = time.monotonic()
+    manifest = inventory(WEB)
+    try:
+        saved = json.loads(STATE.read_text())
+        previous = saved['files'] if saved.get('host') == HOST and saved.get('web') == REMOTE_WEB else {}
+    except (OSError, ValueError, KeyError):
+        previous = {}
+    local_changes = sum(previous.get(n) != h for n, h in manifest.items())
+    print('Local changes since verified release: %d' % local_changes, flush=True)
+    client = paramiko.SSHClient()
+    client.load_system_host_keys()
+    client.connect(HOST, username='root', password=password, timeout=15, allow_agent=False, look_for_keys=False)
+    client.get_transport().set_keepalive(10)
+    source = (ROOT / 'deploy_static_remote.py').read_text()
+    def remote(**q):
+        script = source + '\nprint(json.dumps(main(' + repr(q) + ')))'
+        stdin, out, err = client.exec_command('python3 -c ' + shlex.quote(script), timeout=180)
+        try:
+            stdout, stderr = out.read().decode(), err.read().decode()
+            if out.channel.recv_exit_status():
+                raise RuntimeError(stderr or stdout)
+            return json.loads(stdout)
+        finally:
+            stdin.close(); out.close(); err.close(); out.channel.close()
+    try:
+        # Actual remote hashes protect against stale local cache, failed releases,
+        # manual server edits, and publication from another laptop.
+        actual = remote(action='inspect', manifest=manifest)
+        changed = [n for n, h in manifest.items() if actual.get(n) != h]
+        print('Changed: %d/%d files' % (len(changed), len(manifest)), flush=True)
+        if changed:
+            stamp = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d-%H%M%S') + '-' + uuid.uuid4().hex[:8]
+            archive = '/root/vi-remote-delta-' + stamp + '.tgz'
+            data = bundle(WEB, changed)
+            sftp = client.open_sftp()
+            try:
+                sftp.putfo(data, archive)
+                sftp.chmod(archive, 0o600)
+            finally:
+                sftp.close()
+            print('Uploaded %d bytes in one delta' % data.getbuffer().nbytes, flush=True)
+            result = remote(action='apply', manifest=manifest, expected=actual, archive=archive,
+                            backup='/root/vi-remote-delta-backup-' + stamp)
+        else:
+            result = remote(action='verify', manifest=manifest)
+        save_state(STATE, manifest)
+        print('DONE: %d files changed; %.1fs; backup: %s' %
+              (len(changed), time.monotonic()-started, result['backup']), flush=True)
+        return result
+    finally:
+        client.close()
+
+if __name__ == '__main__':
+    saved = subprocess.run(['security', 'find-generic-password', '-a', 'root',
+        '-s', 'voyah-remote-ssh-' + HOST, '-w'], capture_output=True, text=True) if sys.platform == 'darwin' else None
+    password = saved.stdout.rstrip('\n') if saved and saved.returncode == 0 else getpass.getpass('SSH password: ')
+    deploy(password)
