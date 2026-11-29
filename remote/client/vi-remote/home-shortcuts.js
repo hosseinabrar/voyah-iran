@@ -25,7 +25,7 @@ export function shortcutStates(v={}){
  return [
  [v.locked===false?'lock-closed':'lock-open',v.locked===false?'قفل کردن':'باز کردن',v.locked===false?'10:1':'10:0',['locked']],
  ['hazard','فلاشر','5:1',[]],['find','بوق و فلاشر','1:2',[]],
- ['power','روشن کردن','1:241',[]],
+ ['power','روشن کردن','56:0',[]],
  [v.trunk===true?'trunk-closed':'trunk-open',v.trunk===true?'بستن صندوق':'باز کردن صندوق',v.trunk===true?'11:0':'11:1',['trunk']],
  [windowsOpen?'windows-closed':'windows-vent',windowsOpen?'بستن شیشه‌ها':'تهویه شیشه‌ها',windowsOpen?'8:0':'8:2',['windowFL','windowFR','windowRL','windowRR']],
  [roofOpen?'sunroof-closed':'sunroof-vent',roofOpen?'بستن سانروف':'تهویه سانروف',roofOpen?'9:0':'9:2',['sunroof']],

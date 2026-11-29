@@ -37,7 +37,7 @@ func (s *service) pageSnapshot(page string) *t.Snapshot {
 	for k := range snap.Values {
 		keep := batteryFields[k]
 		if page == "climate" {
-			keep = strings.Contains(" battery windowFL windowFR windowRL windowRR sunroof hvacOn hvacCool hvacTemperature hvacDefrost driverHeat driverVent passengerHeat passengerVent cabin outside ", " "+k+" ")
+			keep = strings.Contains(" battery windowFL windowFR windowRL windowRR sunroof climateMode hvacHeat hvacOn hvacCool hvacTemperature hvacDefrost driverHeat driverVent passengerHeat passengerVent cabin outside ", " "+k+" ")
 		}
 		if page == "vehicle" {
 			keep = !batteryFields[k] || k == "battery" || k == "charging" || k == "chargeConnected" || k == "chargeComplete" || k == "chargeWaiting" || k == "chargeFlap" || k == "chargeScheduled" || k == "chargeStart"

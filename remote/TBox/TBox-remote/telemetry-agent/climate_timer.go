@@ -12,7 +12,11 @@ func validClimatePlan(p map[string]float64) bool {
 		return false
 	}
 	temperature, ok := p["temperature"]
-	if !ok || temperature < 17.5 || temperature > 32.5 || temperature*2 != float64(int(temperature*2)) {
+	if heat, x := p["heat"]; x {
+		if ok || (heat != 0 && heat != 1) || p["driverVent"] != 0 || p["passengerVent"] != 0 {
+			return false
+		}
+	} else if !ok || temperature < 17.5 || temperature > 32.5 || temperature*2 != float64(int(temperature*2)) {
 		return false
 	}
 	for _, k := range climateSeatKeys {

@@ -178,3 +178,23 @@ func TestClimateActivationClassification(tst *testing.T) {
 		}
 	}
 }
+
+func TestXClimateSchedulePlan(tt *testing.T) {
+	p := map[string]float64{"heat": 1, "driverHeat": 3, "driverVent": 0, "passengerHeat": 1, "passengerVent": 0}
+	if !validClimatePlan(p) || !validClimateRequest(t.Request{Command: "900:1", Parameters: p}) {
+		tt.Fatal("X plan rejected")
+	}
+	p["heat"] = 0
+	if !validClimatePlan(p) {
+		tt.Fatal("X cooling rejected")
+	}
+	p["driverVent"] = 1
+	if validClimatePlan(p) {
+		tt.Fatal("unsupported X vent accepted")
+	}
+	p["driverVent"] = 0
+	p["temperature"] = 24
+	if validClimatePlan(p) {
+		tt.Fatal("ambiguous plan accepted")
+	}
+}

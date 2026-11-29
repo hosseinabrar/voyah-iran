@@ -1,7 +1,7 @@
 import {openDialog,closeDialog} from './motion.js';
 // Confirmation is local UI only. No command is sent by opening or dismissing it.
 const confirmations={
- '1:241':{title:'اخطار',message:'با اجرای این فرمان درب‌های خودرو باز و خودرو به حالت آماده برای رانندگی در می‌آید.',delay:10,danger:true},
+ '56:0':{title:'اخطار',message:'با اجرای این فرمان درب‌های خودرو باز و خودرو به حالت آماده برای رانندگی در می‌آید.',delay:10,danger:true},
  '11:1':{title:'باز کردن صندوق عقب',message:'لطفا از فضای کافی در پشت خودرو برای باز شدن صندوق عقب اطمینان حاصل کنید.',delay:0,icon:'trunk-open'},
  '10:0':{title:'بازکردن قفل مرکزی',message:'با اجرای این فرمان درب‌های خودرو باز می‌شود. لطفا ملاحظات امنیتی را داشته باشید.',delay:5,icon:'lock-open'}
 };

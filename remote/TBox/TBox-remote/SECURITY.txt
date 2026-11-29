@@ -681,3 +681,282 @@ return an unrelated latest file. OEM HU storage API alone doesn't prove remote
 photo location. Deferred by owner; not implemented or validated.
 
 2026-11-26 installed command regression: climate_commands.py was packaged/transferred but omitted from install.sh copy loop. control_engine imports it unconditionally, so on a clean upgrade availability/commands fail (ImportError mapped to failed). Added module to shared macOS/Windows install copy set and on-device import preflight before service startup. test_installed_command_modules.py tests actual copy set in isolation; home availability rules and browser climate rules pass. No vehicle connected; repaired package requires rerunning install_mac.command. No OEM condition removed. Climate window/roof shortcuts now show request/job progress and poll result instead of silently accepting requests.
+
+2026-11-28 live original X2.0.7: added missing factory /mnt/hirain_app/etc/remotecontrol discovery path in shared control_engine.py; exact hashes resolve Original-X. Window8:1 remains blocked by compiled signal_unavailable, not BCM rejection. No CAN snapshot from OEM monitor during this test. No actuator frames sent. See docs/tbox-x207-radio-and-virgin-test-20261128.fa.txt for evidence and remaining work.
+
+2026-11-28 X trace follow-up: manual passenger window open/close verified fresh changes via OEM suffixed signal API despite silent raw CAN monitor. One guarded diagnostic vnsRemoteControl request17121 reached MCU, receipt0/0, then No random; window unchanged. Not an end-to-end app success. Full trace and static MCU-to-TX-register boundary: docs/tbox-x207-command-trace-20261128.fa.txt. Do not patch payload based on the MCU log: reference formatter repeats one byte and omits the last.
+
+2026-11-28 X207 follow-up: request25770 native authenticated window probe again
+received MCU receipt then No random, with no passenger-window movement. Shared
+challenge getter remained allFF (not a valid fresh challenge); BCM forbidden0
+alone is not a complete precondition check. Reference MCU TX/RX gate comparison
+isolates PDUmode2 as RX-enabled/TX-disabled, mode3 as both enabled, but live mode
+was NOT read. Read-only CAN-channel queries0/1 had no observed MCU response.
+Reference0x41 receive path populates shared buffer0803e050; no link to auth flag
+080290aa was found on that audited path. This is not proof of all indirect paths
+or a live firmware identity. No TX gate/auth/key/firmware modification made.
+Full evidence and remaining measurement limits: docs/tbox-x207-command-trace-20261128.fa.txt.
+
+2026-11-28 OWNER-AUTHORIZED X MPU authentication diagnostic SUCCEEDED:
+Native vnsSendCanData0x58 -> fresh ByteArray challenge within200ms -> response0x48
+computed with live same-device F1A0 -> passenger window status2/0percent through
+intermediate5/5..83percent to1/100percent. No MCU flash, auth bypass, key write,
+whitelist or TX-gate patch. Original03/06 route remains failing;03/01 succeeded.
+Math validated against reference MCU Thumb with128 synthetic vectors. Wake locks
+bounded25s and released. Fixed-command diagnostic only, NOT production integration.
+Private scripts/logs/manifest under ../work/tbox-virgin-x207-20261128/; never package
+keys/logs. Production must use typed DID callback, serialized fresh auth transactions
+and existing replay/deadline/vehicle safety guards. Full report in
+ docs/tbox-x207-command-trace-20261128.fa.txt.
+
+2026-11-28 MPU adapter implementation / typed DID fix:
+Original-X public callback event43 has DID record at package+0x228, NOT+0x350.
+The latter is session-relative decoder storage; callback package starts at session
++0x128 (handleRecvMCURawMsg). Live read-only test: success1,error0,DIDF1A0,
+ByteArray16; no key/challenge output, zero CAN sends. Corrected production source
+was verified again without diagnostic prints. Never copy decoder offsets directly.
+C still invokes execute(send) using existing vnsRemoteControl; only hash-matched X
+uses Transport with a monotonic deadline. New module installed by shared install.sh.
+Eight deterministic auth failure/success tests pass, plus parameter, VT-C availability
+and installer dependency closure checks. This is not a physical C regression test.
+IMPORTANT: full staged production execute(window8:1) still returns
+profile_unavailable BEFORE transmission. Original-X OEM XML signal mismatch and
+silent raw collector remain unresolved; no successful app-to-window claim.
+Only scratch staged files tested on device; installed command backend not replaced.
+Do not enable X commands by removing unsupported/freshness guards. Need an audited
+X receive adapter and explicit XML-to-generated-signal mapping before deployment.
+
+2026-11-28 UPDATE: installed X window command integration succeeded.
+Supersedes earlier staged-only/profile_unavailable report above. Explicit Original-X
+aliases compile win_open/close/vent to0x58 byte6 FF/AA/55; C,VT-C,Russian-X plans
+are byte-for-byte equivalent as parsed objects to HEAD. MCU unchanged.
+Production control_engine executes normally with the same command lock, deadline,
+OEM condition ordering, stationary/READY guards and readback result conditions.
+Only X injects x_state.State as its receive adapter; C keeps snapshot.json/raw CAN.
+X freshness is GROUP freshness witnessed by changes in VCU111 counter(group3)
+and BMS114/3A4 counters(group1). First read and unchanged caches are not fresh;
+no change for2s fails closed. This is NOT independent per-original-CAN-frame age.
+Each read brackets fields with marker reads and rejects torn group snapshots.
+Window state0 was observed with driver position40percent: valid partial state,
+not a universal missing-data sentinel. Percent outside0..100 still rejected.
+X collector emits only verified window and power UI fields, no fabricated battery,
+locks,roof or climate data. Other X commands/telemetry are NOT fully certified.
+run-service selects this receive adapter only for the exact known X libvns hash;
+the native helper also checks libhcore and generated signal group identities.
+Installed files backed up at /data/vi-remote/backups/x-mpu-20261128 before copying.
+Collector restarted. Native installed entrypoint /data/vi-remote/bin/vns-control
+received command8:1 and returned confirmed/Original-X/win_open. Earlier staged
+production-engine test also confirmed; owner explicitly verified all4windows moved.
+No bypassed engine, synthetic snapshot, native receipt-only success or MCU flash.
+6 freshness/schema tests +8 auth tests +5 parameter tests +C availability and
+installer closure checks pass. No physical C regression or all-command X claim.
+
+2026-11-28 tailgate integration: installed helper command11:1 confirmed and owner
+confirmed actual opening. Owner requested closing;11:0 returned confirmed.
+Added37 group1/3 control signals from live hirain_common_signal_get_offset_by_name,
+explicit X aliases for locks/roof/turn lamps/front seats and front HVAC. No invented
+rear-HVAC equivalence. X collector now exposes trunk/lock/roof as well as windows.
+BCMfailCode255 is not exposed as a real error (observed with successful movement).
+Important remaining firmware limit from reference MCU SHA c1ed2d90a3e35e3b7ccf023b5d68bc3ccac209969040a42c25953708395a79b2:
+03/06 handler100426e6 queues ONLY58/A8, even with auth=false; success receipt can
+still be returned for other IDs. Direct03/01 uses1004234c and table1007e8dc:
+48 enabled1,58 enabled1,A8 enabled1,7E enabled0,4FE enabled0,3F7 enabled0.
+68 (X front ventilation) and91 (C parameterized HVAC) absent. Do not enable these
+IDs in MPU allowlist and claim they work. Full PWA parity remains unresolved:
+needs another audited transport/firmware capability, plus freshness for group0 SOC.
+C/VT-C/Russian-X plans unchanged in regression comparison. MCU untouched.
+
+2026-11-28 — X2.0.7 local DNS and phone pairing repair:
+Observed on the connected virgin-X unit after antenna enablement: /etc/resolv.conf
+pointed to127.0.1.1; ql_dnsmasq was running and its configuration named
+/tmp/ql_lan_resolv.conf, but that upstream file did not exist. Headunit DNS DNAT
+was present, so headunit Internet did not prove local TBox DNS. Agent repeatedly
+logged Remote stream unavailable; phone QR scan showed generic command failure.
+Subscription was active, invitation valid, clock matched host; no credentials reset.
+Read DNS from the active owned PDP using AT+CGCONTRDP (read-only), verified name
+resolution directly, restored the missing resolver upstream file, and confirmed
+agent TCP443 connection. Owner rescanned a fresh QR and paired successfully;
+state.json then contained1 device. Never document this as all X firmware lacking DNS.
+Permanent shared antenna connect.sh fallback now fills only missing/empty upstream
+files or files marked as ours, only when factory dnsmasq config uses that exact path.
+Uses negotiated carrier DNS, no fixed carrier/server IP, preserves factory files.
+Both host_mac.sh and host_win.ps1 deploy the same payload; SHA256SUMS refreshed.
+Installed live connect.sh patched while preserving its pre-existing SMS changes;
+backup: /data/vi-remote/backups/x-mpu-20261128/connect-before-dns.sh.
+Shell syntax validated. Live pairing verified; cold-boot and Windows runtime pending.
+
+2026-11-28 POST-REBOOT ANTENNA REGRESSION CAUSED BY VI REMOTE:
+Owner reports repeated successful reboots before our installation; first reboot
+after installation lost antenna. Confirmed root cause (not DNS/quota): SMS hooks
+inserted into antenna connect.sh/rollback.sh invoked /usr/bin/python directly.
+Virgin X factory Python lacks json; ImportError aborted setup. after-stop.sh
+then removed enabled/ready and attempted rollback, so subsequent boot skipped
+antenna entirely. CFUN4, CEREG0,0, no mobile default route.
+Observed hrild hash f4ce52c96f78e8790753da5f5ab6519ace823698fdeeb6ee8c1bddb56233e1d0
+is OUR SMS+signal overlay, not a new incompatible factory binary: disassembly
+confirms SignalManage+SmsService+VoiceService wrapper. No vendor replacement
+needed; sms-runtime restore handles overlay before antenna hash guards.
+Fix: hooks call /data/vi-remote/bin/python-runtime, which selects verified full
+factory Python or bundled Python. Existing marked hooks are migrated too, not
+skipped. Preserve customization/backups and update installed manifest.
+Applied to shared antenna connect/rollback and SMS hook generator; Windows/Mac
+both deploy these shared sources. Enabled marker restored, bootstrap succeeded:
+radio/network/routing/signal/SMS ready, service active, DNS correct, phone requests
+again visible in agent log. No MCU/modem flash. Separate pre-reboot universal
+HTTP/TLS resets are not proven caused by this startup bug; owner bought data.
+5 SMS regression tests pass, including legacy migration/idempotency/custom DNS
+preservation; shell checks pass. Full second reboot after fix NOT yet tested.
+
+2026-11-28 X climate-page audit:
+Missing hvacTemperature was collector omission, not CSS/wheel. Verified native
+ac_driverTempC_0x3B6_1 group1/offset408 raw16; X XML factor0.5/offset15.5
+=>23.5C. Added this actual driver setpoint (not VT remote echo) plus verified
+BCM_GlassHeatSta_0x3C1_1 group1/offset131 boolean feedback. Installed collector.
+Encrypted production climate snapshot returnedok: hvacOntrue,temp23.5,coolfalse,
+defrostfalse, four seat levels0,cabin26.5,outside16.5,windows/roof andbattery.
+12 state tests pass. No climate actuator command sent during this audit.
+IMPORTANT unresolved execution: climate_commands.command returnsNone for ALL
+non-VT-C profiles, including Original-X900:0/1/2/4/6/11/21/31/41 checked.
+UI routes independent controls into900 namespace; existing legacy one-touch
+recipes do not make these independent UI commands work automatically.
+Timer/appointment activation and stop depend on these same unsupported recipes.
+X has ac_start/stop,cool/heat,front seat heat0x58 atoms, but no ac_ctrl dynamic
+VT0x91 recipe; X vent atoms currently onlyoff/level2 using0x68, which audited
+MCU transport does not support through the existing authorized58/A8 route.
+Do not remove profile guard or claim full parity. Display fixed; independent
+control adaptation remains required. C path unchanged; no UI disable added.
+
+2026-11-28 — Original-X one-touch UI and front seat heating:
+Owner requests two cabin buttons (heat/cool), no target-temperature wheel for X;
+keep front-seat card and complete heating. X snapshot now publishes climateMode
+one-touch-x and hvacHeat; agent climate filter preserves both. C layout unchanged.
+X hides timer/schedule controls (their parameterized plan is not supported here);
+seat ventilation remains visible but gray and does not transmit an unproven0x68.
+900:50/51 invoke X one-touch cooling/heating; independent heat10..13/30..33.
+No temperature parameters accepted by X one-touch. Opposite seat ventilation must
+be fresh and zero before enabling heating; no fabricated ventilation-off command.
+
+Live OFF test proved legacy X power conditions wrong for this vehicle: power_on
+same0x58 frame changed power1->2, remoteMode2, vcu_hvState1. Legacy XML expected3
+and missing HV_Network_active. Both real replacement signals found by native lookup:
+bcm_remoteMode_0x2C1_1 group3 offset28, vcu_hvState_0x441_1 group1 offset362.
+Compiler adds PRIVATE x_climate_power_on/cool_start/heat_start with C OEM guards,
+asserts byte-identical X/C frames; original X/body and C/VT-C/Russian-X plans kept.
+Power gate still requires OFF or remote ON, HV readback; P/READY/battery guards stay.
+Raw X SOC scaled0.1 for guard only. Wait up to4s for initial fresh SOC, no fake age.
+
+Live command sequence revealed BCM can execute another request without issuing a
+new challenge. Previously this returned fresh_challenge_timeout although requested
+state already changed. No reused response/no resend: ONLY that specific timeout
+for X climate atoms with a real result condition proceeds to bounded fresh feedback.
+Other auth errors still fail. Legacy500ms no-result climate atoms gain10s feedback
+verification. Tests prove timeout without target feedback remains unconfirmed.
+
+Physical owner confirmation: cooling turned on, A/C on, cold air. Native fresh
+feedback confirmed cool->heat and heat->cool transitions, both front heaters level1
+and off. Initial manual-power heater request was unconfirmed, later remote-power
+heater succeeded. Never describe native seat feedback as owner's tactile test.
+C, VT-C, Russian-X plans byte-for-byte semantically unchanged versus HEAD.
+UI browser test covers X controls/hidden temperature/seat visibility/C restoration;
+render: ../work/remote-climate-x-20261128/original-x-phone.png (mock telemetry).
+Helper source files installed live for testing. New agent snapshot-filter binary
+has NOT been rebuilt/installed; web changes NOT published in this task.
+Final follow-up: all front heat levels1/2/3 and off confirmed for BOTH seats.
+X level2 atoms also lacked OEM result conditions; added explicit fresh level2
+feedback, retested driver/passenger level2 and off: confirmed. Seat heaters left0.
+Last one-touch state during testing: heating active (not claimed restored/off).
+Focused regression:12 climate recipe/guard tests,12 X state tests,3 auth-timeout
+feedback tests,5 parameter tests, C availability checks and Go climate/snapshot
+checks pass. Browser X/C separation passes. No commit/release requested here.
+
+2026-11-28 — owner requests heating OFF and seat ventilation investigation:
+Added X900:52/53 independent cool/heat-stop recipes, no power-on/seat side effects,
+using OEM0x58 stop atoms plus fresh state result.900:53 confirmed; subsequent
+fresh collector snapshot verified Heat0,Cool0,frontHVAC0. Heating is OFF.
+Isolated live ventilation experiment outside production at
+../work/tbox-virgin-x207-20261128/vent-probe/ (temporary on-device matching folder).
+Only this diagnostic copy permits OEM0x68 frame: driver lv2 byte0=3, off byte0=1,
+with production auth/locks/P/READY/SOC/power gates and explicit10s seat feedback.
+Driver lv2 returnedunconfirmed; level stayed0. Requested off afterward; that probe
+hitdata_unavailable during readback. Later fresh snapshot age300ms verified BOTH
+seat vents0, BOTH heaters0, both one-touch flags0,frontHVAC0. No success claim.
+Production0x68 allowlist remains CLOSED. No MCU flash, no arbitrary frames.
+Reference MCU03/01 calls1004234c fixedsixslot table1007e8dc (no68);03/02 batch,
+03/07 Fixed,03/08 whitelist,03/09 cancel-whitelist handlers are bx lr stubs.
+Reference image is evidence for a restriction, NOT proof of exact live flash bytes.
+Direct live failure supports but does not independently prove wire-level blocking;
+no external CAN analyzer observed the physical bus. Alternative reliable MPU path
+for seat ventilation still unresolved; UI remains unavailable, never fakeconfirmed.
+
+2026-11-28 — extended cold-seat investigation, all tests owner-authorized:
+Live OEM D-Bus inventory: reservecontrol available, no remotecontrol service.
+reservecontrol.send_can_signal(sd)->i tested with exact installed DBC signal
+`tbox_remoteDrSeatVentReq`, values3(level2)/1(off). D-Bus receipt0 did not
+produce a physical state change. Native vnsRemoteControl0x68 auth=true likewise
+unconfirmed. All tests isolated in private vent-probe, production allowlist intact.
+Owner manually enabled driver's ventilation2: native status immediately2 with
+fresh timestamp (169ms), passenger0. Thus status decoding/hardware capability are
+verified independently. READY was1 during manual action; paused actuations and
+asked owner to exit READY. Owner complied; verified READY0/P0 before continuation.
+With driver's ventilation actually2, requested OFF through four routes:
+- direct vnsSendCanData0x68 repeated3 times at2ms (OEM count/interval)
+- vnsRemoteControl0x68 with native auth flagfalse
+- vnsRemoteControl0x68 authtrue
+- reservecontrol.send_can_signal exact name/value1
+All returned unconfirmed after fresh feedback window; driver stayed2. None reported
+success from native/API receipt. No arbitrary identifiers/bit sweeps, no reflashing.
+Factory vnsTestApp Fixed test only supplies literalASCII1234567890, not a documented
+seat protocol; not sent. MCU reference03/07 handler is stub. No SocketCAN interface
+exists on live MPU; no independently audited alternative CAN device found.
+Owner manually switched ventilation OFF afterward; final fresh readback saved in
+../work/tbox-virgin-x207-20261128/vent-probe-results.json. These results strongly
+localize the fault to the transmit/handling path, but WITHOUT wire capture cannot
+prove which exact component drops0x68. Next useful evidence is actual CAN capture
+or exact live MCU firmware analysis, not broader MPU allowlists or fabricated UI.
+
+2026-11-28 — owner corrects missing fully-OFF ventilation test:
+Before tests verified fresh321ms snapshot: power1,READY0,P0,doorlocked1,SOC66.8,
+driverheat0,drivervent0. Diagnostic900:24 uses OEM driver lv2 frame with explicit
+power==1 precondition and no power-on side effect. Direct authenticated path:
+unconfirmed; observed power stayed1 and vent0. Then normal900:22 sequence fromOFF
+(power_on->vent): power_onconfirmed internally, power2,vent0, finalunconfirmed.
+OFF ventilation requested afterward; returnedconfirmed with actualvent0.
+Restored power using byte-identical OEM power_off frame and C factory remote/HVAC/
+seat/steering guards. Initial attempt refused missing steering feedback, no send.
+Added verified dscu_SteerWheelHeatgSts_0x3D5_1(group1 offset127) to PRIVATE diagnostic
+adapter, reran: power_offconfirmed. No guard deleted/no production adapter changes.
+FromOFF, native vnsRemoteControl and reservecontrol paths also returnedunconfirmed
+and driver ventilation stayed0. Final state recorded in private
+../work/tbox-virgin-x207-20261128/vent-off-start-results.json.
+Thus missing fully-OFF test is now covered; still no physical wire-level capture
+or exact live MCU image proof. Do not infer all vehicles/C profiles behave alike.
+
+2026-11-28 — Original-X security GPS (camera explicitly deferred by owner):
+Live location helper exited2: its ABI allowlist accepted C only. Pulled installed
+libhframework.so SHA256 c4c1aa8a816f62a4a37294500d3d9e7f487c72ef015f183916ef0bd304d70ec4.
+getLocInfo at0x5e898 locks OEM mutex and copies0xcf0=3312bytes. Installed locationd
+copies LocationLocInfo prefix0xe0 and satellites0xc10 into shared LocationInfos.
+Installed libhgnss processRMC writes timestamp at8 and coordinates at24/40;
+these prefix offsets match C, but total buffer MUST be3312 for X.
+Added only this audited hash/size to location-read.py, preserving C2536 and unknown
+hash rejection. Read-only probe rc1, flags263165, valid coordinates, actual OEM
+fix timestamp. Installed helper live; agent logged shared-memory fix acquired.
+Follow-up helper exit0, valid coordinates, fix age481seconds while vehicle off.
+Do not call this fresh GPS or phone-confirmed rendering. Original fix timestamp
+preserved; no GPS reconfiguration, no invented position or timestamp refresh.
+Two focused location parser tests pass, including X-sized buffer/stale fix time.
+Payload checksum updated. No agent rebuild/web deployment required for this helper
+fix; no commit, no camera changes. Private native evidence under parent
+work/tbox-virgin-x207-20261128/{libhframework.so,locationd,libhgnss.so,probe-location-x.py}.
+
+2026-11-29 — Owner corrects home power shortcut intent:
+Home power button now sends56:0 (same keyless entry command from approved old
+controls catalog), NOT1:241 power_on. Existing10-second red confirmation retained
+and keyed to56:0. HOME_COMMANDS availability now evaluates56:0 OEM conditions.
+Official-C/VT-C/C define nokey_start -> nokey_result; Original-X/Russian-X lack
+this command in installed compiled profiles and report profile_unavailable;
+never silently substitute power_on. READY remains actual telemetry: the OEM
+nokey_result confirms key-detection shielding and unlock, not vcu_ready itself.
+Browser test verifies delayed manual confirmation sends exactly56:0 once;
+availability tests cover OEM branches. No physical command sent this turn.
+Requires updated web app and control_engine.py on TBox; neither deployed here.

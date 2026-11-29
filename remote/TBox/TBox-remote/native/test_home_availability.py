@@ -4,13 +4,13 @@ root=Path(__file__).resolve().parents[4];sys.path.insert(0,str(root/'remote/TBox
 import control_engine as e
 p=next(p for p in json.loads((root/'remote/TBox/TBox-remote/telemetry-payload/control-plans.json').read_text()) if p['name']=='VT-C')
 now=int(time.time()*1000)
-raw={'vcu_ready':0,'vcu_gear':0,'bcm_pepsPowerMode':1,'bcm_remoteMode':0,'bcm_doorFLLockSts':0,'bcm_hazardLightSts':0,'pot_tailgateOpenSts':1,'bcm_sunroofSts':3,'vcu_hvState':0}
+raw={'BCM_ShieldKeyDetection':0,'vcu_ready':0,'vcu_gear':0,'bcm_pepsPowerMode':1,'bcm_remoteMode':0,'bcm_doorFLLockSts':0,'bcm_hazardLightSts':0,'pot_tailgateOpenSts':1,'bcm_sunroofSts':3,'vcu_hvState':0}
 for s in ['LF','RF','LR','RR']:raw['bcm_window'+s+'Sts']=2
 for s in ['FL','FR','RL','RR']:raw['BCM_'+s+'WindowHorizontalSts']=0
 def snapshot(**overrides):
  r=dict(raw,**overrides);return {'lastCANAt':now,'raw':r,'rawTimes':{k:now for k in r}}
 def availability(**kwargs):return e.availability(p,snapshot(**kwargs))['commands']
-a=availability();assert a['5:1']['available'] and a['1:2']['available'] and a['1:241']['available'];assert a['10:1']['reason']=='already'
+a=availability();assert a['5:1']['available'] and a['1:2']['available'] and a['56:0']['available'];assert a['10:1']['reason']=='already'
 assert availability(bcm_doorFLLockSts=1)['1:2']['reason']=='lock_required'
 a=availability(bcm_pepsPowerMode=2,bcm_remoteMode=0);assert a['5:1']['reason']=='power_mode' and a['1:2']['reason']=='power_mode';assert a['8:2']['available']
 assert availability(bcm_pepsPowerMode=2,bcm_remoteMode=2)['5:1']['available']

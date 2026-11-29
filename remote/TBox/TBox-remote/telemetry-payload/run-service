@@ -3,7 +3,12 @@ set -eu
 . /data/vi-remote/bin/oem-env.sh
 case "$1" in
  agent) exec /data/vi-remote/bin/vi-remote-agent -listen 172.16.104.20:18782 -headunit 172.16.104.40;;
- collector) exec /data/vi-remote/bin/vi-remote-collector -xml /mnt/hirain_app/etc/vns/dbc/can-in.xml;;
+ collector)
+  vns_hash=$(sha256sum /mnt/hirain_app/usr/lib/libvns.so 2>/dev/null | cut -d ' ' -f 1)
+  if [ "$vns_hash" = c12b887d5981052f1b44f3c583e5e60953d674596676b45e6b78f6f49d75729c ]; then
+   exec /data/vi-remote/bin/vns-control --collect-x
+  fi
+  exec /data/vi-remote/bin/vi-remote-collector -xml /mnt/hirain_app/etc/vns/dbc/can-in.xml;;
  sms) exec /data/vi-remote/bin/python-runtime /data/vi-remote/bin/sms-runtime.py;;
  *) exit 2;;
 esac

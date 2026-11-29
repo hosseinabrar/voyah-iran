@@ -1,0 +1,148 @@
+مرجع جدید C رسمی۲.۲.۲ — ارائه‌شده توسط مالک در۲۰۲۶-۱۱-۲۸
+عنوان «رسمی» بر اساس اعلام مالک؛ اصالت امضای سازنده مستقل بررسی نشده است.
+فایل در ../work/firmware-reference/official-c-2.2.2/ نگهداری می‌شود:
+H97C3630812BP_2.2.2_12345.bin
+اندازه۱۶۲۳۱۴۷۱۳بایت
+SHA256: 544c44d7a13040613b058558a41e9f32cebf55d47e4bdb76d11989b615d28338
+فرمت واقعی ZIP است. manifest و فهرست اعضا کنار فایل؛ باینری وارد Git نشود.
+این بسته با C سفارشی قبلی یکی فرض نشود؛ برای کار بعدی مرجع منتخب مالک است.
+
+پیش‌آزمون J-Link روی تی‌باکس مشکل‌دار:
+پروب SEGGER V8، firmware2014؛ آپدیت خودکار پروب و GUI غیرفعال.
+رابط SWD، هدف CYT2B95BAC_M0، سرعت100kHz؛ CPUID=410cc601.
+۱۰۰ خواندن CPUID درحدود۱۰ثانیه همگی موفق. VTref3054..3060mV.
+هیچ نمونه RESET-low در سمت پروب دیده نشد؛ اتصال واقعی سیم RESET باید مستقل
+تأیید شود، چون سابقه جداکردن سیم در آزمایش‌های گذشته وجود دارد.
+خواندن اولیه vectorهای Boot/App و TOC نیز موفق بود. این آزمون جای بک‌آپ کامل
+و صحت‌سنجی ناحیه فلش قبل از نوشتن را نمی‌گیرد. هیچ Halt/Reset/Erase/Program
+صریح فراخوانی نشد؛ برنامه قدیمی برای عدم Halt اصلاح شد.
+تلاش نخست به حد قدیمی VTref>=3200mV خورد؛ خطای حافظه نبود. برای تست خواندن
+حد اتصال1600..3600 به کار رفت؛ این تغییر تأیید ولتاژ مناسب برنامه‌ریزی نیست.
+گزارش: ../work/tbox-jlink-kit/logs/read100-20261128-result.txt
+در این مرحله هیچ MCU/MPU فلش نشد.
+
+درخواست فلش مالک و پیش‌بررسی —۲۰۲۶-۱۱-۲۸:
+MCU package CRC معتبر؛ UartBT9269bytes@10000000، App356562bytes@10020000.
+فایل‌های استخراج‌شده و manifest در همان آرشیو/mcu-images نگهداری شدند.
+FLASH_CTL=00511001 با نقشه دو‌بانکی سازگار است. بک‌آپ قدیمی تک‌بانکی در
+10108000 متوقف شد؛ بدون نوشتن. طبق cyt2b95bae.h بانک‌های code در10000000 و
+12000000 هرکدام108000bytes و work در14000000 و15000000 هرکدام10000bytes
+خوانده شدند. بک‌آپ کامل دوپاس: ../work/tbox-jlink-kit/backups/20261128-183106.
+تمام بایت‌ها معتبر؛ هر دو بانک کد و NAR/TOC/user_sflash/protection دوپاس یکسان.
+دوپاس Work متفاوت‌اند: بک‌آپ زنده، هستهM4 در خواندن اولیه فعال بود؛ اتمیک نیست.
+
+تلاش فلش در preflight، قبل از BeginDownload/Erase/Write متوقف شد:
+با halt هردو هسته، خواندن10025000 خطا داد. هیچ NVM نوشته نشد.
+آزمایش تفکیکی100kHz: running100/100، M0halt100/100، هر دوhalt6/100 و افت
+ارتباط پس از0.66ثانیه. این آزمون وابستگی خرابی به توقفM4 را نشان می‌دهد؛
+عامل دقیق ریست/واچ‌داگ بدون شاهد مستقل تعیین نشده است. درfinally اتصال مجدد
+و Go برای هر دو هسته اجرا شد. MCU جدید نصب/تأیید نشده و MPU دست‌نخورده است.
+گزارش: ../work/tbox-jlink-kit/logs/halt-stability-c222.json و لاگ متناظر.
+تلاش: ../work/tbox-jlink-kit/flash-runs/official-c222-20261128-183406/result.json.
+قبل از ادامه باید پایداری وضعیت برنامه‌ریزی/راه کنترل ریست مستند حل شود؛
+تست100تایی در حالت اجرا به‌تنهایی این پیش‌شرط را تأمین نمی‌کند.
+مرجع ولتاژ flash برنامه‌ریزی2.7..5.5V در دیتاشیت رسمی CYT2B9 SID260؛
+VTref3.05V به‌تنهایی اندازه‌گیری مستقیم تمام ریل‌های تغذیه نیست.
+https://www.infineon.com/assets/row/public/documents/10/57/infineon-cyt2b9-datasheet-32-bit-arm-cortex-m4f-microcontroller-traveo-t2g-family-additionaltechnicalinformation-en.pdf
+
+تلاش مجدد به درخواست مالک — موفق:
+تست جدید هر سه حالت running/M0halt/bothhalt در100kHz، هرکدام100/100 موفق.
+سپس preflight و فلش در1000kHz موفق شد. بسته دقیق رسمی ارائه‌شده، نهrestore-c
+قدیمی۲.۲.۱، استفاده شد. UartBT@10000000 وApp@10020000، فقط سکتورهای مربوط
+با حفظ بایت‌های خارج فایل از بک‌آپ همین دستگاه. نهmass erase، نهNVM/SFlash write.
+EndDownload=393216 و verify دانلود موفق. FLASH_CTL قبل/بعد00511001.
+بازخوانی تمام بانک۰ با ترکیب بک‌آپ+دو فایل ورودی دقیقاً برابر بود.
+یک اتصال تازه با memory cache خاموش، بانک۰ را دوباره تطبیق داد؛ بانک۱، NAR،
+TOC2، user_sflash وprotection هم با بک‌آپ قبل فلش برابر بودند.
+سپس Reset وGo اجرا شد؛ IsHalted=0. اجرای واقعی اپMCU/ارتباط باMPU هنوز
+از سرویس خودرو تأیید نشده؛ این نتیجه فلش وreadback است، نه تست عملکرد خودرو.
+MPU در این مرحله تغییر نکرد.
+شواهد: ../work/tbox-jlink-kit/flash-runs/official-c222-20261128-184038/
+result.json،independent-result.json ودو لاگ JLink.
+App SHA256:824f05a186339a1956430dd7ec6786ff9386fa540316d78b72ab0c72112c46cf
+بانک۰ پس ازفلش: fde043a34526e78b10fa58b80c00661913be378c6678602c23c808826a02b78a
+
+فلش MPU رسمی پس از اتصال USB — 2026-11-28:
+بک‌آپ ECC-corrected هر43پارتیشن NAND با اندازه وSHA256 بازبینی شد؛ live و
+غیراتمیک، بدونOOB. داده‌های اختصاصی دستگاه خارجGit نگهداری می‌شوند.
+بستهMPU از همان آرشیو رسمی مرجع استخراج و14تصویر باfotaconfig اندازه/MD5
+تطبیق داده شد. همه14بخش اسلاتA درحالی‌کهB فعال بود نوشته و exact-length
+readback SHA256 هرکدام تأیید شد. هیچNVRAM/protect/secdata/userdata نوشته نشد.
+پس ازALL_14_VERIFIED، FOTA success/typeNULL/swcount0/activeA ثبت وریبوت شد.
+بوت جدید: root mtd33، appfwk mtd35؛ نسخهOEM H97C3630812BP، نرم‌افزار2.2.2
+بدونVTR، FOTA SUCCEED، FailedCount0. سرویس‌های رسمیrild/vnsd/locationd/
+powermgrd/cloudlink وql_rild فعال‌اند. این رامrild دارد نهhrild قدیمی.
+اینترنت در بررسی اولیهdefault route نداشت؛ آنتن/فرمان خودرو هنوز تأیید نشده.
+سرویسSMS اپ قبلیfailed است؛ نصب/پچ قبلی درuserdata باقی مانده و سازگاری
+آن بااین رام رسمی باید جدا بررسی شود. prop/dnsmasq/user@0 همfailed مشاهده شد.
+اسلاتB قبلی (VT C باجفت مودم/DSP X) دست‌نخورده برایrollback محفوظ است؛
+درA مودم وDSP دقیقاً ازبستهC رسمی‌اند، هیچجایگزینیX انجام نشد.
+شواهد: ../work/tbox-official-c222-mpu-20261128/
+backup-verified.json، images-manifest.json، flash.sh، flash.log، after-boot.txt.
+
+فعال‌سازی آنتن به درخواست مالک، همان روز — موفق:
+فقط md1img وmd1dsp اسلاتA با جفت خامX مرجع20261114 جایگزین شدند.
+md1img:33666432 SHA2563104bf11bdb6688956d83e88d228b219d94f6d17a42793582403a5eb1a7a9440
+md1dsp:5952896 SHA256acb63e0bc1af3bbd884520e7f04a689f9f3bab1b108ce4aec1b627e592b3f9d1
+هر دو exact-length readback مطابق ورودی. MCU، سایرMPU وNVM تغییر نکردند.
+پس ازبوت، ccmni3/default route وHTTPS200 برقرار شد. ریبوت دوم مستقل نیز
+درuptime71s اینترنتHTTPS200 داشت؛ اسلاتA mtd33، نسخه2.2.2،swcount0.
+خواندنAT ازمسیرDBusقدیمی به علت نبود/tmp/.hirain-dbus ممکن نبود؛ ادعای
+CEREG خاص نمی‌شود. شاهد اتصال، اینترنت واقعی روی مسیرccmni است.
+ترکیب فعلی: MCU رسمیC2.2.2 + MPU رسمیC2.2.2 بافقط مودم/DSP ایکس.
+دیگر کلMPU عینبسته رسمی نیست. originalC radio درimages/ برایrollback موجود.
+پایداری بلندمدت وCAN/فرمان خودرو دراین مرحله تست نشده‌اند.
+شواهد x-radio.sh،x-radio.log،x-radio-first-boot.txt،x-radio-second-boot.txt
+در ../work/tbox-official-c222-mpu-20261128/.
+
+رفع توقفCAN بعدقطع برق — 2026-11-28:
+اینترنت وrelay HTTPS200 سالم؛ collector active ولی فرزندvnsMonitorCan defunct
+وsnapshot قدیمی بود. نگهداشتنslavePTY دروالد پس ازخروج فرزند باعث گیرScan
+می‌شد؛ cmd.Wait هم اجرا نمی‌شد. علت خروج اولیه مانیتور هنوز قطعی نیست
+(هنگامبوت وپیش ازآماده‌شدنvnsd محتمل). پس ازStart، slaveوالد بسته وgoroutine
+فرزند راWait وmasterراclose می‌کند؛ systemd Restart=always بازیابی می‌کند.
+collector جدیدbuildونصب شد، تست‌هایGo پاس. باTERM فقط مانیتورread-only،
+PIDجمع‌آورنده10892->11078 ومانیتورجدید11092 در8ثانیه بازیابی شدند.
+snapshot تازه با56فیلد وCAN age حدودصفر تأیید شد. SHA256SUMS بسته مشترک
+Windows/macOS به‌روز؛ installerباینری نیازبهتغییرنداشت. rebootکامل اینمرحله
+انجام نشد؛ SMS رسمی همچنانunsupported است. هیچفرمانactuator ارسال نشد.
+
+غیرفعال بودن همه فرمان‌های صفحه خودرو رفع شد:
+--availability خطایprofile_unavailable داشت. libvns/libhcore دقیقاًباABI C
+مجاز برابرند؛ تفاوت درXMLرسمی بود. فایل‌های رسمی دستگاه درcontrol-profile
+آرشیو وپروفایل Official-C-2.2.2 بهcompiler اضافه شد. مقایسه باC قبلی:
+فقط empty_300ms->empty_600ms وارجاع فرمان81:0 تغییر دارد؛ بقیهatoms/commands
+برابرند. پروفایل ازXMLواقعی تولید شد، hash guard حذف نشد. بسته مشترکSHA
+به‌روز ونصب شد؛ availability اکنونok و چندفرمانavailable=true است، شروط
+power_mode/already/state_blocked درموارد مربوط باقی‌اند. هیچactuator اجرا نشد.
+این رفع مربوط بهbody command profileاست؛ پشتیبانیclimate وSMS رسمی جداست.
+
+بازیابیF1A0 پس ازتأییدصریح مالک:
+فرمان8:0 پیش ازترمیم failed atom win_close code2. خواندنزندهC DIDF1A0:
+16بایت صفر,nativeResult1,errorFFFF. دوbackup runtime.01/02.xml رویهمین
+دستگاه Securitykey غیرصفر16بایتی یکسان داشتند. همانکلید باvnsSetTboxDid
+نوشته شد؛ ack nativeResult1/errorFFFF وreadback matchesBackup=true/allZero=false.
+مقادیر وهش کلید درGit ثبت نشدند؛ فایل موقت کلید رویتی‌باکس حذف شد.
+تست مستقیم8:0 بهbusy خورد چون کاربر همزمان فرمان می‌داد؛ قفل رعایت شد.
+سپسلاگ خودagent فرمان9:0 در00:32:55 و8:0 در00:33:05 راconfirmed ثبت کرد.
+تأییدفیزیکی مالک وماندگاری پس ازقطع برق دراین مرحله هنوز دریافت/تست نشده.
+
+تهویهCرسمی: دمایac_driverTempC=22 زنده بود ولیAC_RemTemp_Sts نبود.
+normalize اکنونremote setpoint تازه رااولویت وdriver setpoint تازه راfallback
+می‌کند؛ timestampاصلی حفظ وstaleحذف می‌شود. تستfreshness/priority پاس.
+climate_commands پروفایلOfficial-C-2.2.2 را نیز می‌پذیرد؛ وجود/unsupported
+هرatom همچنان بررسی می‌شود. atoms مشترک باVT-C برابرند؛ Vent_lv1/lv3
+دوصندلی فقط درVT-C وجود دارند، بدون ساختفرمانحدسی اضافه نشدند.
+collectorوhelper نصب؛13تستclimate پاس. دمایخروجی22 تأیید. فرمانفیزیکیتهویه
+اینمرحله اجرا نشد. SHAبسته مشترکWindows/macOS تازه شد.
+
+تکمیلتهویهCرسمی بامرجعVoyahTweaks:
+چهارatom Dr/PassSeatVent_lv1/lv3 ازVT-C بهپروفایل رسمیافزودهشدند؛ compiler
+پیش ازافزودن، برابریhashکلDBC وatomsدرجه2 وخاموشیهرصندلی راassert می‌کند.
+فریم0x68،driver mask7/passenger mask56،کدسطوح2/3/4 برایدرجات1/2/3.
+فقطپروفایلرسمیتکمیلشد؛پروفایلX وتویییکس تغییرنکردند.23تستPython شامل
+همهrecipeهایCرسمی،برابریatomsباVT-C،مرزباتری وپارامترها پاس.بستهمشترک
+نصابWindows/macOS وSHA256SUMS به‌روز؛control-plansرویUSBنصب شد.
+بررسیفقط‌خواندنیرویخودتی‌باکس همه25recipeراه‌اندازی/خاموشی/دما/AC/بخارزدا/
+چهارسطحگرمکن‌وسردکن‌دوصندلی وcleanupتایمرراتأییدکرد.هیچفرمانفیزیکی
+تهویه دراینمرحله ارسالنشد؛درستیعملکردرویخودرو بایدتستشود.

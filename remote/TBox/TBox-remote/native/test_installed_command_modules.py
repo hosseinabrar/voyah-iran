@@ -8,6 +8,6 @@ with tempfile.TemporaryDirectory() as staging:
  for name in files:
   if name.endswith('.py'):shutil.copy2(payload/name,Path(staging)/name)
  subprocess.run([sys.executable,'-I','-c',
-  'import sys;sys.path.insert(0,sys.argv[1]);import control_engine,control_parameters,climate_commands',staging],check=True)
+  'import sys;sys.path.insert(0,sys.argv[1]);import control_engine,control_parameters,climate_commands,mpu_auth,x_state',staging],check=True)
 assert 'Command runtime import check failed' in script
 print('PASS installed command module dependency closure and installation preflight')
