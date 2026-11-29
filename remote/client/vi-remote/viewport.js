@@ -12,6 +12,15 @@ function inkOffset(el,text=el.textContent){
  const line=parseFloat(c.lineHeight)||parseFloat(c.fontSize)*1.5;
  return (line-m.fontBoundingBoxAscent-m.fontBoundingBoxDescent)/2+m.fontBoundingBoxAscent-m.actualBoundingBoxAscent;
 }
+function alignStatusText(status){
+ // The circle is the fixed anchor; only non-online text receives an ink correction.
+ if(status.textContent==='آنلاین')return;
+ const c=getComputedStyle(status);textMeasure.font=`${c.fontWeight} ${c.fontSize} ${c.fontFamily}`;
+ const m=textMeasure.measureText(status.textContent),box=document.getElementById('dot').getBoundingClientRect();
+ const center=status.getBoundingClientRect().top+inkOffset(status)+(m.actualBoundingBoxAscent+m.actualBoundingBoxDescent)/2;
+ const base=new DOMMatrixReadOnly(c.transform).m42,shift=base+box.top+box.height/2-center;
+ if(Number.isFinite(shift))status.style.transform=`translateY(${shift}px)`;
+}
 function alignHeader(){
  if(!fontsReady)return;
  const header=root.querySelector('header'),title=[...header.querySelectorAll('h1')].find(el=>!el.hidden);
@@ -26,9 +35,11 @@ function alignHeader(){
   // Home's lock group retains its approved .9 scale.
   target=lock.getBoundingClientRect().top+inkOffset(lock)*.9;
  }
+ status.style.removeProperty('transform');
  const previous=parseFloat(connection.style.getPropertyValue('--connection-ink-shift'))||0;
- const shift=previous+target-status.getBoundingClientRect().top-inkOffset(status);
+ const shift=previous+target-status.getBoundingClientRect().top-inkOffset(status,'آنلاین');
  if(Number.isFinite(shift))connection.style.setProperty('--connection-ink-shift',shift+'px');
+ alignStatusText(status);
 }
 function fit(){queued=false;const h=frame.clientHeight;if(!h||root.hidden)return;
  const dockGap=document.querySelector('.bottom-tabs').getBoundingClientRect().top-frame.getBoundingClientRect().bottom;
