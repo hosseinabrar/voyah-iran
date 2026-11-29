@@ -268,3 +268,20 @@ at its end; message panel is excluded from viewport auto-scaling, preserving car
 size and the fixed app header/navigation. Tested120 messages as50/50/20, previous/
 next boundaries, refresh scroll retention, network failure and empty inbox recovery
 with tests/messages-pagination-browser.cjs. No deploy or commit.
+
+2026-11-28 — Original-X Persian incoming repair:
+Installed libql_sdk.so hash97fddda596bbd9ea7108d48e028059fc45c33bf53305e33b46b340d8adb2cf4e
+was absent from raw-PDU allowlist, so agent fell back to OEM decoded-text path.
+Audited this exact SDK: ql_ms_sms_init0x1e264 registers indication callback0x1dea0;
+0x403 indication branch validates0x10c input, builds0x108 callback struct with
+kind/length at0/4, bytes at8 (max255 copied), dispatches (SIM,ptr) at0x1e16c.
+ql_ms_sms_set_pdu_recv_cb0x1ef34 uses per-SIM callback table; same ABI as C.
+Added exact X hash, preserving C and rejecting unknown SDKs. No radio config,
+rild restart, sending, deletion or firmware patch required. Existing X hrild
+hashf4ce52... confirms previous Unicode-send patch remains installed.
+Updated helper installed live; agent retry started persistent sms-pdu.py process.
+Owner sent a new Persian greeting; stored inbox contains exact Unicode سلام.
+Actual phone rendering not independently observed. Older corrupted messages left
+unchanged (no heuristic repair). Five synthetic PDU decoding tests pass; payload
+checksum updated. No web/agent rebuild or release needed. No commit performed.
+Private audited SDK at parent work/tbox-virgin-x207-20261128/libql_sdk.so.

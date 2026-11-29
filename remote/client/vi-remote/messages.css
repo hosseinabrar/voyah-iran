@@ -15,9 +15,15 @@
 .sms-row b{font-size:18px;line-height:26px;grid-column:2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
 .sms-row time{grid-column:3;grid-row:1;font-size:14px;line-height:26px;text-align:left;white-space:nowrap}
 .sms-row>span{grid-column:2/4;grid-row:2;font-size:15px;line-height:23px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
-.sms-retention{color:#b8c3d2;text-align:center;font-size:13px;margin:23px 0}
+.sms-retention{color:#b8c3d2;text-align:center;font-size:13px;margin:8px 0 12px}
 .sms-empty{text-align:center;color:#b8c3d2;font-size:15px;margin:26px 0}
-#smsMore{display:block;margin:12px auto;background:none;color:#199aff;font-size:14px;padding:6px}
+.sms-paging{display:grid;grid-template-columns:44px auto 44px;justify-content:center;align-items:center;gap:5px;margin:12px 0;direction:ltr}
+.sms-paging[hidden],.sms-paging button[hidden]{display:none!important}
+.sms-paging button{width:44px;height:44px;margin:0;padding:0;background:none;color:#b8c3d2;font:24px/1 Numbers,VI,sans-serif}
+#smsPrevious{grid-column:1;grid-row:1}
+#smsPageNumber{grid-column:2;grid-row:1;color:#b8c3d2;font:16px/1.5 Numbers,VI,sans-serif;direction:ltr}
+#smsMore{grid-column:3;grid-row:1}
+
 #smsCompose label{display:block;font-size:18px;font-weight:700;margin-bottom:9px}
 #smsCompose input,#smsCompose textarea{display:block;width:100%;background:#222c36;border:1px solid #617184;border-radius:12px;color:#f3f6fa;font:16px Numbers,VI,sans-serif;padding:13px 14px;outline-offset:3px;resize:vertical;line-height:24px}
 #smsCompose input{height:50px;margin-bottom:20px;text-align:right}

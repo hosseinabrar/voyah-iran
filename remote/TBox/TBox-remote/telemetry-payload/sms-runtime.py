@@ -103,12 +103,15 @@ def antenna_hooks(root='/usr/local/lib/TBox-antenna'):
  updates={}
  for name in ('connect.sh','rollback.sh'):
   text=read(root+'/'+name).decode()
-  if '# VI Remote SMS lifecycle' in text:continue
+  if '# VI Remote SMS lifecycle' in text:
+   migrated=text.replace('/usr/bin/python /data/vi-remote/bin/sms-runtime.py','/data/vi-remote/bin/python-runtime /data/vi-remote/bin/sms-runtime.py')
+   if migrated!=text:updates[name]=migrated.encode()
+   continue
   anchor='. "$BASE/common.sh"\n'
   if text.count(anchor)!=1:raise ValueError('Unknown antenna lifecycle; cannot safely integrate SMS')
-  hook='# VI Remote SMS lifecycle\nif [ -f /data/vi-remote/sms-runtime/mount.json ]; then /usr/bin/python /data/vi-remote/bin/sms-runtime.py --restore || exit 1; fi\n'
+  hook='# VI Remote SMS lifecycle\nif [ -f /data/vi-remote/sms-runtime/mount.json ]; then /data/vi-remote/bin/python-runtime /data/vi-remote/bin/sms-runtime.py --restore || exit 1; fi\n'
   text=text.replace(anchor,anchor+hook)
-  if name=='connect.sh':text+='\nif [ -f /data/vi-remote/sms-enabled ]; then /usr/bin/python /data/vi-remote/bin/sms-runtime.py || exit 1; fi\n'
+  if name=='connect.sh':text+='\nif [ -f /data/vi-remote/sms-enabled ]; then /data/vi-remote/bin/python-runtime /data/vi-remote/bin/sms-runtime.py || exit 1; fi\n'
   updates[name]=text.encode()
  for name,content in updates.items():
   backup=root+'/'+name+'.before-vi-sms'

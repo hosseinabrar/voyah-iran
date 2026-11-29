@@ -33,6 +33,7 @@ type Result struct {
 	Message    *Message  `json:"message,omitempty"`
 	Blocked    []string  `json:"blocked"`
 	Next       string    `json:"next,omitempty"`
+	Total      int       `json:"total"`
 }
 type disk struct {
 	Messages []Message        `json:"messages"`
@@ -338,6 +339,7 @@ func (s *Store) Query(action, id, sender, cursor string) (*Result, error) {
 		r.Blocked = append([]string{}, s.data.Blocked...)
 	}
 	if action == "list" {
+		r.Total = len(s.data.Messages)
 		start := 0
 		if cursor != "" {
 			start = len(s.data.Messages)

@@ -28,6 +28,21 @@ class SMSRuntimeTests(unittest.TestCase):
     self.assertEqual((root/(n+'.before-vi-sms')).read_bytes(),original);self.assertIn(b'# owner customization',(root/n).read_bytes())
    for line in (root/'SHA256SUMS').read_text().splitlines():
     h,n=line.split();self.assertEqual(h,m.digest((root/n).read_bytes()))
+ def test_existing_legacy_hook_migrates_to_complete_python(self):
+  with tempfile.TemporaryDirectory() as td:
+   root=Path(td)
+   old=b'#!/bin/sh\n# VI Remote SMS lifecycle\n/usr/bin/python /data/vi-remote/bin/sms-runtime.py --restore\n# custom DNS\n'
+   for n in ('connect.sh','rollback.sh'):(root/n).write_bytes(old)
+   (root/'SHA256SUMS').write_text(''.join(m.digest(old)+'  '+n+'\n' for n in ('connect.sh','rollback.sh')))
+   m.antenna_hooks(td)
+   for n in ('connect.sh','rollback.sh'):
+    result=(root/n).read_bytes()
+    self.assertIn(b'/data/vi-remote/bin/python-runtime /data/vi-remote/bin/sms-runtime.py --restore',result)
+    self.assertNotIn(b'/usr/bin/python ',result)
+    self.assertIn(b'# custom DNS',result)
+    self.assertEqual((root/(n+'.before-vi-sms')).read_bytes(),old)
+   first=(root/'connect.sh').read_bytes();m.antenna_hooks(td)
+   self.assertEqual((root/'connect.sh').read_bytes(),first)
  def test_unknown_antenna_layout_unchanged(self):
   with tempfile.TemporaryDirectory() as td:
    p=Path(td)/'connect.sh';p.write_text('custom')
