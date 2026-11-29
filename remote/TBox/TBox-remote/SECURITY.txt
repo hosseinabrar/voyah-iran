@@ -1059,3 +1059,9 @@ OEM windshield open/close atoms, not an inferred dynamic glass enum. Existing
 OEM temperature/power constraints remain. Optimistic state uses global rollback.
 Go telemetry-agent tests, native climate tests and C/X browser immediate/draft
 checks passed. No device installation, physical test, commit or publication.
+
+2026-11-29 header anchor correction:
+Connection position now derives exclusively from the approved battery heading
+reference metrics, never the current page title/lock contents. Home lock group
+moves to that reference ink top; all titles share it. Red/green dot stays fixed;
+offline text alone aligns to its center. Reviewed across all five tabs at393/430px.

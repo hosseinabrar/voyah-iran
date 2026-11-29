@@ -25,15 +25,17 @@ function alignHeader(){
  if(!fontsReady)return;
  const header=root.querySelector('header'),title=[...header.querySelectorAll('h1')].find(el=>!el.hidden);
  const connection=header.querySelector('.connection'),status=document.getElementById('updated');
- let target;
+ // Battery's approved header position is the permanent anchor, even while hidden.
+ const battery=document.getElementById('batteryTitle');
+ const target=header.getBoundingClientRect().top+parseFloat(getComputedStyle(header).paddingTop)+inkOffset(battery,'تهویه');
  if(title){
-  const shift=inkOffset(title,'تهویه')-inkOffset(title);
-  title.style.setProperty('--heading-ink-shift',shift+'px');
-  target=title.getBoundingClientRect().top+inkOffset(title);
+  const previous=parseFloat(title.style.getPropertyValue('--heading-ink-shift'))||0;
+  title.style.setProperty('--heading-ink-shift',(previous+target-title.getBoundingClientRect().top-inkOffset(title))+'px');
  }else{
-  const lock=document.getElementById('lock');
-  // Home's lock group retains its approved .9 scale.
-  target=lock.getBoundingClientRect().top+inkOffset(lock)*.9;
+  const group=document.getElementById('vehicleState'),lock=document.getElementById('lock');
+  const previous=parseFloat(group.style.top)||0;
+  group.style.position='relative';
+  group.style.top=(previous+target-lock.getBoundingClientRect().top-inkOffset(lock)*.9)+'px';
  }
  status.style.removeProperty('transform');
  const previous=parseFloat(connection.style.getPropertyValue('--connection-ink-shift'))||0;
