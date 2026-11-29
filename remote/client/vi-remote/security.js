@@ -6,6 +6,8 @@ const $=id=>document.getElementById(id),sleep=ms=>new Promise(r=>setTimeout(r,ms
 const validFix=p=>p&&Number.isFinite(p.latitude)&&Math.abs(p.latitude)<=90&&Number.isFinite(p.longitude)&&Math.abs(p.longitude)<=180&&Number.isFinite(p.at)&&p.at>0&&p.at<=Date.now()+5000;
 export function setupSecurity({send,onExpired,onReply}){
  let active=false,revision=0,refreshing=false,busy=false,map,marker,fix,mapLoading,objectURL,file,job;
+ // Leaflet must refresh its tile viewport after capability or screen-size changes.
+ new ResizeObserver(()=>{if(active&&map)map.invalidateSize({pan:false})}).observe($('securityMap'));
  async function request(args){const r=await send({kind:'security',...args});if(r.status==='subscription_expired'){onExpired();throw Error('expired')}if(r.status!=='ok')throw Error(r.status);onReply(r.security?.observedAt);return r.security||{}}
  function controls(){for(const b of document.querySelectorAll('[data-camera]')){const chosen=busy&&Number(b.dataset.camera)===busy;b.disabled=!!busy;b.classList.remove('capturing');b.setAttribute('aria-busy',String(chosen));b.querySelector('span').textContent=`دوربین ${b.dataset.camera}`}}
  function clearPhoto(){if(objectURL)URL.revokeObjectURL(objectURL);objectURL=null;file=null;$('securityPhoto').removeAttribute('src')}

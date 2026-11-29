@@ -960,3 +960,13 @@ nokey_result confirms key-detection shielding and unlock, not vcu_ready itself.
 Browser test verifies delayed manual confirmation sends exactly56:0 once;
 availability tests cover OEM branches. No physical command sent this turn.
 Requires updated web app and control_engine.py on TBox; neither deployed here.
+
+2026-11-29 — Responsive security layout (browser only)
+Security card now flex-fills remaining height; its map grows inside the card.
+With DVR, shared climate dock/action gaps keep camera buttons at the same bottom
+position as climate actions. Without DVR the card consumes the camera row too.
+Leaflet viewport invalidates on map container resize (pan:false).
+Verified393x852 and430x932: action top differs from climate by <=0.02px,
+card bottom differs from seat bottom by <=0.18px. No command/media changes.
+Layout fixtures use no live GPS/map tiles; renders show waiting-for-location.
+Evidence: ../work/security-fill-20261129 (relative to repository root).
