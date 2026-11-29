@@ -8,10 +8,15 @@ FILES=sorted(p.relative_to(WEB).as_posix() for p in WEB.rglob('*') if p.is_file(
 def deploy(password):
  client=paramiko.SSHClient();client.load_system_host_keys()
  client.connect('193.242.125.144',username='root',password=password,timeout=15,allow_agent=False,look_for_keys=False)
+ client.get_transport().set_keepalive(15)
  def run(command):
-  _,out,err=client.exec_command(command,timeout=30);stdout=out.read().decode();stderr=err.read().decode();status=out.channel.recv_exit_status()
-  if status:raise RuntimeError(stderr or stdout)
-  return stdout
+  stdin,out,err=client.exec_command(command,timeout=30)
+  try:
+   stdout=out.read().decode();stderr=err.read().decode();status=out.channel.recv_exit_status()
+   if status:raise RuntimeError(stderr or stdout)
+   return stdout
+  finally:
+   stdin.close();out.close();err.close();out.channel.close()
  web='/opt/voyah-remote/vi-remote'
  backup='/root/vi-remote-sms-web-backup-'+datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d-%H%M%S')
  before=run('systemctl is-active voyah-remote.service; sha256sum /etc/voyah-remote/credentials.json /etc/nginx/sites-available/voyah-remote /etc/nginx/sites-available/voyah-iran')
