@@ -6,7 +6,7 @@ window.patchClimate=v=>{Object.assign(cache.values,v);for(const k of Object.keys
 setInterval(()=>{if(cache?.values)for(const k of Object.keys(cache.values))cache.fieldTimes[k]=Date.now()},500);
 window.climateRender=async(mode='off')=>{const now=Date.now();const v={battery:76,windowFL:'closed',windowFR:'closed',windowRL:'closed',windowRR:'closed',sunroof:'closed',hvacOn:mode==='on',hvacCool:mode==='on',hvacTemperature:23.5,hvacDefrost:mode==='on',driverHeat:mode==='heat'?2:0,driverVent:mode==='on'?2:0,passengerHeat:mode==='heat'?2:0,passengerVent:mode==='on'?1:0,cabin:23,outside:18};cache={values:v,observedAt:now,fieldTimes:Object.fromEntries(Object.keys(v).map(k=>[k,now]))};page('vehicle');selectTab('climate');await climateUI.refresh();render();document.getElementById('updated').textContent='آنلاین';document.getElementById('dot').classList.add('online');};window.climateTick=()=>climateUI.render();window.climateRefresh=()=>climateUI.refresh();`;
 await route.fulfill({contentType:"text/javascript",body})});
-await p.goto(process.env.VI_REMOTE_TEST_URL||'http://127.0.0.1:18770',{waitUntil:'domcontentloaded'});await p.addStyleTag({content:'body{padding-top:59px}#vehicle{height:calc(var(--app-height) - 59px);padding-bottom:106px}.bottom-tabs{height:96px;padding-bottom:39px}'});await p.evaluate(()=>climateRender());await p.evaluate(()=>document.fonts.ready);await p.waitForTimeout(1200);
+await p.goto(process.env.VI_REMOTE_TEST_URL||'http://127.0.0.1:18770',{waitUntil:'domcontentloaded'});await p.addStyleTag({content:':root{--safe-top:59px;--safe-bottom:34px}'});await p.evaluate(()=>climateRender());await p.evaluate(()=>document.fonts.ready);await p.waitForTimeout(1200);
 
 
 
@@ -24,9 +24,9 @@ for(const [device,width,height] of [['pro',393,852],['pro-max',430,932]]){
   assert.deepEqual(after,before,'seat controls moved with schedule');
   await p.screenshot({path:output+'/'+mode+'-scheduled-'+device+'.png'});
   for(const seat of ['driverVent','passengerVent'])assert.equal(await p.locator('[data-seat='+seat+']').isHidden(),mode==='x');
-  metrics.push(await p.evaluate(({mode,device})=>{const rect=s=>{const r=document.querySelector(s).getBoundingClientRect();return {width:r.width,height:r.height,top:r.top,bottom:r.bottom}};return {mode,device,cabin:rect('.climate-cabin'),button:rect('#climateShortcuts button'),shortcuts:rect('#climateShortcuts'),tabs:rect('.bottom-tabs'),overflow:document.documentElement.scrollWidth>innerWidth}},{mode,device}));
+  metrics.push(await p.evaluate(({mode,device})=>{const rect=s=>{const r=document.querySelector(s).getBoundingClientRect();return {width:r.width,height:r.height,top:r.top,bottom:r.bottom}};return {mode,device,cabin:rect('.climate-cabin'),button:rect('#climateShortcuts button'),shortcuts:rect('#climateShortcuts'),tabs:rect('.bottom-tabs'),header:rect('#vehicle>header'),seat:rect('.climate-seats'),title:rect('#climateTitle'),connection:rect('.connection'),overflow:document.documentElement.scrollWidth>innerWidth}},{mode,device}));
  }
 }
-for(const m of metrics){assert(!m.overflow);assert(Math.abs(m.cabin.width/m.cabin.height-369/160)<.01);assert(Math.abs(m.button.width/m.button.height-339/280)<.01);assert(m.shortcuts.bottom<=m.tabs.top,'shortcuts overlap tabs')}
+for(const m of metrics){assert(!m.overflow);assert(Math.abs(m.cabin.width/m.cabin.height-369/160)<.01);assert(Math.abs(m.button.width/m.button.height-339/280)<.01);assert(m.shortcuts.bottom<=m.tabs.top,'shortcuts overlap tabs');const unit=m.cabin.width/369;assert(Math.abs((m.tabs.top-m.shortcuts.bottom)/unit-11.5)<.1,'dock gap scale');assert(Math.abs((m.shortcuts.top-m.seat.bottom)/unit-5.5)<.3,'seat gap scale')}
 fs.writeFileSync(output+'/metrics.json',JSON.stringify(metrics,null,2));assert.deepEqual(errors,[]);await browser.close();console.log('PASS responsive C/X and stable seat positions');
 })().catch(e=>{console.error(e);process.exit(1)});

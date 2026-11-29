@@ -1,10 +1,21 @@
 /* One viewport budget: safe areas and navigation are counted once. */
-:root{--card-unit:calc(min(100vw - 24px,470px) / 369);--card-stack-gap:5px;--shortcut-clearance:8.5px;--shortcut-row-gap:5px}
-body{padding-bottom:0}
+:root{--card-unit:calc(min(100vw - 24px,470px) / 369);--card-stack-gap:calc(5 * var(--card-unit));--climate-dock-gap:calc(11.5 * var(--card-unit));--climate-actions-gap:calc(5.5 * var(--card-unit));--shortcut-clearance:calc(8.5 * var(--card-unit));--shortcut-row-gap:calc(5 * var(--card-unit));--safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);--nav-content-height:calc(62 * var(--card-unit));--shell-top-space:max(0px,calc(var(--app-height,100dvh) - var(--safe-top) - var(--safe-bottom) - 759 * var(--card-unit)))}
+body{padding-top:var(--safe-top);padding-bottom:0}
+/* The approved393×852 layout has759px inside its59/34 safe areas.
+   Extra height belongs above the composition, not between seats and actions. */
 /* Never paint the home composition at its unmeasured fallback scale. */
 #vehicle:not([data-layout-ready]){visibility:hidden}
-#vehicle{height:calc(var(--app-height,100dvh) - env(safe-area-inset-top));min-height:0;padding-bottom:calc(72px + env(safe-area-inset-bottom));position:relative}
-.bottom-tabs{height:calc(62px + env(safe-area-inset-bottom));padding:5px 8px env(safe-area-inset-bottom);gap:0}
+#vehicle{height:calc(var(--app-height,100dvh) - var(--safe-top));min-height:0;padding-bottom:calc(var(--nav-content-height) + 10 * var(--card-unit) + var(--safe-bottom));position:relative}
+.bottom-tabs{height:calc(var(--nav-content-height) + var(--safe-bottom));padding:calc(5 * var(--card-unit)) calc(8 * var(--card-unit)) var(--safe-bottom);gap:0;font-size:calc(11 * var(--card-unit))}
+.bottom-tabs>span{gap:calc(5 * var(--card-unit));line-height:calc(20 * var(--card-unit))}
+.bottom-tabs img{width:calc(28 * var(--card-unit));height:calc(28 * var(--card-unit))}
+.bottom-tabs [data-page="battery"] img{width:calc(24 * var(--card-unit));height:calc(24 * var(--card-unit));margin:calc(2 * var(--card-unit))}
+#vehicle>header{padding:calc(20 * var(--card-unit) + var(--shell-top-space)) calc(4 * var(--card-unit)) 0}
+#vehicle>header h1{margin:0;font-size:calc(27 * var(--card-unit));line-height:1.5;font-weight:700;text-align:right;direction:rtl;position:relative;top:var(--heading-ink-shift,0px)}
+#vehicle header .connection{transform:translateY(var(--connection-ink-shift,0px));top:calc(20 * var(--card-unit) + var(--shell-top-space));left:calc(4 * var(--card-unit));width:calc(160 * var(--card-unit));height:calc(24 * var(--card-unit));gap:calc(8 * var(--card-unit))}
+#vehicle header .connection small{height:calc(20 * var(--card-unit));font-size:calc(12 * var(--card-unit));line-height:calc(20 * var(--card-unit));transform:translateY(calc(-2 * var(--card-unit)))}
+#vehicle header .connection .dot{flex-basis:calc(9 * var(--card-unit));width:calc(9 * var(--card-unit));height:calc(9 * var(--card-unit))}
+
 .page-frame{position:relative;flex:1;min-height:0}
 .page-frame>#telemetry{height:calc(100% + var(--nav-frame-gap,10px) - var(--shortcut-clearance));min-height:0}
 .page-frame>#telemetry .car-scene{min-height:0;flex:1}

@@ -1,4 +1,4 @@
-#controlsTitle{font-size:28px;margin:0;color:#f3f6fa}
+
 #controlsPanel{height:100%;display:flex;flex-direction:column;gap:14px;min-height:0}
 #controlsPanel[hidden]{display:none}
 #controlsGrid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(4,minmax(0,1fr));gap:12px;flex:1;min-height:0}

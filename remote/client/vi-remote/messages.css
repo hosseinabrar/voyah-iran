@@ -1,5 +1,5 @@
 /* Geometry follows messages-simple-fa-v2; shared header/nav remain the same nodes. */
-#messagesTitle{font-size:27px;line-height:1.5;margin:0;text-align:right;direction:rtl;width:auto;font-weight:700}
+
 #vehicle.messages-page>header{justify-content:flex-start;gap:8px}
 #smsBlockedOpen{position:static;align-self:center;flex-shrink:0;padding:4px;width:38px;height:38px;background:none}
 #smsBlockedOpen img{width:30px;height:30px;object-fit:contain;transform:translateY(5px)}

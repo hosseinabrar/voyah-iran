@@ -2,8 +2,7 @@
 /* Geometry source: PassengerClimateView.kt, 770×370 canvas; operation group
    RectF(51,301,266,351), scaled1.1. X and Y scales are intentionally separate.
    Each selector has one definition; shared layout tokens own spacing and sizing. */
-#climateTitle{margin:0;font-size:calc(27 * var(--card-unit));line-height:1.5}
-#climatePanel{--card-gap:var(--card-stack-gap);--time-gap:calc(5 * var(--card-unit));--time-font:calc(22 * var(--card-unit));direction:rtl;display:flex;flex-direction:column;height:100%;width:100%;gap:var(--card-gap);padding:calc(5 * var(--card-unit)) 0 calc(12 * var(--card-unit));transform:none}
+#climatePanel{--card-gap:var(--card-stack-gap);--time-gap:calc(5 * var(--card-unit));--time-font:calc(22 * var(--card-unit));direction:rtl;display:flex;flex-direction:column;height:calc(100% + var(--nav-frame-gap,10px) - var(--climate-dock-gap));width:100%;gap:var(--card-gap);padding:calc(5 * var(--card-unit)) 0 0;transform:none}
 .climate-card{border:1px solid transparent;overflow:hidden;position:relative;flex-shrink:0}
 .climate-cabin{height:auto;aspect-ratio:369/160;container-type:size;--launcher-x:calc(100cqw / 770);--launcher-y:calc(100cqh / 370);--operation-height:calc(55 * var(--launcher-y))}
 .climate-cabin h2{position:absolute;top:calc(6 * var(--card-unit));right:calc(12 * var(--card-unit));margin:0;font-size:calc(14 * var(--card-unit));z-index:1}
@@ -84,7 +83,7 @@ svg.climate-time-icon{fill:none;stroke:#f3f6fa;stroke-width:1.8;stroke-linecap:r
 .climate-time-colon{font:400 calc(38 * var(--card-unit)) LauncherClimate,Arial;transform:translateY(calc(12 * var(--card-unit)))}
 
 /* Same four-column component as home; panel gap supplies vertical spacing. */
-#climateShortcuts{--home-gap:calc(10 * var(--card-unit));margin-top:0}
+#climateShortcuts{--home-gap:calc(10 * var(--card-unit));margin-top:auto}
 
 /* Inactive AC is distinct without moving its icon. */
 #climateAC:disabled{opacity:.4}

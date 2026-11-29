@@ -1,6 +1,6 @@
 /* Battery layout follows artwork/refinements/battery-concept-fa.png at phone scale. */
-#vehicle.battery-page>header{display:grid;grid-template-columns:1fr;gap:0;padding:20px 4px 0}
-#batteryTitle{grid-row:auto;font-size:29px;line-height:1.4;text-align:right;margin:0;font-weight:700;direction:rtl}
+#vehicle.battery-page>header{display:grid;grid-template-columns:1fr;gap:0;padding:calc(20 * var(--card-unit) + var(--shell-top-space)) calc(4 * var(--card-unit)) 0}
+
 #batteryPanel{padding-top:15px;display:flex;flex-direction:column;justify-content:flex-start;gap:var(--card-stack-gap)}
 .battery-card{border:1px solid transparent;padding:12px}
 .battery-card h2{font-size:17px;line-height:1.5;margin:0 0 5px;font-weight:700}
@@ -47,7 +47,7 @@ dialog{max-width:350px;width:calc(100% - 32px);border:1px solid #526170;border-r
 dialog::backdrop{background:#0009}dialog h2{font-size:19px}dialog p{font-size:12px;line-height:1.8}dialog label{display:flex;align-items:center;justify-content:space-between;margin:14px 0}dialog input{color-scheme:dark;direction:ltr;font:18px Numbers,VI}dialog button{font-size:12px;margin:4px}
 @media(max-width:370px){#batteryPercent{font-size:50px}.battery-hero>img{width:75px}.battery-hero{gap:8px}#batteryEta{font-size:10px}.schedule-heading h2{font-size:14px}.schedule-details b{font-size:17px}.battery-health strong{font-size:24px}.battery-health b{font-size:20px}.battery-health h2{font-size:12px}}
 /* Phone-scale line boxes mirror the reference rather than font-default leading. */
-#batteryTitle{line-height:36px}
+
 .battery-card{padding:11px}
 .battery-card h2{line-height:22px;margin-bottom:3px}
 #batteryPercent{font-size:56px;line-height:58px}
