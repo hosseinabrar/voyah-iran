@@ -21,7 +21,7 @@ export function batteryArtworkState(percent,charging){
  return {cells,color:cells<=1&&known?'red':'green',known};
 }
 // OEM pack current is discharge-positive; the UI displays charge-positive.
-export function displayedBatteryCurrent(value){return Number.isFinite(value)?(value===0?0:-value):null}
+export function displayedBatteryCurrent(value){if(!Number.isFinite(value))return null;const rounded=Number((-value).toFixed(1));return rounded===0?0:rounded}
 export function chargingPresentation(v,now=Date.now()){
  const disconnected=v.chargeConnected===false;
  const charging=v.chargeConnected===true&&v.charging===true;

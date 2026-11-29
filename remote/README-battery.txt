@@ -351,3 +351,7 @@ negative; zero remains zero and missing remains unknown. Raw telemetry untouched
 Go collector suite, X state suite (13 tests), and battery-policy JS tests pass.
 No connected ADB device: real AC/DC plug-in/charging validation pending.
 Collector source changed; payload binary NOT rebuilt, installed or deployed.
+
+2026-11-29 — Current display rounds to one decimal before zero/sign normalization.
+Tiny discharge now displays0.0 A instead of-0.0 A; nonzero discharge remains
+negative. Tested both signs near zero and0.051/-0.051. Raw telemetry unchanged.

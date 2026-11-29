@@ -50,3 +50,11 @@ assert.equal(displayedBatteryCurrent(-12.5),12.5);
 assert.equal(displayedBatteryCurrent(8),-8);
 assert.equal(displayedBatteryCurrent(0),0);
 assert.equal(displayedBatteryCurrent(null),null);
+
+for(const value of [0,-0,0.001,-0.001,0.049,-0.049]){
+ assert.equal(displayedBatteryCurrent(value),0);
+ assert.equal(displayedBatteryCurrent(value).toFixed(1),'0.0');
+}
+assert.equal(displayedBatteryCurrent(0.051).toFixed(1),'-0.1');
+assert.equal(displayedBatteryCurrent(-0.051).toFixed(1),'0.1');
+console.log('PASS current rounding removes negative zero and preserves nonzero signs');
