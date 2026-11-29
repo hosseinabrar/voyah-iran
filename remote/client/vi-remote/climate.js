@@ -15,13 +15,13 @@ export function setupClimate({getSnapshot,send,isConnected,onExpired=()=>{},onRe
  const scheduled=()=>timers.startAt>Date.now();
  let xHeat=null;
  const selectedMode=()=>{const v=values();if(scheduled())return xHeat??timers.settings?.heat??(timers.settings?.temperature>24?1:0);if(v.hvacOn!==true)return null;return isX()?(v.hvacHeat?1:v.hvacCool?0:null):(v.hvacCool===true?0:1)};
- const plan=()=>{const v=values();return {...(isX()?{heat:xHeat??timers.settings?.heat??(v.hvacHeat?1:0)}:{temperature:(xHeat??selectedMode()??0)===1?28:24}),...Object.fromEntries(seatKeys.map(k=>[k,isX()&&k.endsWith('Vent')?0:v[k]]))}};
+ const plan=()=>{const v=values();return {...(isX()?{heat:xHeat??timers.settings?.heat??(v.hvacHeat?1:0)}:{temperature:(xHeat??selectedMode()??0)===1?28:24,defrost:(xHeat??selectedMode()??0)===1&&v.hvacDefrost?1:0}),...Object.fromEntries(seatKeys.map(k=>[k,isX()&&k.endsWith('Vent')?0:v[k]]))}};
  $('climateShortcuts').replaceChildren(...shortcuts.map(item=>item.button));
  for(const id of ['climateScheduleBadge']){$(id).innerHTML=$('driverSeatSchedule').innerHTML;setText($(id).querySelector('b'),'زمان‌بندی شده')}
  let active=false,timers={startAt:0,stopAt:0},refreshing=false,timerVersion=0,sequence=0,editing=null,submitting=false,timerPending=0;
  function show(reason){if(!['running','accepted','confirmed','already','ok'].includes(reason))showFeedback()}
  function fresh(key){const s=getSnapshot(),at=s?.fieldTimes?.[key];return at>0&&Date.now()-at<10000&&at<Date.now()+1000}
- function values(){const s=getSnapshot();const v={};for(const key of [...Object.keys(climateCommands),'cabin','outside','hvacHeat'])if(s?.values?.[key]!=null)v[key]=s.values[key];if(scheduled()&&timers.settings){v.hvacTemperature=timers.settings.temperature;for(const k of seatKeys)v[k]=timers.settings[k]}for(const [key,p] of pending)v[key]=p.value;return v}
+ function values(){const s=getSnapshot();const v={};for(const key of [...Object.keys(climateCommands),'cabin','outside','hvacHeat'])if(s?.values?.[key]!=null)v[key]=s.values[key];if(scheduled()&&timers.settings){v.hvacTemperature=timers.settings.temperature;v.hvacDefrost=timers.settings.defrost===1;for(const k of seatKeys)v[k]=timers.settings[k]}for(const [key,p] of pending)v[key]=p.value;return v}
  function countdown(at){const n=Math.max(0,Math.ceil((at-Date.now())/1000));return [Math.floor(n/3600),Math.floor(n/60)%60,n%60].filter((_,i)=>i||n>=3600).map(n=>String(n).padStart(2,'0')).join(':')}
  function render(){
 
@@ -30,6 +30,7 @@ export function setupClimate({getSnapshot,send,isConnected,onExpired=()=>{},onRe
   const x=isX();$('climatePanel').classList.toggle('one-touch-x',x);
   const mode=selectedMode(),v=values();
   $('climateScheduleBadge').hidden=!scheduled();
+  $('climateDefrost').hidden=x||mode!==1;$('climateDefrost').setAttribute('aria-pressed',String(v.hvacDefrost===true));setImage($('climateDefrost').querySelector('img'),`assets/climate/defrost-${v.hvacDefrost?'on':'off'}.webp`);
   for(const [id,heat] of [['climateHeatX',1],['climateCoolX',0]]){$(id).setAttribute('aria-pressed',String(mode===heat));setImage($(id).querySelector('img'),`assets/climate/mode-${heat?'heat':'cool'}${mode===heat?'-on':''}.svg`)}
   art.update(scheduled()?{...v,hvacOn:false,...Object.fromEntries(seatKeys.map(k=>[k,0]))}:{...v,hvacHeat:mode===1});
   for(const side of ['driver','passenger']){const label=$(side+'SeatSchedule'),waiting=scheduled()&&(v[side+'Heat']>0||v[side+'Vent']>0);label.hidden=!waiting;if(waiting)setText(label.querySelector('b'),'زمان‌بندی شده')}
@@ -101,6 +102,7 @@ export function setupClimate({getSnapshot,send,isConnected,onExpired=()=>{},onRe
   if(on){stage('hvacCool',heat===0);if(isX())stage('hvacHeat',heat===1)}
   await submit('hvacOn',p,on?settings:{});xHeat=null;render();
  }
+ $('climateDefrost').onclick=async()=>{if(isX()||selectedMode()!==1)return;if(!isConnected()){show('offline');return}if(!scheduled()&&!fresh('hvacDefrost')){show('data_unavailable');return}const value=!values().hvacDefrost;if(!scheduled()&&activationBlocked('hvacDefrost',value))return;const p=stage('hvacDefrost',value);render();if(scheduled()){clearTimeout(draftTimer);await saveDraft()}else await submit('hvacDefrost',p,value?plan():{})};
  $('climateHeatX').onclick=()=>oneTouch(1);
  $('climateCoolX').onclick=()=>oneTouch(0);
  for(const b of document.querySelectorAll('[data-seat]'))b.onclick=()=>{const k=b.dataset.seat;if(isX()&&k.endsWith('Vent')){show('profile_unavailable');return}if(values()[k]==null){show('data_unavailable');return}const battery=getSnapshot()?.values?.battery;const stopOnly=!scheduled()&&(!fresh('battery')||!Number.isFinite(battery)||battery<20);change(k,stopOnly&&values()[k]>0?0:(values()[k]+1)%4)};

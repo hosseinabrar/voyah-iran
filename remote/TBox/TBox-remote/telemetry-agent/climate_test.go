@@ -198,3 +198,20 @@ func TestXClimateSchedulePlan(tt *testing.T) {
 		tt.Fatal("ambiguous plan accepted")
 	}
 }
+
+func TestClimatePlanOptionalDefrost(tst *testing.T) {
+	p := map[string]float64{"temperature": 28, "driverHeat": 0, "driverVent": 0, "passengerHeat": 0, "passengerVent": 0, "defrost": 1}
+	if !validClimatePlan(p) {
+		tst.Fatal("C scheduled windshield plan rejected")
+	}
+	p["defrost"] = 2
+	if validClimatePlan(p) {
+		tst.Fatal("invalid windshield selection accepted")
+	}
+	p["defrost"] = 1
+	delete(p, "temperature")
+	p["heat"] = 1
+	if validClimatePlan(p) {
+		tst.Fatal("X windshield plan accepted")
+	}
+}

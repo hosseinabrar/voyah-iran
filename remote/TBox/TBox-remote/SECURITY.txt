@@ -993,3 +993,69 @@ its title-relative size. Final approved placement is a right-aligned row below
 the cabin title (3 reference-unit gap), with the title position unchanged.
 Always show actual phone-framed
 renders after every visual correction, including small typography changes.
+
+VT climate rapid-mode audit —2026-11-29, read-only
+Sources: saved public web bundle ../work/vt-public-app-20261125.js;
+VT2.2.2VTR1.9 extracted appfwk.ubi XML/binary; prior new-ac.asm.
+
+Confirmed web behavior:
+See() toggle changes local state setpoint/rapid; no send until main button.
+setpoint: {mode:"temp",temp:<degrees>,glass_heat:<bool>,seat_fl:<signed level>,
+seat_fr:<signed level>,runtime:<minutes>}.
+rapid: same optional fields but mode:"rapid_cool" or "rapid_heat" and NO temp.
+Seat sign: heat positive1..3, ventilation negative1..3;0 off.
+Glass allowed only heat tab. If already active, main button sends {mode:"off"}.
+Selected cool/heat tab is not included in temp request: it selects seat sign/glass
+and display tone, while setpoint itself is the HVAC setting.
+Pee declares control_id80/control_value0, but actual command hook constructs
+{command_id:<uuid>,cmd:"climate",...settings}; control_id is NOT in this POST.
+$v posts /vehicles/<vin>/command (API base applied by ge).
+
+Confirmed receiving/execution capability from firmware:
+proc_atoms_dcvp_msg_newAcCtrl parses multiple present protobuf fields.
+VT patch replaces per-field exits with fall-through so settings are accumulated.
+control_command.xml80:0 -> power_on -> ac_ctrl.
+ac_ctrl dynamic signals include power,temp,rapid cool,rapid heat,glass,
+front seat heat/vent and runtime in CAN0x91, channel0,count3,interval2.
+can-in.xml positions (1-based): power1/2bits,runtime3/6,temp9/5,
+driverHeat14/3,cool17/2,heat19/2,glass21/2,driverVent27/3,
+passengerHeat30/3,passengerVent34/3. Temp factor0.5 offset17.5.
+newAcCtrl default temperature33 and runtime62 are omission/sentinel values.
+
+Unresolved boundary:
+Server-side cmd:climate -> protobuf translation is not in firmware/web bundle.
+Cannot claim exact numeric RemCool/RemHeat enums selected by rapid mode, or that
+observed current backend always chooses80:0, without server code/captured request.
+No evidence rapid directly sets fan speed; it requests special rapid HVAC mode.
+No physical test, outgoing request, configuration or product code change.
+Our current900:1 preset24/28 + one-touch recipe is NOT proven equivalent to
+VT's temp mode or rapid multi-parameter80:0 path.
+
+2026-11-29 — Original-X windshield / one-touch heat source audit:
+Read-only; no physical actuation or firmware change. Sources under ../work/:
+tbox-russian-x-c-auth-audit/Original-X/etc/remotecontrol/{control_command,control_atoms}.xml;
+tbox-virgin-x207-20261128/{control_atoms,can-in,multi-can-in}.xml and mcu-remote-handler.asm.
+X command49:1 selects heat_start via optional_position0; positions1..4 select
+seat heating. No windshield option in this recipe. heat_start requires powerMode3
+and inactive one-touch heat; sends tbox_oneTouchHeatSet_0x58_1=1 (off=2),
+authenticated channel0, three frames. DBC0x58 field startbit35/length2 (one-based).
+heat_start2 confirms AC_OneTouchHeatSts_0x2F1_1=1; this is NOT glass feedback.
+Audited MCU handler100426e6 accepts58/A8 and calls1004234c; C combined91
+is not a supported substitute in this route. No X command57/80, windshield atom
+or TBOX_GlassHeatReq/TBOX_RemGlassHeat_Req found in these command/DBC sources.
+Front ac_frontDefrostSts_0x3B6_1 and rear bcm_rearDefrostSts_0x3C1_1 are
+readable feedback, not command fields. No independent glass activation established.
+One-touch heat may cause downstream HVAC automatic behavior, but TBox sources
+do not establish whether it activates windshield heating/defrost. Need physical
+observation of separate glass/front-defrost feedback before claiming that side effect.
+Do not expose X independent windshield control or assume C command compatibility.
+
+2026-11-29 C heat-only windshield UI:
+Existing windshield raster reused as offline gray/orange variants; positioned on
+windshield without moving approved controls. Hidden for X/off/cool. Unscheduled
+tap immediately uses900:4/3; scheduled tap saves defrost0/1 in climate plan only.
+Optional C-only plan field persists through timer execution; native900:1 adds
+OEM windshield open/close atoms, not an inferred dynamic glass enum. Existing
+OEM temperature/power constraints remain. Optimistic state uses global rollback.
+Go telemetry-agent tests, native climate tests and C/X browser immediate/draft
+checks passed. No device installation, physical test, commit or publication.

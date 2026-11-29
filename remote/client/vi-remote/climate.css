@@ -126,3 +126,6 @@ svg.climate-time-icon{fill:none;stroke:#f3f6fa;stroke-width:1.8;stroke-linecap:r
 .climate-cabin h2 .seat-schedule svg{width:1em;height:1em}
 
 .climate-cabin h2 .seat-schedule b{font-size:.7em}
+
+.climate-defrost{position:absolute;left:calc(30% + 10px + 3.8 * var(--card-unit));top:calc(-7% + 3.8 * var(--card-unit));width:calc(68.4 * var(--card-unit));height:calc(68.4 * var(--card-unit));padding:calc(9 * var(--card-unit));background:none;border:0;box-shadow:none;outline:none}
+.climate-defrost img{width:100%;height:100%;object-fit:contain}

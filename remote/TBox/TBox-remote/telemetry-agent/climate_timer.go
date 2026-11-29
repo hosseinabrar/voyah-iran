@@ -8,12 +8,12 @@ import (
 var climateSeatKeys = []string{"driverHeat", "driverVent", "passengerHeat", "passengerVent"}
 
 func validClimatePlan(p map[string]float64) bool {
-	if len(p) != 5 {
+	if d, present := p["defrost"]; (len(p) != 5 && !(len(p) == 6 && present)) || (present && (d != 0 && d != 1)) {
 		return false
 	}
 	temperature, ok := p["temperature"]
 	if heat, x := p["heat"]; x {
-		if ok || (heat != 0 && heat != 1) || p["driverVent"] != 0 || p["passengerVent"] != 0 {
+		if _, hasDefrost := p["defrost"]; hasDefrost || ok || (heat != 0 && heat != 1) || p["driverVent"] != 0 || p["passengerVent"] != 0 {
 			return false
 		}
 	} else if !ok || temperature < 17.5 || temperature > 32.5 || temperature*2 != float64(int(temperature*2)) {

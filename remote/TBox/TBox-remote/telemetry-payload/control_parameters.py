@@ -10,7 +10,7 @@ def validate(params):
  limits={'temperature':(17.5,32.5,.5),'duration':(1,60,1)}
  for k in ('power','cool','heat','glass','book'):limits[k]=(0,2,1)
  for k in ('driverHeat','driverVent','passengerHeat','passengerVent'):limits[k]=(0,4,1)
- for k in ('option0','option1','option2','option3','option4'):limits[k]=(0,1,1)
+ for k in ('defrost','option0','option1','option2','option3','option4'):limits[k]=(0,1,1)
  for k,v in params.items():
   if k not in limits or isinstance(v,bool) or not isinstance(v,(int,float)):raise ValueError('parameters')
   lo,hi,step=limits[k]

@@ -34,7 +34,10 @@ def command(profile, ident, params):
    names=(['win_close_check'] if feature=='Heat' else [])+['power_on',seat+'Seat'+('Vent' if feature=='Heat' else 'Heat')+('_close4' if seat=='Pass' and feature=='Heat' else '_close')]
   names.append(seat+'Seat'+feature+('_lv'+str(level) if level else '_close4' if seat=='Pass' and feature=='Vent' else '_close'))
  if code in (1,4):
-  if set(params)-set(['temperature','driverHeat','driverVent','passengerHeat','passengerVent']):return None
+  if set(params)-set(['defrost','temperature','driverHeat','driverVent','passengerHeat','passengerVent']):return None
+  if params.get('defrost',0) not in (0,1):return None
+  if code==1 and 'defrost' in params:
+   names+=['windshield_open_nocheck','windshield_open_result'] if params['defrost']==1 else ['windshield_close_nocheck','windshield_close_result']
   for seat,owner in [('Dr','driver'),('Pass','passenger')]:
    heat=params.get(owner+'Heat',0);vent=params.get(owner+'Vent',0)
    if heat and vent:return None

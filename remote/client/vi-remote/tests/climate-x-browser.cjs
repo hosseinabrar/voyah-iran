@@ -22,7 +22,20 @@ for(const mode of ['c','x']){
  await p.evaluate(({state,mode})=>{testTimers={stopAt:0,startAt:state==='scheduled'?Date.now()+3600000:0,settings:{...(mode==='x'?{heat:1}:{temperature:28}),driverHeat:0,driverVent:0,passengerHeat:0,passengerVent:0}};patchClimate({hvacOn:state==='heat'||state==='cool',hvacHeat:state==='heat',hvacCool:state==='cool'});}, {state,mode});await p.evaluate(()=>climateRefresh());await p.waitForTimeout(700);
  assert.equal(await p.locator('#climateScheduleBadge').isVisible(),state==='scheduled');
  const bounds=await p.evaluate(()=>{const heat=document.getElementById('climateHeatX').getBoundingClientRect(),cool=document.getElementById('climateCoolX').getBoundingClientRect(),card=document.querySelector('.climate-cabin').getBoundingClientRect();return {left:cool.left-card.left,right:card.right-heat.right}});assert(Math.abs(bounds.left-bounds.right)<.1,'mode margins must mirror');
- if(mode==='c')await p.screenshot({path:output+'/'+state+'.png'});
+ if(mode==='c'){
+ await p.screenshot({path:output+'/'+state+'.png'});
+ if(state==='heat'||state==='scheduled'){
+  assert(await p.locator('#climateDefrost').isVisible());
+  const before=await p.evaluate(()=>sent.length);
+  await p.locator('#climateDefrost').click();
+  const request=await p.evaluate(()=>sent.at(-1));
+  assert.equal(request.action,state==='scheduled'?'climate-draft':'climate-send');
+  if(state==='scheduled')assert.equal(request.parameters.defrost,1);else assert.equal(request.command,'900:4');
+  await p.evaluate(()=>patchClimate({hvacDefrost:true}));await p.waitForTimeout(200);
+  await p.screenshot({path:output+'/'+state+'-defrost.png'});
+  await p.evaluate(()=>patchClimate({hvacDefrost:false}));
+ }
+ }else assert.equal(await p.locator('#climateDefrost').isVisible(),false);
  }
  const sentBefore=await p.evaluate(()=>sent.filter(m=>m.action==='climate-send').length);
  await p.locator('#climateCoolX').click();await p.waitForTimeout(4200);

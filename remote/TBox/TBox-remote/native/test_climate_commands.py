@@ -14,6 +14,11 @@ class ClimateTests(unittest.TestCase):
   for n in [1,4,6,11,13,21,23,31,33,41,43]:self.assertTrue(any(activation_atom(a,{}) for a in self.names(n,params if n in (1,4) else {})),n)
   for n in [0,3,5,8,9,10,20,30,40]:self.assertFalse(any(activation_atom(a,{}) for a in self.names(n)),n)
   self.assertFalse(activation_atom('ac_ctrl',{'temperature':24}))
+ def test_scheduled_defrost_uses_explicit_glass_atoms(self):
+  p=dict(temperature=28,driverHeat=0,driverVent=0,passengerHeat=0,passengerVent=0,defrost=1)
+  self.assertIn('windshield_open_result',self.names(1,p))
+  p['defrost']=0
+  self.assertIn('windshield_close_result',self.names(1,p))
  def test_off_is_independent(self):
   for n in [0,3,10,20,30,40]:
    names=self.names(n);self.assertFalse(any('power_off' in s or 'win_close' in s for s in names))

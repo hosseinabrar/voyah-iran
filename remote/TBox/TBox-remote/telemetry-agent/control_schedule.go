@@ -328,7 +328,7 @@ func validControlParameters(req t.Request) bool {
 		case "power", "cool", "heat", "glass", "book":
 		case "driverHeat", "driverVent", "passengerHeat", "passengerVent":
 			hi = 4
-		case "option0", "option1", "option2", "option3", "option4":
+		case "defrost", "option0", "option1", "option2", "option3", "option4":
 			hi = 1
 		default:
 			return false
