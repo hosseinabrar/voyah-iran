@@ -16,6 +16,7 @@ export function commandPatch(m,v={}){
  if(family===48&&n===1)return {hvacCool:false,driverVent:0,passengerVent:0,...(Number.isFinite(p.temperature)?{hvacTemperature:p.temperature}:{})};
  if(family===49&&n===1)return {driverHeat:0,passengerHeat:0,...(Number.isFinite(p.temperature)?{hvacTemperature:p.temperature}:{})};
  if(family!==900)return {};
+ if(n===50||n===51)return {hvacCool:n===50,hvacHeat:n===51};
  if(n===0)return {hvacOn:false};
  const settings=Object.fromEntries(['driverHeat','driverVent','passengerHeat','passengerVent'].filter(k=>Number.isFinite(p[k])).map(k=>[k,p[k]]));
  if(n===1)return {hvacOn:true,hvacTemperature:p.temperature,hvacCool:p.temperature<=24,...settings};

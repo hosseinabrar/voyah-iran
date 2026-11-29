@@ -2,50 +2,50 @@
 /* Geometry source: PassengerClimateView.kt, 770×370 canvas; operation group
    RectF(51,301,266,351), scaled1.1. X and Y scales are intentionally separate.
    Each selector has one definition; shared layout tokens own spacing and sizing. */
-#climateTitle{margin:0;font-size:27px;line-height:1.5}
-#climatePanel{--card-gap:var(--card-stack-gap);--time-gap:5px;--time-font:22px;direction:rtl;display:flex;flex-direction:column;height:100%;width:100%;gap:var(--card-gap);padding:5px 0 12px;transform:none}
+#climateTitle{margin:0;font-size:calc(27 * var(--card-unit));line-height:1.5}
+#climatePanel{--card-gap:var(--card-stack-gap);--time-gap:calc(5 * var(--card-unit));--time-font:calc(22 * var(--card-unit));direction:rtl;display:flex;flex-direction:column;height:100%;width:100%;gap:var(--card-gap);padding:calc(5 * var(--card-unit)) 0 calc(12 * var(--card-unit));transform:none}
 .climate-card{border:1px solid transparent;overflow:hidden;position:relative;flex-shrink:0}
-.climate-cabin{height:160px;container-type:size;--launcher-x:calc(100cqw / 770);--launcher-y:calc(100cqh / 370);--operation-height:calc(55 * var(--launcher-y))}
-.climate-cabin h2{position:absolute;top:6px;right:12px;margin:0;font-size:14px;z-index:1}
+.climate-cabin{height:auto;aspect-ratio:369/160;container-type:size;--launcher-x:calc(100cqw / 770);--launcher-y:calc(100cqh / 370);--operation-height:calc(55 * var(--launcher-y))}
+.climate-cabin h2{position:absolute;top:calc(6 * var(--card-unit));right:calc(12 * var(--card-unit));margin:0;font-size:calc(14 * var(--card-unit));z-index:1}
 .climate-dashboard{display:block;width:100%;height:100%;object-fit:fill}
-.climate-controls{position:absolute;bottom:16px;left:10px;right:10px;display:flex;direction:rtl;align-items:center;justify-content:center;gap:10px;height:var(--operation-height)}
+.climate-controls{position:absolute;bottom:calc(16 * var(--card-unit));left:calc(10 * var(--card-unit));right:calc(10 * var(--card-unit));display:flex;direction:rtl;align-items:center;justify-content:center;gap:calc(10 * var(--card-unit));height:var(--operation-height)}
 .climate-operation-group{height:var(--operation-height);display:flex;align-items:center;flex:none;border:0;position:relative;isolation:isolate}
 .climate-operation-group{direction:rtl;gap:calc(20.9 * var(--launcher-x));padding-inline:calc(6.6 * var(--launcher-x)) calc(23.1 * var(--launcher-x))}
 .climate-operation-group button{position:static;flex:none;width:calc(55 * var(--launcher-x));height:var(--operation-height);padding:0;border:0;background:none;border-radius:0}
 .climate-operation-group img{display:block;width:100%;height:100%;object-fit:fill;transform:scale(1.265)}
 .climate-operation-group:before{content:"";position:absolute;top:-10.5%;bottom:-10.5%;width:121%;z-index:-1;pointer-events:none;background:url(assets/climate/air_bg_operation.webp) center/100% 100% no-repeat}
 .climate-operation-group:before{left:-10.5%}
-.climate-step{display:flex;align-items:center;justify-content:center;flex:none;border:1px solid #4b5c6b;border-radius:8px;background:#293846;padding:0;font:20px/1 Arial,sans-serif}
+.climate-step{display:flex;align-items:center;justify-content:center;flex:none;border:1px solid #4b5c6b;border-radius:calc(8 * var(--card-unit));background:#293846;padding:0;font:calc(20 * var(--card-unit))/1 Arial,sans-serif}
 .climate-step:disabled{opacity:.25;cursor:default}
-.climate-seats{display:flex;flex-direction:column;min-height:0;flex:0 0 auto;padding:7px 0 4px}
-.climate-seat-labels{position:relative;height:22px;flex:none;color:#c2c7cc;font-size:14px;line-height:22px;direction:ltr}
+.climate-seats{display:flex;flex-direction:column;min-height:0;flex:0 0 auto;padding:calc(7 * var(--card-unit)) 0 calc(4 * var(--card-unit))}
+.climate-seat-labels{position:relative;height:calc(22 * var(--card-unit));flex:none;color:#c2c7cc;font-size:calc(14 * var(--card-unit));line-height:calc(22 * var(--card-unit));direction:ltr}
 .climate-seat-labels span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
-.climate-seat-labels span:first-child{left:calc(28.8% - 5px)}
+.climate-seat-labels span:first-child{left:calc(28.8% - calc(5 * var(--card-unit)))}
 .climate-seat-labels span:last-child{left:71.2%}
 .climate-seat-art{display:block;flex:none;width:100%;height:auto;aspect-ratio:556/225;object-fit:contain}
-.climate-seat-controls{position:relative;display:grid;grid-template-columns:1fr 1fr;direction:ltr;flex:none;padding:0 14px;margin-top:-7px}
-.climate-seat-controls>div{display:flex;justify-content:center;align-items:center;gap:2px;position:relative}
-.climate-seat-controls:before{content:"";position:absolute;left:50%;top:50%;transform:translateY(-50%);width:calc((100vw - 24px)/556);height:calc((100vw - 24px)*35/556);max-width:.85px;max-height:29.6px;background:#bfc9de22}
-.climate-seat-controls button{width:44px;height:44px;padding:0;border:0;background:none;border-radius:10px}
+.climate-seat-controls{position:relative;display:grid;grid-template-columns:1fr 1fr;direction:ltr;flex:none;padding:0 calc(14 * var(--card-unit));margin-top:calc(-7 * var(--card-unit))}
+.climate-seat-controls>div{display:flex;justify-content:center;align-items:center;gap:calc(2 * var(--card-unit));position:relative}
+.climate-seat-controls:before{content:"";position:absolute;left:50%;top:50%;transform:translateY(-50%);width:calc(369 / 556 * var(--card-unit));height:calc(369 * 35 / 556 * var(--card-unit));background:#bfc9de22}
+.climate-seat-controls button{width:calc(44 * var(--card-unit));height:calc(44 * var(--card-unit));padding:0;border:0;background:none;border-radius:calc(10 * var(--card-unit))}
 .climate-seat-controls img{width:100%;height:100%;object-fit:contain}
-.climate-temps{display:flex;direction:ltr;align-items:center;justify-content:space-evenly;padding:5px;min-height:32px;font-size:12px}
-.climate-temps>span{display:flex;align-items:center;justify-content:center;gap:6px;flex:1}
+.climate-temps{display:flex;direction:ltr;align-items:center;justify-content:space-evenly;padding:calc(5 * var(--card-unit));min-height:calc(32 * var(--card-unit));font-size:calc(12 * var(--card-unit))}
+.climate-temps>span{display:flex;align-items:center;justify-content:center;gap:calc(6 * var(--card-unit));flex:1}
 .climate-temps>span+span{border-left:1px solid #526878}
-.climate-temps img{width:18px;height:18px;object-fit:contain}
-.climate-temps b{font-size:16px}
+.climate-temps img{width:calc(18 * var(--card-unit));height:calc(18 * var(--card-unit));object-fit:contain}
+.climate-temps b{font-size:calc(16 * var(--card-unit))}
 /* Both rows use the same physical LTR grid: action / value / RTL title / icon.
    No elastic space between these first three columns, or inside the value. */
-.climate-timer{display:grid;grid-template-columns:64px max-content minmax(0,1fr) 24px;align-items:center;column-gap:var(--time-gap);direction:ltr;height:54px;min-height:54px;padding:7px 10px}
+.climate-timer{display:grid;grid-template-columns:calc(64 * var(--card-unit)) max-content minmax(0,1fr) calc(24 * var(--card-unit));align-items:center;column-gap:var(--time-gap);direction:ltr;height:calc(54 * var(--card-unit));min-height:calc(54 * var(--card-unit));padding:calc(7 * var(--card-unit)) calc(10 * var(--card-unit))}
 .climate-timer-content{display:contents}
-button.climate-action{display:inline-flex;align-items:center;justify-content:center;flex:none;width:64px;height:32px;padding:0;border:0;border-radius:10px;font:700 13px/1.5 VI,sans-serif;background:#168ff2;color:#fff}
+button.climate-action{display:inline-flex;align-items:center;justify-content:center;flex:none;width:calc(64 * var(--card-unit));height:calc(32 * var(--card-unit));padding:0;border:0;border-radius:calc(10 * var(--card-unit));font:700 calc(13 * var(--card-unit))/1.5 VI,sans-serif;background:#168ff2;color:#fff}
 .climate-timer>.climate-action{grid-column:1;grid-row:1}
 .climate-action.blocked{background:#364450;color:#96a3ae}
 .climate-action.cancel{background:#ce3947;color:#fff}
-.climate-time-value{grid-column:2;grid-row:1;display:flex;align-items:center;justify-content:flex-start;height:32px;min-width:0;direction:ltr}
-.climate-time-icon{grid-column:4;grid-row:1;width:24px;height:24px;display:block;object-fit:contain}
+.climate-time-value{grid-column:2;grid-row:1;display:flex;align-items:center;justify-content:flex-start;height:calc(32 * var(--card-unit));min-width:0;direction:ltr}
+.climate-time-icon{grid-column:4;grid-row:1;width:calc(24 * var(--card-unit));height:calc(24 * var(--card-unit));display:block;object-fit:contain}
 svg.climate-time-icon{fill:none;stroke:#f3f6fa;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.climate-timer h2{grid-column:3;grid-row:1;min-width:0;margin:0;font-size:12px;font-weight:400;line-height:1.5;direction:rtl;text-align:right}
-.climate-time-value .climate-countdown{display:block;width:max-content;min-width:0;height:32px;margin:0;padding:0;text-align:left;font:700 var(--time-font)/32px Numbers,Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:0;direction:ltr}
+.climate-timer h2{grid-column:3;grid-row:1;min-width:0;margin:0;font-size:calc(12 * var(--card-unit));font-weight:400;line-height:1.5;direction:rtl;text-align:right}
+.climate-time-value .climate-countdown{display:block;width:max-content;min-width:0;height:calc(32 * var(--card-unit));margin:0;padding:0;text-align:left;font:700 var(--time-font)/calc(32 * var(--card-unit)) Numbers,Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:0;direction:ltr}
 .climate-time-value .climate-countdown{width:max-content;min-width:0}
 #climateStartCountdown{color:#f5c469}
 #climatePanel button{touch-action:manipulation;transition:background .2s,color .2s,opacity .2s}
@@ -54,49 +54,61 @@ svg.climate-time-icon{fill:none;stroke:#f3f6fa;stroke-width:1.8;stroke-linecap:r
 
 
 .bottom-tabs [data-page="climate"].selected img{filter:brightness(0) saturate(100%) invert(47%) sepia(97%) saturate(2037%) hue-rotate(181deg) brightness(104%) contrast(103%)}
-.bottom-tabs [data-page="climate"] img{width:25px;height:25px;object-fit:contain}
+.bottom-tabs [data-page="climate"] img{width:calc(25 * var(--card-unit));height:calc(25 * var(--card-unit));object-fit:contain}
 @media(max-height:760px){#climatePanel{padding-bottom:0}}
 
-.climate-temperature-wheel{position:absolute;left:10px;top:calc(75 * var(--launcher-y));width:calc(116 * var(--launcher-x));height:calc(155 * var(--launcher-y));touch-action:none;cursor:ns-resize;z-index:1}
+.climate-temperature-wheel{position:absolute;left:calc(10 * var(--card-unit));top:calc(75 * var(--launcher-y));width:calc(116 * var(--launcher-x));height:calc(155 * var(--launcher-y));touch-action:none;cursor:ns-resize;z-index:1}
 
-.climate-timer:not(.has-countdown){grid-template-columns:64px minmax(0,1fr) 24px}
+.climate-timer:not(.has-countdown){grid-template-columns:calc(64 * var(--card-unit)) minmax(0,1fr) calc(24 * var(--card-unit))}
 .climate-timer:not(.has-countdown) .climate-time-value{display:none}
 .climate-timer:not(.has-countdown) .climate-time-icon{grid-column:3}
 .climate-timer:not(.has-countdown) h2{grid-column:2}
-.climate-timer-editor{display:flex;align-items:center;justify-content:center;min-height:196px;margin:16px 0 22px}
-.climate-timer-actions{display:flex;direction:rtl;gap:10px}
-#climateTimerDialog .climate-timer-actions button{flex:1;width:auto;height:42px;padding:12px 20px}
+.climate-timer-editor{display:flex;align-items:center;justify-content:center;min-height:calc(196 * var(--card-unit));margin:calc(16 * var(--card-unit)) 0 calc(22 * var(--card-unit))}
+.climate-timer-actions{display:flex;direction:rtl;gap:calc(10 * var(--card-unit))}
+#climateTimerDialog .climate-timer-actions button{flex:1;width:auto;height:calc(42 * var(--card-unit));padding:calc(12 * var(--card-unit)) calc(20 * var(--card-unit))}
 #climateTimerDismiss.climate-action{background:#35435b}
 
-#climateTimerDialog{padding:24px;max-width:360px;width:calc(100% - 32px)}
-.climate-timer-heading{display:flex;direction:rtl;align-items:center;justify-content:flex-start;gap:9px}
-#climateTimerDialog h2{margin:0;text-align:right;font-size:18px;line-height:28px}
-.climate-timer-heading svg,.climate-timer-heading img{width:24px;height:24px;flex:none}
+#climateTimerDialog{padding:calc(24 * var(--card-unit));max-width:360px;width:calc(100% - calc(32 * var(--card-unit)))}
+.climate-timer-heading{display:flex;direction:rtl;align-items:center;justify-content:flex-start;gap:calc(9 * var(--card-unit))}
+#climateTimerDialog h2{margin:0;text-align:right;font-size:calc(18 * var(--card-unit));line-height:calc(28 * var(--card-unit))}
+.climate-timer-heading svg,.climate-timer-heading img{width:calc(24 * var(--card-unit));height:calc(24 * var(--card-unit));flex:none}
 .climate-timer-heading svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.number-wheel{width:92px;height:168px;padding:56px 0;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;direction:ltr;font-family:LauncherClimate,Arial;outline-offset:3px;mask-image:linear-gradient(transparent,#000 25%,#000 75%,transparent)}
+.number-wheel{width:calc(92 * var(--card-unit));height:calc(168 * var(--card-unit));padding:calc(56 * var(--card-unit)) 0;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;direction:ltr;font-family:LauncherClimate,Arial;outline-offset:calc(3 * var(--card-unit));mask-image:linear-gradient(transparent,#000 25%,#000 75%,transparent)}
 .number-wheel::-webkit-scrollbar{display:none}
-.number-wheel>span{display:flex;align-items:center;justify-content:center;height:56px;flex:none;scroll-snap-align:center;font-weight:400;line-height:1;cursor:pointer}
-.climate-duration-picker{display:flex;direction:rtl;align-items:center;justify-content:center;gap:3px}
-.climate-minute-unit{font:400 22.218px VI,sans-serif;transform:translateY(9px)}
-.climate-schedule-picker{display:flex;direction:ltr;gap:8px;align-items:center}
-.climate-wheel-column{display:flex;flex-direction:column;align-items:center;gap:5px}
-.climate-wheel-column>span{font-size:13px;color:#bfc9de}
-.climate-time-colon{font:400 38px LauncherClimate,Arial;transform:translateY(12px)}
+.number-wheel>span{display:flex;align-items:center;justify-content:center;height:calc(56 * var(--card-unit));flex:none;scroll-snap-align:center;font-weight:400;line-height:1;cursor:pointer}
+.climate-duration-picker{display:flex;direction:rtl;align-items:center;justify-content:center;gap:calc(3 * var(--card-unit))}
+.climate-minute-unit{font:400 calc(22.218 * var(--card-unit)) VI,sans-serif;transform:translateY(calc(9 * var(--card-unit)))}
+.climate-schedule-picker{display:flex;direction:ltr;gap:calc(8 * var(--card-unit));align-items:center}
+.climate-wheel-column{display:flex;flex-direction:column;align-items:center;gap:calc(5 * var(--card-unit))}
+.climate-wheel-column>span{font-size:calc(13 * var(--card-unit));color:#bfc9de}
+.climate-time-colon{font:400 calc(38 * var(--card-unit)) LauncherClimate,Arial;transform:translateY(calc(12 * var(--card-unit)))}
 
 /* Same four-column component as home; panel gap supplies vertical spacing. */
-#climateShortcuts{--home-gap:10px;margin-top:0}
+#climateShortcuts{--home-gap:calc(10 * var(--card-unit));margin-top:0}
 
 /* Inactive AC is distinct without moving its icon. */
 #climateAC:disabled{opacity:.4}
-.climate-timer .waiting{font-family:VI;font-size:12px;white-space:nowrap}
+.climate-timer .waiting{font-family:VI;font-size:calc(12 * var(--card-unit));white-space:nowrap}
 
-.climate-seat-controls .seat-schedule{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:43.2px;height:44px;flex:none;color:#e9bb60;font-size:7.2px;line-height:12px;white-space:nowrap;direction:rtl}
+.climate-seat-controls .seat-schedule{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(3 * var(--card-unit));width:calc(43.2 * var(--card-unit));height:calc(44 * var(--card-unit));flex:none;color:#e9bb60;font-size:calc(7.2 * var(--card-unit));line-height:calc(12 * var(--card-unit));white-space:nowrap;direction:rtl}
 .climate-seat-controls .seat-schedule[hidden]{display:flex!important;visibility:hidden}
-.seat-schedule svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.seat-schedule svg{width:calc(19 * var(--card-unit));height:calc(19 * var(--card-unit));fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .seat-schedule b{font:inherit}
 
-/* Keep the schedule slot 5px from the divider, even when it is hidden. */
-.climate-seat-controls>div:first-child{justify-content:flex-end;padding-right:5px;transform:translateX(-5px)}
-.climate-seat-controls>div:last-child{justify-content:flex-start;padding-left:5px;transform:translateX(5px)}
+/* Keep the schedule slot calc(5 * var(--card-unit)) from the divider, even when it is hidden. */
+.climate-seat-controls>div:first-child{justify-content:flex-end;padding-right:calc(5 * var(--card-unit));transform:translateX(calc(-5 * var(--card-unit)))}
+.climate-seat-controls>div:last-child{justify-content:flex-start;padding-left:calc(5 * var(--card-unit));transform:translateX(calc(5 * var(--card-unit)))}
 
-.climate-seat-controls .seat-schedule{transform:translateY(3px)}
+.climate-seat-controls .seat-schedule{transform:translateY(calc(3 * var(--card-unit)))}
+
+/* Original-X has OEM one-touch commands, no parameterized temperature request. */
+.climate-one-touch{position:absolute;bottom:calc(16 * var(--card-unit));inset-inline:calc(12 * var(--card-unit));display:flex;justify-content:center;gap:calc(12 * var(--card-unit))}
+.climate-one-touch .climate-action{min-width:calc(100 * var(--card-unit))}
+.climate-one-touch [aria-pressed="true"]{box-shadow:inset 0 calc(-3 * var(--card-unit)) #ff8d32}
+/* X keeps two fixed slots centered under each seat cushion. The empty
+   schedule slot remains present so heat controls never move between states. */
+.one-touch-x .climate-seat-controls{padding-inline:0}
+.one-touch-x .climate-seat-controls>div{justify-content:center;padding-inline:0;transform:translateX(10px)}
+.one-touch-x .climate-seat-controls>div:last-child{transform:translateX(-10px)}
+.climate-seat-controls .blocked{opacity:.45}
+#climatePanel [hidden]:not(.seat-schedule){display:none!important}

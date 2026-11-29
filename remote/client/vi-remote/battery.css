@@ -5,7 +5,7 @@
 .battery-card{border:1px solid transparent;padding:12px}
 .battery-card h2{font-size:17px;line-height:1.5;margin:0 0 5px;font-weight:700}
 .battery-hero{display:flex;direction:ltr;align-items:center;gap:14px}
-.battery-hero>img{width:88px;height:130px;object-fit:contain;flex-shrink:0}
+.battery-hero>img{width:25.65%;height:auto;aspect-ratio:88/130;object-fit:contain;flex-shrink:0}
 .battery-hero>div{flex:1;text-align:center;direction:rtl;min-width:0}
 #batteryPercent{display:block;font-size:58px;line-height:1.08;direction:ltr;text-align:center}
 .charging-line{display:flex;justify-content:center;align-items:center;gap:7px;margin:6px 0}

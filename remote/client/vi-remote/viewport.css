@@ -1,5 +1,5 @@
 /* One viewport budget: safe areas and navigation are counted once. */
-:root{--card-stack-gap:5px;--shortcut-clearance:8.5px;--shortcut-row-gap:5px}
+:root{--card-unit:calc(min(100vw - 24px,470px) / 369);--card-stack-gap:5px;--shortcut-clearance:8.5px;--shortcut-row-gap:5px}
 body{padding-bottom:0}
 /* Never paint the home composition at its unmeasured fallback scale. */
 #vehicle:not([data-layout-ready]){visibility:hidden}
@@ -18,7 +18,7 @@ body{padding-bottom:0}
 #navigationDialog button{background:#303e4c}
 
 /* Home shortcuts share the climate reference clearances; scene takes freed height. */
-#telemetry{--home-gap:10px}
+#telemetry{--home-gap:calc(10 * var(--card-unit))}
 #telemetry .energy{gap:var(--home-gap)}
 #telemetry .energy article{padding:7px 12px;}
 #telemetry .amount{margin:5px 0 3px;gap:8px;align-items:flex-end}
@@ -32,9 +32,9 @@ body{padding-bottom:0}
 .home-shortcuts{flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--home-gap);direction:rtl;margin-top:var(--home-gap)}
 #telemetry .home-shortcuts{row-gap:var(--shortcut-row-gap);margin-top:var(--shortcut-clearance)}
 /* Every icon file is 256 square; every instance uses this same square slot. */
-.home-shortcut{height:70px;padding:5px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:linear-gradient(180deg,#25445f,#18324b);border:1px solid #4279a5;border-radius:18px;color:#f3f6fa;font:400 13px/17px VI,sans-serif;box-shadow:inset 0 1px 0 #ffffff12,0 3px 0 #09121d,0 4px 7px #00000038;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .12s ease,box-shadow .12s ease,background .12s ease,border-color .12s ease}
-.home-shortcut-icon{display:block;width:32px;height:32px;aspect-ratio:1;object-fit:contain;flex:none}
-.home-shortcut-label{min-height:17px;white-space:nowrap;font-size:11px;line-height:17px}
+.home-shortcut{height:auto;aspect-ratio:339/280;padding:5px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:linear-gradient(180deg,#25445f,#18324b);border:1px solid #4279a5;border-radius:calc(18 * var(--card-unit));color:#f3f6fa;font:400 13px/17px VI,sans-serif;box-shadow:inset 0 1px 0 #ffffff12,0 3px 0 #09121d,0 4px 7px #00000038;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .12s ease,box-shadow .12s ease,background .12s ease,border-color .12s ease}
+.home-shortcut-icon{display:block;width:calc(32 * var(--card-unit));height:auto;aspect-ratio:1;object-fit:contain;flex:none}
+.home-shortcut-label{min-height:calc(17 * var(--card-unit));white-space:nowrap;font-size:calc(11 * var(--card-unit));line-height:calc(17 * var(--card-unit))}
 @media(max-width:370px){.home-shortcut-label{font-size:10px}}
 
 .home-shortcut:active{transform:translateY(2px);background:linear-gradient(180deg,#315c7d,#234563);border-color:#69a9dc;box-shadow:inset 0 2px 4px #00000038,0 1px 0 #09121d}
