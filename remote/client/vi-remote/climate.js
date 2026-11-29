@@ -4,20 +4,20 @@ import {commandPatch} from './command-state.js';
 import {createShortcut} from './home-shortcuts.js';
 import {numberWheel} from './number-wheel.js';
 import {setImage,setText} from './motion.js';
-import {temperatureWheel} from './climate-temperature.js';
 import {climateArtwork} from './climate-artwork.js';
 export const climateCommands={hvacCool:v=>`900:${v?6:5}`,hvacOn:v=>`900:${v?1:0}`,hvacTemperature:()=> '900:2',hvacDefrost:v=>`900:${v?4:3}`,driverHeat:v=>`900:${10+v}`,driverVent:v=>`900:${20+v}`,passengerHeat:v=>`900:${30+v}`,passengerVent:v=>`900:${40+v}`};
 export function setupClimate({getSnapshot,send,isConnected,onExpired=()=>{},onReply=()=>{}}){
  const $=id=>document.getElementById(id),pending=new Map(),art=climateArtwork($('climateDashboard'),$('climateSeats'));
  const shortcuts=Array.from({length:4},(_,i)=>createShortcut(()=>shortcut(i)));
- const drafts=new Map();let draftTimer=0,confirming=false,shortcutBusy=false,shortcutJob=null,shortcutIndex=-1;
+ const drafts=new Map();let draftTimer=0,shortcutBusy=false,shortcutJob=null,shortcutIndex=-1;
  const seatKeys=['driverHeat','driverVent','passengerHeat','passengerVent'];
  const isX=()=>getSnapshot()?.values?.climateMode==='one-touch-x';
  const scheduled=()=>timers.startAt>Date.now();
  let xHeat=null;
- const plan=()=>{const v=values();return {...(isX()?{heat:xHeat??timers.settings?.heat??(v.hvacHeat?1:0)}:{temperature:v.hvacTemperature}),...Object.fromEntries(seatKeys.map(k=>[k,isX()&&k.endsWith('Vent')?0:v[k]]))}};
+ const selectedMode=()=>{const v=values();if(scheduled())return xHeat??timers.settings?.heat??(timers.settings?.temperature>24?1:0);if(v.hvacOn!==true)return null;return isX()?(v.hvacHeat?1:v.hvacCool?0:null):(v.hvacCool===true?0:1)};
+ const plan=()=>{const v=values();return {...(isX()?{heat:xHeat??timers.settings?.heat??(v.hvacHeat?1:0)}:{temperature:(xHeat??selectedMode()??0)===1?28:24}),...Object.fromEntries(seatKeys.map(k=>[k,isX()&&k.endsWith('Vent')?0:v[k]]))}};
  $('climateShortcuts').replaceChildren(...shortcuts.map(item=>item.button));
- const wheel=temperatureWheel($('climateTemperature'),v=>change('hvacTemperature',v));
+ for(const id of ['climateScheduleBadge']){$(id).innerHTML=$('driverSeatSchedule').innerHTML;setText($(id).querySelector('b'),'زمان‌بندی شده')}
  let active=false,timers={startAt:0,stopAt:0},refreshing=false,timerVersion=0,sequence=0,editing=null,submitting=false,timerPending=0;
  function show(reason){if(!['running','accepted','confirmed','already','ok'].includes(reason))showFeedback()}
  function fresh(key){const s=getSnapshot(),at=s?.fieldTimes?.[key];return at>0&&Date.now()-at<10000&&at<Date.now()+1000}
@@ -28,17 +28,12 @@ export function setupClimate({getSnapshot,send,isConnected,onExpired=()=>{},onRe
 
   const snap=getSnapshot();
   const x=isX();$('climatePanel').classList.toggle('one-touch-x',x);
-  $('climateOneTouch').hidden=!x;
-  $('climateTemperature').hidden=x;
-  for(const el of $('climatePanel').querySelectorAll('.climate-controls'))el.hidden=x;
-  for(const [id,key] of [['climateHeatX','hvacHeat'],['climateCoolX','hvacCool']])$(id).setAttribute('aria-pressed',String(scheduled()&&x ? plan().heat===(key==='hvacHeat'?1:0) : getSnapshot()?.values?.[key]===true));
-  const v=values();art.update(scheduled()?{...v,...Object.fromEntries(seatKeys.map(k=>[k,0]))}:v);
+  const mode=selectedMode(),v=values();
+  $('climateScheduleBadge').hidden=!scheduled();
+  for(const [id,heat] of [['climateHeatX',1],['climateCoolX',0]]){$(id).setAttribute('aria-pressed',String(mode===heat));setImage($(id).querySelector('img'),`assets/climate/mode-${heat?'heat':'cool'}${mode===heat?'-on':''}.svg`)}
+  art.update(scheduled()?{...v,hvacOn:false,...Object.fromEntries(seatKeys.map(k=>[k,0]))}:{...v,hvacHeat:mode===1});
   for(const side of ['driver','passenger']){const label=$(side+'SeatSchedule'),waiting=scheduled()&&(v[side+'Heat']>0||v[side+'Vent']>0);label.hidden=!waiting;if(waiting)setText(label.querySelector('b'),'زمان‌بندی شده')}
   shortcutStates(snap?.values||{}).forEach(([asset,label],i)=>shortcuts[i].update(asset,label,shortcutBusy||shortcutJob?.status==='running',i===shortcutIndex&&(shortcutBusy||shortcutJob?.status==='running')));
-  wheel.sync(v.hvacTemperature);
-  for(const [id,key,stem] of [['climatePower','hvacOn','switch'],['climateAC','hvacCool','ac'],['climateDefrost','hvacDefrost','front_defrost']]){setImage($(id).querySelector('img'),`assets/climate/air_ic_${stem}_${v[key]===true?'on':'off'}_normal.webp`);$(id).setAttribute('aria-pressed',String(v[key]===true));$(id).setAttribute('aria-busy',String(pending.has(key)))}
-  $('climateAC').disabled=v.hvacOn!==true;
-  $('climatePower').setAttribute('aria-label',v.hvacOn?'خاموش کردن تهویه':'روشن کردن تهویه');
   for(const b of document.querySelectorAll('[data-seat]')){const key=b.dataset.seat; b.hidden=x&&key.endsWith('Vent'); const side=key.startsWith('driver')?'left':'right',kind=key.endsWith('Heat')?'heat':'vent',level=v[key]??0;setImage(b.querySelector('img'),`assets/climate/seat_${side}_${kind}_${level}_normal.webp`);b.setAttribute('aria-pressed',String(level>0));b.setAttribute('aria-busy',String(pending.has(key)));b.setAttribute('aria-valuetext',v[key]==null?'دریافت نشده':String(level));b.classList.toggle('blocked',x&&key.endsWith('Vent'));b.setAttribute('aria-disabled',String(x&&key.endsWith('Vent')))}
   setText($('climateCabin'),v.cabin==null?'—°C':v.cabin+'°C');setText($('climateOutside'),v.outside==null?'—°C':v.outside+'°C');
 
@@ -76,7 +71,7 @@ export function setupClimate({getSnapshot,send,isConnected,onExpired=()=>{},onRe
  async function saveDraft(){
   const settings=plan(),entries=[...pending].filter(([,p])=>!p.sent),version=++timerVersion;
   try{const r=await send({kind:'vehicle-command',action:'climate-draft',command:'900:1',parameters:settings});onReply();if(r.status==='subscription_expired'){onExpired();return}if(r.status!=='ok'){show(r.status);return}if(version===timerVersion)timers=r.control||timers}
-  catch{show('unconfirmed')}finally{for(const [k,p] of entries)if(pending.get(k)===p)pending.delete(k);render()}
+  catch{show('unconfirmed')}finally{xHeat=null;for(const [k,p] of entries)if(pending.get(k)===p)pending.delete(k);render()}
  }
  function activationBlocked(key,value){
   if(key==='hvacTemperature'||!value)return false;
@@ -94,38 +89,20 @@ export function setupClimate({getSnapshot,send,isConnected,onExpired=()=>{},onRe
   if(scheduled()){clearTimeout(draftTimer);draftTimer=setTimeout(saveDraft,4000);return}
   drafts.set(group,setTimeout(()=>{drafts.delete(group);if(seat){const opposite=key.replace(/Heat|Vent$/,key.endsWith('Heat')?'Vent':'Heat');const o=pending.get(opposite);if(o){o.sent=true;o.at=Date.now()}}submit(key,p,key==='hvacTemperature'?{temperature:value}:{})},4000));
  }
- async function oneTouch(code){
-  if(!isX()||!isConnected()){show('offline');return}
-  if(activationBlocked('hvacOn',true))return;
-  xHeat=code===51?1:0;
-  if(scheduled()){render();clearTimeout(draftTimer);draftTimer=setTimeout(saveDraft,4000);return}
-  try{const r=await send({kind:'vehicle-command',action:'climate-send',command:'900:1',parameters:plan()});onReply();if(r.control)timers=r.control}catch{/* shared feedback and rollback */}
-  render();
+ async function oneTouch(heat){
+  if(!isConnected()){show('offline');return}
+  if(!fresh('hvacOn')&&!scheduled()){show('data_unavailable');return}
+  if(scheduled()){xHeat=heat;render();clearTimeout(draftTimer);draftTimer=setTimeout(saveDraft,4000);return}
+  const on=selectedMode()!==heat;
+  if(activationBlocked('hvacOn',on))return;
+  xHeat=heat;const settings=plan();
+  if(on&&!Object.values(settings).every(Number.isFinite)){xHeat=null;show('data_unavailable');return}
+  const p=stage('hvacOn',on);
+  if(on){stage('hvacCool',heat===0);if(isX())stage('hvacHeat',heat===1)}
+  await submit('hvacOn',p,on?settings:{});xHeat=null;render();
  }
- $('climateHeatX').onclick=()=>oneTouch(51);
- $('climateCoolX').onclick=()=>oneTouch(50);
- const confirm=document.createElement('dialog');confirm.className='shortcut-dialog';
- confirm.innerHTML='<h2>لغو زمان‌بندی</h2><p>با روشن کردن تهویه، زمان‌بندی لغو و تنظیمات تهویه و صندلی‌ها همین حالا اجرا می‌شود.</p><div class="climate-timer-actions"><button class="climate-action" data-yes>اجرا</button><button class="climate-action" data-no>بیخیال</button></div>';
- confirm.querySelector('[data-no]').style.background='#35435b';document.body.append(confirm);
- function ask(){return new Promise(resolve=>{confirm.querySelector('[data-yes]').onclick=()=>{confirm.returnValue='yes';closeDialog(confirm)};confirm.querySelector('[data-no]').onclick=()=>{confirm.returnValue='no';closeDialog(confirm)};confirm.onclose=()=>resolve(confirm.returnValue==='yes');confirm.returnValue='';openDialog(confirm)})}
- async function immediate(key,value){
-  if(confirming)return;if(!isConnected()){show('offline');return}if(!fresh('hvacOn')){show('data_unavailable');return}
-  if(key==='hvacCool'&&values().hvacOn!==true){show('climate_off');return}
-  if(activationBlocked(key,value))return;
-  const conflict=scheduled()&&value&&(key==='hvacOn'||key==='hvacDefrost');
-  if(conflict){confirming=true;const yes=await ask();confirming=false;if(!yes)return}
-  const settings=plan();if(value&&(key==='hvacOn'||key==='hvacDefrost')&&!Object.values(settings).every(Number.isFinite)){show('data_unavailable');return}if((key==='hvacOn'||key==='hvacDefrost')&&value){clearDrafts();for(const [k,p] of pending)if(!p.sent)pending.delete(k)}
-  const p=stage(key,value);
-  if(value&&(key==='hvacOn'||key==='hvacDefrost')){stage('hvacTemperature',settings.temperature).sent=true;for(const k of seatKeys)stage(k,settings[k]).sent=true}
-  if(key==='hvacOn'&&value)stage('hvacCool',settings.temperature<=24).sent=true;
-  if(key==='hvacDefrost'&&value&&values().hvacOn!==true){stage('hvacOn',true).sent=true;stage('hvacCool',false).sent=true}
-  const oldTimers=timers,conflictVersion=conflict?++timerVersion:timerVersion;if(conflict){timers={...timers,startAt:0};timerPending++}
-  const done=await submit(key,p,value&&(key==='hvacOn'||key==='hvacDefrost')?settings:{},conflict?'climate-start-now':'climate-send');
-  if(conflict){timerPending--;if(!done&&timerVersion===conflictVersion)timers=oldTimers;timerVersion++;render()}
- }
- $('climateAC').onclick=()=>immediate('hvacCool',!values().hvacCool);
- $('climatePower').onclick=()=>immediate('hvacOn',!values().hvacOn);
- $('climateDefrost').onclick=()=>immediate('hvacDefrost',!values().hvacDefrost);
+ $('climateHeatX').onclick=()=>oneTouch(1);
+ $('climateCoolX').onclick=()=>oneTouch(0);
  for(const b of document.querySelectorAll('[data-seat]'))b.onclick=()=>{const k=b.dataset.seat;if(isX()&&k.endsWith('Vent')){show('profile_unavailable');return}if(values()[k]==null){show('data_unavailable');return}const battery=getSnapshot()?.values?.battery;const stopOnly=!scheduled()&&(!fresh('battery')||!Number.isFinite(battery)||battery<20);change(k,stopOnly&&values()[k]>0?0:(values()[k]+1)%4)};
  const next=new Date(Date.now()+3600000);
  const durationWheel=numberWheel($('climateDurationWheel'),{min:10,max:60,step:5});
@@ -152,5 +129,5 @@ export function setupClimate({getSnapshot,send,isConnected,onExpired=()=>{},onRe
  $('climateDurationSet').onclick=()=>openTimer('stop');$('climateScheduleSet').onclick=()=>openTimer('start');
  async function refresh(){if(!active||refreshing||timerPending)return;refreshing=true;const version=timerVersion;try{if(shortcutJob?.status==='running'&&!shortcutBusy){const r=await send({kind:'vehicle-command',action:'status',job:shortcutJob.id});onReply();shortcutReply(r)}const r=await send({kind:'vehicle-command',action:'climate-state'});if(r.status==='subscription_expired'){onExpired();return}onReply();if(r.status==='ok'&&version===timerVersion)timers=r.control||timers}catch{}finally{refreshing=false;render()}}
  document.addEventListener('visibilitychange',()=>{if(active&&!document.hidden)art.start();else art.stop()});
- return {render,refresh,enter(){active=true;art.start();render()},leave(){closeDialog(confirm);closeDialog($('climateTimerDialog'));editing=null;wheel.cancel();active=false;art.stop()}};
+ return {render,refresh,enter(){active=true;art.start();render()},leave(){closeDialog($('climateTimerDialog'));editing=null;active=false;art.stop()}};
 }

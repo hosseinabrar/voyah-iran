@@ -5,15 +5,15 @@
 #climatePanel{--card-gap:var(--card-stack-gap);--time-gap:calc(5 * var(--card-unit));--time-font:calc(22 * var(--card-unit));direction:rtl;display:flex;flex-direction:column;height:calc(100% + var(--nav-frame-gap,10px) - var(--climate-dock-gap));width:100%;gap:var(--card-gap);padding:calc(5 * var(--card-unit)) 0 0;transform:none}
 .climate-card{border:1px solid transparent;overflow:hidden;position:relative;flex-shrink:0}
 .climate-cabin{height:auto;aspect-ratio:369/160;container-type:size;--launcher-x:calc(100cqw / 770);--launcher-y:calc(100cqh / 370);--operation-height:calc(55 * var(--launcher-y))}
-.climate-cabin h2{position:absolute;top:calc(6 * var(--card-unit));right:calc(12 * var(--card-unit));margin:0;font-size:calc(14 * var(--card-unit));z-index:1}
+.climate-cabin h2{display:flex;flex-direction:column;align-items:flex-start;gap:calc(3 * var(--card-unit));position:absolute;top:calc(6 * var(--card-unit));right:calc(12 * var(--card-unit));margin:0;font-size:calc(14 * var(--card-unit));z-index:1}
 .climate-dashboard{display:block;width:100%;height:100%;object-fit:fill}
-.climate-controls{position:absolute;bottom:calc(16 * var(--card-unit));left:calc(10 * var(--card-unit));right:calc(10 * var(--card-unit));display:flex;direction:rtl;align-items:center;justify-content:center;gap:calc(10 * var(--card-unit));height:var(--operation-height)}
-.climate-operation-group{height:var(--operation-height);display:flex;align-items:center;flex:none;border:0;position:relative;isolation:isolate}
-.climate-operation-group{direction:rtl;gap:calc(20.9 * var(--launcher-x));padding-inline:calc(6.6 * var(--launcher-x)) calc(23.1 * var(--launcher-x))}
-.climate-operation-group button{position:static;flex:none;width:calc(55 * var(--launcher-x));height:var(--operation-height);padding:0;border:0;background:none;border-radius:0}
-.climate-operation-group img{display:block;width:100%;height:100%;object-fit:fill;transform:scale(1.265)}
-.climate-operation-group:before{content:"";position:absolute;top:-10.5%;bottom:-10.5%;width:121%;z-index:-1;pointer-events:none;background:url(assets/climate/air_bg_operation.webp) center/100% 100% no-repeat}
-.climate-operation-group:before{left:-10.5%}
+
+
+
+
+
+
+
 .climate-step{display:flex;align-items:center;justify-content:center;flex:none;border:1px solid #4b5c6b;border-radius:calc(8 * var(--card-unit));background:#293846;padding:0;font:calc(20 * var(--card-unit))/1 Arial,sans-serif}
 .climate-step:disabled{opacity:.25;cursor:default}
 .climate-seats{display:flex;flex-direction:column;min-height:0;flex:0 0 auto;padding:calc(7 * var(--card-unit)) 0 calc(4 * var(--card-unit))}
@@ -56,7 +56,7 @@ svg.climate-time-icon{fill:none;stroke:#f3f6fa;stroke-width:1.8;stroke-linecap:r
 .bottom-tabs [data-page="climate"] img{width:calc(25 * var(--card-unit));height:calc(25 * var(--card-unit));object-fit:contain}
 @media(max-height:760px){#climatePanel{padding-bottom:0}}
 
-.climate-temperature-wheel{position:absolute;left:calc(10 * var(--card-unit));top:calc(75 * var(--launcher-y));width:calc(116 * var(--launcher-x));height:calc(155 * var(--launcher-y));touch-action:none;cursor:ns-resize;z-index:1}
+
 
 .climate-timer:not(.has-countdown){grid-template-columns:calc(64 * var(--card-unit)) minmax(0,1fr) calc(24 * var(--card-unit))}
 .climate-timer:not(.has-countdown) .climate-time-value{display:none}
@@ -86,11 +86,11 @@ svg.climate-time-icon{fill:none;stroke:#f3f6fa;stroke-width:1.8;stroke-linecap:r
 #climateShortcuts{--home-gap:calc(10 * var(--card-unit));margin-top:auto}
 
 /* Inactive AC is distinct without moving its icon. */
-#climateAC:disabled{opacity:.4}
+
 .climate-timer .waiting{font-family:VI;font-size:calc(12 * var(--card-unit));white-space:nowrap}
 
-.climate-seat-controls .seat-schedule{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(3 * var(--card-unit));width:calc(43.2 * var(--card-unit));height:calc(44 * var(--card-unit));flex:none;color:#e9bb60;font-size:calc(7.2 * var(--card-unit));line-height:calc(12 * var(--card-unit));white-space:nowrap;direction:rtl}
-.climate-seat-controls .seat-schedule[hidden]{display:flex!important;visibility:hidden}
+.seat-schedule{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(3 * var(--card-unit));width:calc(43.2 * var(--card-unit));height:calc(44 * var(--card-unit));flex:none;color:#e9bb60;font-size:calc(7.2 * var(--card-unit));line-height:calc(12 * var(--card-unit));white-space:nowrap;direction:rtl}
+.seat-schedule[hidden]{display:flex!important;visibility:hidden}
 .seat-schedule svg{width:calc(19 * var(--card-unit));height:calc(19 * var(--card-unit));fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .seat-schedule b{font:inherit}
 
@@ -101,9 +101,9 @@ svg.climate-time-icon{fill:none;stroke:#f3f6fa;stroke-width:1.8;stroke-linecap:r
 .climate-seat-controls .seat-schedule{transform:translateY(calc(3 * var(--card-unit)))}
 
 /* Original-X has OEM one-touch commands, no parameterized temperature request. */
-.climate-one-touch{position:absolute;bottom:calc(16 * var(--card-unit));inset-inline:calc(12 * var(--card-unit));display:flex;justify-content:center;gap:calc(12 * var(--card-unit))}
-.climate-one-touch .climate-action{min-width:calc(100 * var(--card-unit))}
-.climate-one-touch [aria-pressed="true"]{box-shadow:inset 0 calc(-3 * var(--card-unit)) #ff8d32}
+
+
+
 /* X keeps two fixed slots centered under each seat cushion. The empty
    schedule slot remains present so heat controls never move between states. */
 .one-touch-x .climate-seat-controls{padding-inline:0}
@@ -111,3 +111,18 @@ svg.climate-time-icon{fill:none;stroke:#f3f6fa;stroke-width:1.8;stroke-linecap:r
 .one-touch-x .climate-seat-controls>div:last-child{transform:translateX(-10px)}
 .climate-seat-controls .blocked{opacity:.45}
 #climatePanel [hidden]:not(.seat-schedule){display:none!important}
+
+/* One fixed two-mode selector for both firmware families. Reserved badges never move labels. */
+.climate-one-touch{position:absolute;bottom:calc(12 * var(--card-unit));inset-inline:calc(60.78 * var(--card-unit));display:flex;justify-content:space-between;direction:rtl;gap:calc(8 * var(--card-unit))}
+.climate-mode-option{display:flex;align-items:center;direction:rtl;gap:calc(3 * var(--card-unit))}
+.climate-mode{display:flex;align-items:center;justify-content:center;gap:calc(5 * var(--card-unit));padding:0;background:none;border:0;border-radius:0;color:#92979e;font:700 calc(13 * var(--card-unit))/1.5 VI,sans-serif;height:calc(38 * var(--card-unit))}
+.climate-mode img{width:calc(23 * var(--card-unit));height:calc(23 * var(--card-unit));opacity:.65}
+#climateHeatX[aria-pressed="true"]{color:#ff8b26}
+#climateCoolX[aria-pressed="true"]{color:#19aaff}
+.climate-mode[aria-pressed="true"] img{opacity:1}
+
+/* Cabin badge shares the title's single line; seat badges retain their stacked layout. */
+.climate-cabin h2 .seat-schedule{flex-direction:row;width:auto;height:auto;gap:calc(4 * var(--card-unit));font-size:inherit;font-weight:inherit;line-height:inherit}
+.climate-cabin h2 .seat-schedule svg{width:1em;height:1em}
+
+.climate-cabin h2 .seat-schedule b{font-size:.7em}

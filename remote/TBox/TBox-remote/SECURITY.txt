@@ -970,3 +970,26 @@ Verified393x852 and430x932: action top differs from climate by <=0.02px,
 card bottom differs from seat bottom by <=0.18px. No command/media changes.
 Layout fixtures use no live GPS/map tiles; renders show waiting-for-location.
 Evidence: ../work/security-fill-20261129 (relative to repository root).
+
+2026-11-29 — Shared climate mode UI
+C and X now show the same heat/cool text+asset selector, no temperature control.
+C retains existing900:1 temperature recipe (cool24C/heat28C); X retains its heat
+boolean recipe and unsupported ventilation stays hidden. Pressing the active
+mode sends900:0; scheduled mode changes use existing debounced climate-draft.
+The calendar badge reuses seat-schedule markup/styles and reserves its slot.
+Scheduled cabin animation is suppressed. Offline-baked heat/cool atlas variants
+preserve original75 frames, alpha, size, placement and100ms animation cadence.
+Browser fixtures cover C/X start, stop, and scheduled draft changes. Shared
+command-state rollback tests pass. No device installation or physical validation.
+Existing waiting-duration/RTC issue still requires connected-device diagnosis;
+this UI change does not claim to fix that separate issue.
+Owner refinement: heat retains its approved position; cooling is mirrored with
+matching outer inset (60.78 reference units inside the card border). A single
+reserved seat-style schedule badge follows the cabin title, not either mode.
+Browser assertions verify equal left/right margins in C/X and schedule states.
+
+Visual review: cabin schedule label uses70% of title font size; icon retains
+its title-relative size. Final approved placement is a right-aligned row below
+the cabin title (3 reference-unit gap), with the title position unchanged.
+Always show actual phone-framed
+renders after every visual correction, including small typography changes.
