@@ -5,7 +5,7 @@ grep -Eq 'name="TBOX_Software_Version"[[:space:]]+value="2\.0\.7"' /mnt/hirain_a
 BASE=/usr/local/lib/TBox-antenna
 . "$BASE/common.sh"
 # VI Remote SMS lifecycle
-if [ -f /data/vi-remote/sms-runtime/mount.json ]; then /usr/bin/python /data/vi-remote/bin/sms-runtime.py --restore || exit 1; fi
+if [ -f /data/vi-remote/sms-runtime/mount.json ]; then /data/vi-remote/bin/python-runtime /data/vi-remote/bin/sms-runtime.py --restore || exit 1; fi
 exec >>/tmp/voyah-tbox-kit.log 2>&1
 rm -f "$BASE/ready"
 [ "$(hash "$BASE/libvendor-ril-test.so")" = 1ec44b63fd7dd2a5d0cc88a06fe82c802f2ec415aff87861611b6ed95c6ef201 ] || fail 'Radio payload hash mismatch'
@@ -85,6 +85,18 @@ if ! valid_ip "$dns"; then
  dns=$(awk '$1=="nameserver"&&$2!~/^(127\.|0\.)/{print $2;exit}' /tmp/ql_lan_resolv.conf 2>/dev/null || true)
 fi
 valid_ip "$dns" || fail 'No usable carrier DNS; set payload/dns-override and retry'
+# The factory resolver points at ql_dnsmasq on 127.0.1.1. Headunit DNAT alone
+# does not give local applications DNS when its upstream file is missing.
+# Keep factory-owned upstream files intact; refresh only our own fallback.
+resolver=/tmp/ql_lan_resolv.conf
+if [ ! -s "$resolver" ] || grep -q '^# VI antenna negotiated DNS fallback$' "$resolver"; then
+ if grep -q '^resolv-file=/tmp/ql_lan_resolv.conf$' /tmp/ql_nf/dns_srv/dnsd_dns_lan.conf 2>/dev/null; then
+  printf '# VI antenna negotiated DNS fallback\nnameserver %s\n' "$dns" > "$resolver.vi-new"
+  chmod 644 "$resolver.vi-new"
+  mv "$resolver.vi-new" "$resolver"
+  # dnsmasq polls this file; no daemon restart or radio reconnect is needed.
+ fi
+fi
 remove_network
 # Never overwrite existing default routes. Lower priority than factory routes.
 ip route add default dev "$uplink" metric 709
@@ -123,4 +135,4 @@ busctl --address=unix:path=/tmp/.hirain-dbus --timeout=8 introspect gdbus.hcommo
 echo 'DONE: Factory signal reporting service'
 printf '%s\n' "$uplink $cid $dns" > "$BASE/ready"
 
-if [ -f /data/vi-remote/sms-enabled ]; then /usr/bin/python /data/vi-remote/bin/sms-runtime.py || exit 1; fi
+if [ -f /data/vi-remote/sms-enabled ]; then /data/vi-remote/bin/python-runtime /data/vi-remote/bin/sms-runtime.py || exit 1; fi

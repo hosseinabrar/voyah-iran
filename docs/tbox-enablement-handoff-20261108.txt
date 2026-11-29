@@ -40,3 +40,51 @@ old-extracted was derived from owner-provided mpu/appfwk.ubi and identifies H97C
 Further verification: the 1.6.9p label is an internal file in the supplied MPU, not proof of its overall reported version. Our own active-slot NAND backup library matches the live library exactly. See remote/TBox/TBox-remote/firmware/SOURCE-CORRECTION.txt (repository-relative).
 
 2026-11-14: VT/C radio restored by X modem/DSP payload-only replacement; see docs/tbox-vt-radio-repair-20261114.txt. Final reboot and owner headunit verification successful. No claim of remote CAN repair.
+
+2026-11-28 — X2.0.7 radio investigation and next virgin-device test:
+Read docs/tbox-x207-radio-and-virgin-test-20261128.fa.txt before further work.
+It separates the owner reference, the cross-flashed second unit, and the new
+virgin unit; records the unresolved baseband assert and the unchanged MCU2.0.7;
+and requires ongoing evidence updates during antenna/remote-command tests.
+Prefer preserving MCU and diagnosing MPU2.0.7. The virgin-unit test is pending.
+
+2026-11-28 — X2.0.7 local DNS and phone pairing repair:
+Observed on the connected virgin-X unit after antenna enablement: /etc/resolv.conf
+pointed to127.0.1.1; ql_dnsmasq was running and its configuration named
+/tmp/ql_lan_resolv.conf, but that upstream file did not exist. Headunit DNS DNAT
+was present, so headunit Internet did not prove local TBox DNS. Agent repeatedly
+logged Remote stream unavailable; phone QR scan showed generic command failure.
+Subscription was active, invitation valid, clock matched host; no credentials reset.
+Read DNS from the active owned PDP using AT+CGCONTRDP (read-only), verified name
+resolution directly, restored the missing resolver upstream file, and confirmed
+agent TCP443 connection. Owner rescanned a fresh QR and paired successfully;
+state.json then contained1 device. Never document this as all X firmware lacking DNS.
+Permanent shared antenna connect.sh fallback now fills only missing/empty upstream
+files or files marked as ours, only when factory dnsmasq config uses that exact path.
+Uses negotiated carrier DNS, no fixed carrier/server IP, preserves factory files.
+Both host_mac.sh and host_win.ps1 deploy the same payload; SHA256SUMS refreshed.
+Installed live connect.sh patched while preserving its pre-existing SMS changes;
+backup: /data/vi-remote/backups/x-mpu-20261128/connect-before-dns.sh.
+Shell syntax validated. Live pairing verified; cold-boot and Windows runtime pending.
+
+2026-11-28 POST-REBOOT ANTENNA REGRESSION CAUSED BY VI REMOTE:
+Owner reports repeated successful reboots before our installation; first reboot
+after installation lost antenna. Confirmed root cause (not DNS/quota): SMS hooks
+inserted into antenna connect.sh/rollback.sh invoked /usr/bin/python directly.
+Virgin X factory Python lacks json; ImportError aborted setup. after-stop.sh
+then removed enabled/ready and attempted rollback, so subsequent boot skipped
+antenna entirely. CFUN4, CEREG0,0, no mobile default route.
+Observed hrild hash f4ce52c96f78e8790753da5f5ab6519ace823698fdeeb6ee8c1bddb56233e1d0
+is OUR SMS+signal overlay, not a new incompatible factory binary: disassembly
+confirms SignalManage+SmsService+VoiceService wrapper. No vendor replacement
+needed; sms-runtime restore handles overlay before antenna hash guards.
+Fix: hooks call /data/vi-remote/bin/python-runtime, which selects verified full
+factory Python or bundled Python. Existing marked hooks are migrated too, not
+skipped. Preserve customization/backups and update installed manifest.
+Applied to shared antenna connect/rollback and SMS hook generator; Windows/Mac
+both deploy these shared sources. Enabled marker restored, bootstrap succeeded:
+radio/network/routing/signal/SMS ready, service active, DNS correct, phone requests
+again visible in agent log. No MCU/modem flash. Separate pre-reboot universal
+HTTP/TLS resets are not proven caused by this startup bug; owner bought data.
+5 SMS regression tests pass, including legacy migration/idempotency/custom DNS
+preservation; shell checks pass. Full second reboot after fix NOT yet tested.
