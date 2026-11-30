@@ -39,9 +39,14 @@ func (s *service) receiveWakeSMS(sender, body, stamp string) bool {
 	defer s.store.Mu.Unlock()
 	now := time.Now()
 	owner := ""
-	for _, d := range s.store.State.Devices {
+	expired := -1
+	for i, d := range s.store.State.Devices {
 		for _, v := range d.WakeNumbers {
 			if v == number {
+				if !d.Active(now) {
+					expired = i
+					break
+				}
 				owner = d.ID
 				break
 			}
@@ -50,12 +55,18 @@ func (s *service) receiveWakeSMS(sender, body, stamp string) bool {
 			break
 		}
 	}
+	if owner == "" && expired >= 0 {
+		if wakePhrase(body) {
+			s.queueExpiredSMS(expired, number, now)
+		}
+		return true
+	}
 	if owner == "" {
 		log.Print("SMS wake ignored: sender not authorized")
 		return false
 	}
 	// Recognized control SMS never goes into the inbox, even with expired entitlement.
-	if !s.store.Allowed(now) {
+	if !s.remoteAllowed(now) {
 		log.Print("SMS wake ignored: entitlement inactive")
 		return true
 	}
@@ -103,13 +114,13 @@ func (s *service) smsWakeRemainingLocked(now time.Time) int64 {
 	w := &s.smsWake
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if !s.store.Allowed(now) {
+	if !s.remoteAllowed(now) {
 		w.until = time.Time{}
 		return 0
 	}
 	authorized := false
 	for _, d := range s.store.State.Devices {
-		if d.ID == w.owner {
+		if d.ID == w.owner && d.Active(now) {
 			for _, n := range d.WakeNumbers {
 				if n == w.number {
 					authorized = true

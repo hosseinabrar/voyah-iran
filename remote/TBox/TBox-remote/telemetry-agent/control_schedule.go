@@ -156,12 +156,12 @@ func (s *service) runControlSchedule() {
 			if item.Waiting {
 				paired := false
 				for _, d := range s.store.State.Devices {
-					if d.ID == item.Owner {
+					if d.ID == item.Owner && d.Active(time.Now()) {
 						paired = true
 						break
 					}
 				}
-				if paired && s.store.Allowed(time.Now()) {
+				if paired && s.remoteAllowed(time.Now()) {
 					s.activateClimateTimer(i, now)
 					continue
 				}
@@ -174,11 +174,11 @@ func (s *service) runControlSchedule() {
 			}
 			paired := false
 			for _, d := range s.store.State.Devices {
-				if d.ID == item.Owner {
+				if d.ID == item.Owner && d.Active(time.Now()) {
 					paired = true
 				}
 			}
-			if item.Claimed || (!item.Waiting && now-item.Due > 60000) || !paired || !s.store.Allowed(time.Now()) {
+			if item.Claimed || (!item.Waiting && now-item.Due > 60000) || !paired || !s.remoteAllowed(time.Now()) {
 				s.controls.job = &controlJob{ID: item.Request.ID, Command: item.Request.Command, Status: func() string {
 					if item.Claimed {
 						return "unconfirmed"

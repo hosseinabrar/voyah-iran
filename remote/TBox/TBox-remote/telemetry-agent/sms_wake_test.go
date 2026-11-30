@@ -18,7 +18,7 @@ func TestWakeSMSIsConsumedAndBounded(tst *testing.T) {
 	}
 	store.State.RemoteAccess = true
 	store.State.Expires = time.Now().Add(time.Hour).Unix()
-	store.State.Devices = []t.Device{{ID: "phone", WakeNumbers: []string{"+989358624411"}}}
+	store.State.Devices = []t.Device{{ExpiresAt: time.Now().Add(30 * 24 * time.Hour).Unix(), ID: "phone", WakeNumbers: []string{"+989358624411"}}}
 	s := &service{store: store}
 	inbox, err := sms.Load(filepath.Join(dir, "messages.json"))
 	if err != nil {
@@ -57,7 +57,7 @@ func TestWakeSMSIsConsumedAndBounded(tst *testing.T) {
 	}
 }
 func TestWakeSMSExpiredSubscriptionAndDeadline(tst *testing.T) {
-	s := &service{store: &t.Store{State: t.State{Devices: []t.Device{{ID: "p", WakeNumbers: []string{"+989358624411"}}}}}}
+	s := &service{store: &t.Store{State: t.State{Devices: []t.Device{{ExpiresAt: time.Now().Add(30 * 24 * time.Hour).Unix(), ID: "p", WakeNumbers: []string{"+989358624411"}}}}}}
 	if !s.receiveWakeSMS("+989358624411", "وویا بیدار شو", "expired") {
 		tst.Fatal("recognized SMS should be consumed")
 	}

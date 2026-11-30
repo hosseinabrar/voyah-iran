@@ -98,7 +98,7 @@ func TestEncryptedBatteryDispatch(tst *testing.T) {
 	dir := tst.TempDir()
 	store, _ := t.Load(filepath.Join(dir, "state.json"))
 	key := make([]byte, 32)
-	device := t.Device{ID: t.Random(), Key: t.Encoding.EncodeToString(key)}
+	device := t.Device{ExpiresAt: time.Now().Add(30 * 24 * time.Hour).Unix(), ID: t.Random(), Key: t.Encoding.EncodeToString(key)}
 	store.State.Devices = []t.Device{device}
 	store.State.RemoteAccess = true
 	store.State.Expires = time.Now().Add(time.Hour).Unix()

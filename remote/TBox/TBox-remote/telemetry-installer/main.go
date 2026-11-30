@@ -14,6 +14,9 @@ import (
 
 func main() {
 	uninstall := flag.Bool("uninstall", false, "disable remote and retain user data")
+	channelKey := flag.String("channel-key", "", "private per-vehicle credential file for trusted USB provisioning")
+	provisionHU := flag.Bool("provision-headunit", false, "provision the connected headunit only")
+	huSerial := flag.String("serial", "", "headunit ADB serial for provisioning")
 	root := flag.String("root", ".", "package root")
 	flag.Parse()
 	platform, name := "macos", "adb"
@@ -32,6 +35,16 @@ func main() {
 		return string(b), e
 	}
 	fail := func(s string) { fmt.Println("ERROR:", s); os.Exit(1) }
+	if *provisionHU {
+		if *channelKey == "" || *huSerial == "" {
+			fail("Headunit provisioning requires --channel-key and --serial")
+		}
+		if err := provisionChannel(adb, *huSerial, *channelKey, true); err != nil {
+			fail(err.Error())
+		}
+		fmt.Println("DONE: Headunit channel provisioned")
+		return
+	}
 	out, e := run("devices")
 	if e != nil {
 		fail(out)
@@ -60,6 +73,17 @@ func main() {
 			fail("Uninstall failed; inspect the error above")
 		}
 		return
+	}
+
+	if *channelKey != "" {
+		if err := provisionChannel(adb, serial, *channelKey, false); err != nil {
+			fail(err.Error())
+		}
+	}
+	// Provisioning is out-of-band; accepting a key from the vehicle LAN would
+	// make every authenticated notice and acknowledgement meaningless.
+	if _, err := run("-s", serial, "shell", "test -f /usr/local/lib/vi-remote/headunit.key && test $(wc -c < /usr/local/lib/vi-remote/headunit.key) -eq 64"); err != nil {
+		fail("Provision the per-vehicle headunit channel over trusted USB before installing this version")
 	}
 
 	if s, e := run("-s", serial, "shell", "mkdir -p /tmp/vi-remote-install"); e != nil {

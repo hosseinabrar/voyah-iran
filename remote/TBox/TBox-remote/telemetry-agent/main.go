@@ -22,6 +22,9 @@ import (
 )
 
 type service struct {
+	localChannel                  *localChannel
+	ownerGuard                    bool
+	ownerNotice                   ownerNotice
 	smsWake                       smsWakeWindow
 	smsLocation                   smsLocationRequests
 	controls                      controlState
@@ -66,8 +69,8 @@ func (s *service) handle(q t.Envelope) (t.Envelope, error) {
 		if i.ID == q.Device && i.Expires > now.Unix() {
 			key, _ := t.Encoding.DecodeString(i.Secret)
 			var req struct {
-				ID, Public string
-				SentAt     int64
+				ID, Public, Platform string
+				SentAt               int64
 			}
 			if e := t.Open(key, q, "request", &req); e != nil {
 				return q, e
@@ -75,7 +78,7 @@ func (s *service) handle(q t.Envelope) (t.Envelope, error) {
 			if req.ID != q.ID || abs(now.UnixMilli()-req.SentAt) > 15000 {
 				return q, fmt.Errorf("expired")
 			}
-			d, e := s.store.Pair(i.ID, i.Secret, req.Public, now)
+			d, e := s.store.PairWithPlatform(i.ID, i.Secret, req.Public, req.Platform, now)
 			if e != nil {
 				return t.Seal(key, q, "reply", map[string]string{"status": e.Error(), "id": q.ID})
 			}
@@ -110,8 +113,12 @@ func (s *service) handle(q t.Envelope) (t.Envelope, error) {
 			return q, e
 		}
 		reply := t.Reply{ID: q.ID, Status: "ok"}
-		if !s.store.Allowed(now) {
+		if !d.Active(now) {
+			reply.Status = "device_expired"
+		} else if !s.store.Allowed(now) {
 			reply.Status = "subscription_expired"
+		} else if !s.remoteAllowed(now) {
+			reply.Status = "owner_notice_required"
 		} else if req.Kind == "snapshot" {
 			reply.Snapshot = s.pageSnapshot(req.Page)
 			if req.Page == "battery" {
@@ -140,7 +147,11 @@ func (s *service) handle(q t.Envelope) (t.Envelope, error) {
 			reply.Status = "unsupported"
 		}
 		reply.WakeRemainingMS = s.smsWakeRemainingLocked(time.Now())
-		return t.Seal(key, q, "reply", reply)
+		out, err := t.Seal(key, q, "reply", reply)
+		if err == nil && (reply.Status == "ok" || reply.Status == "confirmed" || reply.Status == "accepted") {
+			err = s.store.RecordAccess(d.ID, time.Now())
+		}
+		return out, err
 	}
 	return q, fmt.Errorf("unpaired")
 }
@@ -162,10 +173,12 @@ func (s *service) local(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Action, Name, ID string
-		WakeNumbers      []string
-		RemoteAccess     bool
-		Expires          int64
+		Action, Name, ID  string
+		Challenge, Digest string
+		Visible           bool
+		WakeNumbers       []string
+		RemoteAccess      bool
+		Expires           int64
 	}
 	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&req) != nil {
 		http.Error(w, "bad request", 400)
@@ -192,6 +205,49 @@ func (s *service) local(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch req.Action {
+	case "renew":
+		if err := s.store.RenewDevice(req.ID, time.Now()); err != nil {
+			http.Error(w, "renew failed", 409)
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]bool{"ok": true})
+	case "notice-renew", "notice-revoke", "notice-dismiss":
+		now := time.Now()
+		s.updateNotice(now)
+		n := &s.ownerNotice
+		if !n.reminder || req.Challenge != n.challenge || req.Digest != n.digest || n.lastBeat.IsZero() || now.Sub(n.lastBeat) > time.Second || !n.ready {
+			http.Error(w, "notice changed", 409)
+			return
+		}
+		if req.Action == "notice-dismiss" {
+			n.closed = true
+			n.approved = true
+		} else if req.Action == "notice-renew" {
+			if err := s.store.RenewDevice(req.ID, now); err != nil {
+				http.Error(w, "renew failed", 409)
+				return
+			}
+		} else {
+			for i, d := range st.Devices {
+				if d.ID == req.ID {
+					previous := append([]t.Device(nil), st.Devices...)
+					st.Devices = append(st.Devices[:i], st.Devices[i+1:]...)
+					if err := s.store.Save(); err != nil {
+						st.Devices = previous
+						http.Error(w, "save failed", 500)
+						return
+					}
+					s.security.revoke(req.ID)
+					break
+				}
+			}
+		}
+		json.NewEncoder(w).Encode(s.noticeState(now))
+	case "notice-state":
+		json.NewEncoder(w).Encode(s.noticeState(time.Now()))
+	case "notice-beat":
+		approved := s.noticeBeat(req.Challenge, req.Digest, req.Visible, time.Now())
+		json.NewEncoder(w).Encode(map[string]bool{"approved": approved})
 	case "list":
 		out := []t.Device{}
 		for _, d := range st.Devices {
@@ -319,7 +375,26 @@ func main() {
 	s := &service{store: st, snapshotPath: *snapshot, relay: strings.TrimRight(*relay, "/"), headunit: *headunit, client: &http.Client{Timeout: 7 * time.Second}}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	s.localChannel, e = loadLocalChannel("/usr/local/lib/vi-remote/headunit.key")
+	if e != nil {
+		log.Print("Local authentication unavailable; provision headunit credentials")
+	}
+	s.ownerGuard = true
 	s.ctx = ctx
+	go func() {
+		ticker := time.NewTicker(250 * time.Millisecond)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case now := <-ticker.C:
+				s.store.Mu.Lock()
+				s.updateNotice(now)
+				s.store.Mu.Unlock()
+			}
+		}
+	}()
 	s.initControlSchedule()
 	s.initSMSWake(ctx)
 	go s.security.runLocation(ctx)
@@ -336,7 +411,8 @@ func main() {
 	}
 	go s.runStreams(ctx)
 	mux := http.NewServeMux()
-	mux.HandleFunc("/local", s.local)
+	mux.HandleFunc("/local", s.authenticatedLocal)
+	mux.HandleFunc("/local/challenge", s.localChallenge)
 	log.Print("VI Remote telemetry started")
 	server := &http.Server{Addr: *listen, Handler: mux, ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 8 * time.Second}
 	go func() {

@@ -103,3 +103,66 @@ func TestInvitationWakeNumbersAndCancellation(t *testing.T) {
 		t.Fatal("persistence", err)
 	}
 }
+
+func TestPairingPlatformIsBoundedDisplayMetadata(t *testing.T) {
+	for _, platform := range []string{"iOS", "Android", "Windows", "macOS", "Linux", "", "<script>spoof</script>"} {
+		t.Run(platform, func(t *testing.T) {
+			s, err := Load(filepath.Join(t.TempDir(), "state.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			now := time.Now()
+			s.State.RemoteAccess = true
+			s.State.Expires = now.Add(time.Hour).Unix()
+			inv, err := s.Invite("phone", now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			key, _ := GenerateKey()
+			d, err := s.PairWithPlatform(inv.ID, inv.Secret, Encoding.EncodeToString(key.PublicKey().Bytes()), platform, now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := platform
+			if platform == "<script>spoof</script>" {
+				want = ""
+			}
+			if d.Platform != want {
+				t.Fatalf("got %q", d.Platform)
+			}
+			saved, err := Load(s.Path)
+			if err != nil || saved.State.Devices[0].Platform != want {
+				t.Fatal("metadata not persisted", err)
+			}
+		})
+	}
+}
+
+func TestDeviceLeaseAndRenewal(t *testing.T) {
+	now := time.Now()
+	d := Device{ExpiresAt: now.Unix() + 1}
+	if !d.Active(now) || d.Active(now.Add(time.Second)) || (Device{}).Active(now) {
+		t.Fatal("expiry boundary")
+	}
+	store, e := Load(filepath.Join(t.TempDir(), "state.json"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	store.State.Devices = []Device{{ID: "phone", ExpiresAt: now.Add(40 * 24 * time.Hour).Unix()}}
+	if e = store.Save(); e != nil {
+		t.Fatal(e)
+	}
+	if e = store.RenewDevice("phone", now); e != nil {
+		t.Fatal(e)
+	}
+	if store.State.Devices[0].ExpiresAt != now.Add(30*24*time.Hour).Unix() {
+		t.Fatal("renewal accumulated validity")
+	}
+	restored, e := Load(store.Path)
+	if e != nil || restored.State.Devices[0].ExpiresAt != store.State.Devices[0].ExpiresAt {
+		t.Fatal("renewal not durable")
+	}
+	if store.RenewDevice("missing", now) == nil {
+		t.Fatal("missing phone renewed")
+	}
+}

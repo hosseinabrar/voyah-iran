@@ -16,7 +16,7 @@ func TestOfflineLocationAuthorizedFreshAndDeduplicated(test *testing.T) {
 	store, _ := t.Load(filepath.Join(test.TempDir(), "state.json"))
 	store.State.RemoteAccess = true
 	store.State.Expires = time.Now().Add(time.Hour).Unix()
-	store.State.Devices = []t.Device{{ID: "phone", WakeNumbers: []string{"+989358624411"}}}
+	store.State.Devices = []t.Device{{ExpiresAt: time.Now().Add(30 * 24 * time.Hour).Unix(), ID: "phone", WakeNumbers: []string{"+989358624411"}}}
 	sent := make(chan string, 4)
 	s := &service{store: store, ctx: ctx, smsSend: func(ctx context.Context, to, body string) error { sent <- to + "|" + body; return nil }}
 	s.security.location = &vehicleLocation{Latitude: 35, Longitude: 51, At: time.Now().Add(-time.Minute).UnixMilli()}

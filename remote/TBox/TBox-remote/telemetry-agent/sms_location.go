@@ -23,11 +23,11 @@ func locationPhrase(body string) bool {
 func (s *service) locationSMSAuthorized(owner, number string) bool {
 	s.store.Mu.Lock()
 	defer s.store.Mu.Unlock()
-	if !s.store.Allowed(time.Now()) {
+	if !s.remoteAllowed(time.Now()) {
 		return false
 	}
 	for _, d := range s.store.State.Devices {
-		if d.ID == owner {
+		if d.ID == owner && d.Active(time.Now()) {
 			for _, n := range d.WakeNumbers {
 				if n == number {
 					return true
@@ -78,6 +78,13 @@ func (s *service) queueSMSLocation(owner, number string, requested time.Time) {
 			log.Print("Offline location SMS submission failed")
 		} else {
 			log.Print("Offline location SMS submitted")
+			if p != nil {
+				s.store.Mu.Lock()
+				if err := s.store.RecordAccess(owner, time.Now()); err != nil {
+					log.Print("SMS access timestamp save failed")
+				}
+				s.store.Mu.Unlock()
+			}
 		}
 	}()
 }

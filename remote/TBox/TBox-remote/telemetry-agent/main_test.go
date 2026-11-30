@@ -14,7 +14,7 @@ import (
 func TestAuthorizationReplayAndRevocation(test *testing.T) {
 	s, _ := t.Load(filepath.Join(test.TempDir(), "state.json"))
 	key := make([]byte, 32)
-	d := t.Device{ID: t.Random(), Name: "Phone", Key: t.Encoding.EncodeToString(key)}
+	d := t.Device{ExpiresAt: time.Now().Add(30 * 24 * time.Hour).Unix(), ID: t.Random(), Name: "Phone", Key: t.Encoding.EncodeToString(key)}
 	s.State.Devices = []t.Device{d}
 	svc := service{store: s}
 	request := func() t.Envelope {

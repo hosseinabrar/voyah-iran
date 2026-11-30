@@ -203,10 +203,10 @@ func (s *service) drainClimate() {
 			continue
 		}
 		s.store.Mu.Lock()
-		allowed := s.store.Allowed(time.Now())
+		allowed := s.remoteAllowed(time.Now())
 		paired := false
 		for _, d := range s.store.State.Devices {
-			if d.ID == item.owner {
+			if d.ID == item.owner && d.Active(time.Now()) {
 				paired = true
 			}
 		}

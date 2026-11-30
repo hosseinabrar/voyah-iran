@@ -19,7 +19,7 @@ func TestEncryptedSMSAuthorizationReplayAndNoSentStorage(test *testing.T) {
 		test.Fatal(e)
 	}
 	key := make([]byte, 32)
-	device := t.Device{ID: t.Random(), Key: t.Encoding.EncodeToString(key)}
+	device := t.Device{ExpiresAt: time.Now().Add(30 * 24 * time.Hour).Unix(), ID: t.Random(), Key: t.Encoding.EncodeToString(key)}
 	store.State.Devices = []t.Device{device}
 	calls := 0
 	svc := service{store: store, messages: inbox, wake: func() { test.Fatal("SMS woke CAN") }, smsSend: func(ctx context.Context, to, body string) error {

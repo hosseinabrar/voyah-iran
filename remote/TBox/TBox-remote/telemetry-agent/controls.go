@@ -162,10 +162,10 @@ loop:
 			break loop
 		case <-ticker.C:
 			s.store.Mu.Lock()
-			allowed := s.store.Allowed(time.Now())
+			allowed := s.remoteAllowed(time.Now())
 			paired := false
 			for _, d := range s.store.State.Devices {
-				if d.ID == owner {
+				if d.ID == owner && d.Active(time.Now()) {
 					paired = true
 				}
 			}

@@ -12,11 +12,15 @@ import (
 )
 
 type Device struct {
-	InvitationID string   `json:"invitationId,omitempty"`
-	WakeNumbers  []string `json:"wakeNumbers,omitempty"`
-	ID           string   `json:"id"`
-	Name         string   `json:"name"`
-	Key          string   `json:"key,omitempty"`
+	LastAccessAt      int64    `json:"lastAccessAt,omitempty"`
+	LastExpiryReplyAt int64    `json:"lastExpiryReplyAt,omitempty"`
+	ExpiresAt         int64    `json:"expiresAt"`
+	Platform          string   `json:"platform,omitempty"`
+	InvitationID      string   `json:"invitationId,omitempty"`
+	WakeNumbers       []string `json:"wakeNumbers,omitempty"`
+	ID                string   `json:"id"`
+	Name              string   `json:"name"`
+	Key               string   `json:"key,omitempty"`
 }
 type Invitation struct {
 	WakeNumbers []string `json:"wakeNumbers,omitempty"`
@@ -140,6 +144,16 @@ func (s *Store) InviteWithNumbers(name string, raw []string, now time.Time) (Inv
 	return i, s.Save()
 }
 func (s *Store) Pair(id, secret, public string, now time.Time) (Device, error) {
+	return s.PairWithPlatform(id, secret, public, "", now)
+}
+
+// Browser-reported display metadata, never an authentication factor.
+func (s *Store) PairWithPlatform(id, secret, public, platform string, now time.Time) (Device, error) {
+	switch platform {
+	case "iOS", "Android", "Windows", "macOS", "Linux":
+	default:
+		platform = ""
+	}
 	if !s.Allowed(now) {
 		return Device{}, errors.New("subscription_expired")
 	}
@@ -160,7 +174,7 @@ func (s *Store) Pair(id, secret, public string, now time.Time) (Device, error) {
 			if e != nil {
 				return Device{}, e
 			}
-			d := Device{ID: Random(), Name: i.Name, Key: Encoding.EncodeToString(key), WakeNumbers: i.WakeNumbers, InvitationID: i.ID}
+			d := Device{ExpiresAt: now.Add(30 * 24 * time.Hour).Unix(), Platform: platform, ID: Random(), Name: i.Name, Key: Encoding.EncodeToString(key), WakeNumbers: i.WakeNumbers, InvitationID: i.ID}
 			s.State.Devices = append(s.State.Devices, d)
 			s.State.Invitations = append(s.State.Invitations[:n], s.State.Invitations[n+1:]...)
 			return d, s.Save()
@@ -175,6 +189,42 @@ func (s *Store) CancelInvite(id string) error {
 		if invitation.ID == id {
 			s.State.Invitations = append(s.State.Invitations[:n], s.State.Invitations[n+1:]...)
 			return s.Save()
+		}
+	}
+	return nil
+}
+
+// Device validity is independent of subscription validity. Missing legacy dates
+// are expired; this pre-release version does not silently grant a fresh lease.
+func (d Device) Active(now time.Time) bool { return d.ExpiresAt > now.Unix() }
+func (s *Store) RenewDevice(id string, now time.Time) error {
+	for i, d := range s.State.Devices {
+		if d.ID == id {
+			previous := append([]Device(nil), s.State.Devices...)
+			s.State.Devices[i].ExpiresAt = now.Add(30 * 24 * time.Hour).Unix()
+			if err := s.Save(); err != nil {
+				s.State.Devices = previous
+				return err
+			}
+			return nil
+		}
+	}
+	return errors.New("device not found")
+}
+
+// Caller holds Mu. Only successful authenticated data responses call this;
+// management, renewal and rejected requests never count as phone activity.
+func (s *Store) RecordAccess(id string, now time.Time) error {
+	for i := range s.State.Devices {
+		d := &s.State.Devices[i]
+		if d.ID == id && d.Active(now) && now.Unix() > d.LastAccessAt {
+			previous := d.LastAccessAt
+			d.LastAccessAt = now.Unix()
+			if err := s.Save(); err != nil {
+				s.State.Devices[i].LastAccessAt = previous
+				return err
+			}
+			return nil
 		}
 	}
 	return nil
