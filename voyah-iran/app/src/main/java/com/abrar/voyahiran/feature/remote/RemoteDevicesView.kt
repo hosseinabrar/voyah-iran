@@ -2,112 +2,117 @@ package com.abrar.voyahiran.feature.remote
 
 import android.content.Context
 import android.content.res.ColorStateList
-import android.content.res.Configuration
-import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.text.TextUtils
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.*
-import androidx.core.content.res.ResourcesCompat
+import android.widget.Button
+import android.widget.TextView
 import com.abrar.voyahiran.R
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Three stable equal slots, filled in RTL order, independent of device count. */
+/** Three equal persistent RTL slots. Each card owns a relative layout. */
 internal class RemoteDevicesView(
-    context: Context, devices: JSONArray,
-    onAdd: (Int)->Unit, onEdit: (JSONObject)->Unit, onDelete: (JSONObject)->Unit
-) : ViewGroup(context) {
-    private val night=resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-    private val foreground=if(night) 0xFFF7F8FB.toInt() else 0xFF202732.toInt()
-    private val secondary=if(night) 0xFFCAD0DD.toInt() else 0xFF53606E.toInt()
-    private val blue=if(night) 0xFF63B5FF.toInt() else 0xFF247ED4.toInt()
-    private val red=if(night) 0xFFFF666B.toInt() else 0xFFB3261E.toInt()
-    private val line=if(night) 0xFF657080.toInt() else 0xFFCDD3DC.toInt()
-    private val regular=ResourcesCompat.getFont(context,com.abrar.raha.feedback.R.font.iransansx_regular)
-    private val bold=ResourcesCompat.getFont(context,com.abrar.raha.feedback.R.font.iransansx_bold)
-    private val texts=mutableListOf<Pair<TextView,Float>>()
-    private val title=text("ریموت کنترل",58f,true)
-    private val row=LinearLayout(context).apply { orientation=LinearLayout.HORIZONTAL;layoutDirection=LAYOUT_DIRECTION_RTL }
-    private fun text(value:String,size:Float,heavy:Boolean=false,ink:Int=foreground)=TextView(context).apply {
-        text=value;typeface=if(heavy) bold else regular;setTextColor(ink)
-        includeFontPadding=false;gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL
-        textDirection=TEXT_DIRECTION_RTL;isSingleLine=true;ellipsize=TextUtils.TruncateAt.END
-        texts.add(this to size)
-    }
-    private fun icon(id:Int,ink:Int)=ImageView(context).apply { setImageResource(id);importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO }
-    private fun rule()=View(context).apply { setBackgroundColor(line) }
-    private fun action(label:String,id:Int,ink:Int,click:()->Unit)=LinearLayout(context).apply {
-        gravity=Gravity.CENTER;orientation=LinearLayout.HORIZONTAL;layoutDirection=LAYOUT_DIRECTION_RTL
-        isClickable=true;isFocusable=true;contentDescription=label
-        background=RippleDrawable(ColorStateList.valueOf(0x224099FF),null,null)
-        addView(icon(id,ink),LinearLayout.LayoutParams(28,28))
-        addView(text(label,27f,ink=ink),LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT,LayoutParams.MATCH_PARENT).apply { marginStart=12 })
-        setOnClickListener { click() }
-    }
+    context:Context,devices:JSONArray,
+    onAdd:(Int)->Unit,onEdit:(JSONObject)->Unit,onDelete:(JSONObject)->Unit,
+    onRenew:(JSONObject)->Unit={},nowSeconds:Long=System.currentTimeMillis()/1000
+):ViewGroup(context) {
+    private val style=RemoteFlowView(context,"")
+    private val title=style.label("ریموت کنترل",true).apply {gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL}
+    private val cards=mutableListOf<RemoteDeviceCard>()
     init {
-        setBackgroundColor(if(night) 0xFF141C27.toInt() else 0xFFF1F3F6.toInt())
-        addView(title);addView(row)
-        repeat(3) { index ->
-            val card=LinearLayout(context).apply {
-                orientation=LinearLayout.VERTICAL;layoutDirection=LAYOUT_DIRECTION_RTL
-                setPadding(32,25,32,20)
-                background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                    if(night) intArrayOf(0xFF303B4D.toInt(),0xFF222B39.toInt()) else intArrayOf(Color.WHITE,0xFFE8EDF5.toInt())).apply {
-                    cornerRadius=32f;setStroke(1,if(night) 0xFF4D596D.toInt() else 0xFFCDD3DC.toInt())
-                }
-            }
-            row.addView(card,LinearLayout.LayoutParams(0,LayoutParams.MATCH_PARENT,1f).apply { if(index<2) marginEnd=22 })
-            if(index>=devices.length()) {
-                card.gravity=Gravity.CENTER
-                card.isClickable=true;card.isFocusable=true;card.contentDescription="افزودن گوشی"
-                card.foreground=RippleDrawable(ColorStateList.valueOf(0x334099FF),null,null)
-                card.addView(text("+",82f,ink=blue).apply { gravity=Gravity.CENTER },LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT,90))
-                card.addView(text("افزودن گوشی",31f,true,blue).apply { gravity=Gravity.CENTER },LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT,60))
-                card.setOnClickListener { onAdd(index) }
-            } else {
-                val device=devices.getJSONObject(index)
-                val head=LinearLayout(context).apply { gravity=Gravity.CENTER_VERTICAL;layoutDirection=LAYOUT_DIRECTION_RTL }
-                head.addView(icon(R.drawable.ic_remote_phone,foreground),LinearLayout.LayoutParams(38,56))
-                val names=LinearLayout(context).apply { orientation=LinearLayout.VERTICAL }
-                names.addView(text(device.getString("name"),34f,true),LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT,44))
-                names.addView(text("متصل‌شده",23f,ink=secondary),LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT,34))
-                head.addView(names,LinearLayout.LayoutParams(0,LayoutParams.MATCH_PARENT,1f).apply { marginStart=24 })
-                card.addView(head,LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT,80))
-                card.addView(rule(),LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT,1).apply { topMargin=14;bottomMargin=8 })
-                card.addView(text("شماره‌های بیدارباش",25f),LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT,42))
-                val numbers=device.optJSONArray("wakeNumbers") ?: JSONArray()
-                repeat(2) { n ->
-                    val numberRow=LinearLayout(context).apply { gravity=Gravity.CENTER_VERTICAL;layoutDirection=LAYOUT_DIRECTION_RTL }
-                    numberRow.addView(text(if(n==0) "شماره اول" else "شماره دوم",23f,ink=secondary),LinearLayout.LayoutParams(0,LayoutParams.MATCH_PARENT,0.42f))
-                    numberRow.addView(text(numbers.optString(n,"").ifBlank { "—" },30f,true).apply {
-                        textDirection=TEXT_DIRECTION_LTR;gravity=Gravity.LEFT or Gravity.CENTER_VERTICAL
-                    },LinearLayout.LayoutParams(0,LayoutParams.MATCH_PARENT,0.58f))
-                    card.addView(numberRow,LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT,0,1f))
-                }
-                card.addView(rule(),LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT,1).apply { topMargin=10;bottomMargin=8 })
-                val actions=LinearLayout(context).apply { gravity=Gravity.CENTER_VERTICAL;layoutDirection=LAYOUT_DIRECTION_RTL }
-                actions.addView(action("ویرایش",R.drawable.ic_remote_edit,blue) { onEdit(device) },LinearLayout.LayoutParams(0,LayoutParams.MATCH_PARENT,1f))
-                actions.addView(rule(),LinearLayout.LayoutParams(1,28))
-                actions.addView(action("حذف",R.drawable.ic_remote_delete,red) { onDelete(device) },LinearLayout.LayoutParams(0,LayoutParams.MATCH_PARENT,1f))
-                card.addView(actions,LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT,64))
-            }
+        setBackgroundColor(if(style.dark)0xFF141C27.toInt() else 0xFFF1F3F6.toInt())
+        addView(title)
+        repeat(3){index->
+            val device=if(index<devices.length())devices.getJSONObject(index) else null
+            cards.add(RemoteDeviceCard(context,device,nowSeconds,{onAdd(index)},
+                {device?.let(onEdit)},{device?.let(onDelete)},{device?.let(onRenew)}).also(::addView))
         }
     }
-    override fun onMeasure(wSpec:Int,hSpec:Int) {
-        val w=MeasureSpec.getSize(wSpec);val h=MeasureSpec.getSize(hSpec);setMeasuredDimension(w,h)
-        val scale=minOf(w/1658f,h/763f)
-        texts.forEach { (view,size)-> view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,size*scale) }
-        title.measure(MeasureSpec.makeMeasureSpec((440*w/1658f).toInt(),MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec((77*h/763f).toInt(),MeasureSpec.EXACTLY))
-        row.measure(MeasureSpec.makeMeasureSpec((1568*w/1658f).toInt(),MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec((430*h/763f).toInt(),MeasureSpec.EXACTLY))
+    fun setRenewing(id:String,busy:Boolean){cards.firstOrNull{it.deviceId==id}?.setRenewing(busy)}
+    override fun onMeasure(ws:Int,hs:Int){
+        val w=MeasureSpec.getSize(ws);val h=MeasureSpec.getSize(hs);setMeasuredDimension(w,h)
+        val sx=w/1658f;val sy=h/763f
+        title.setTextSize(TypedValue.COMPLEX_UNIT_PX,62f*minOf(sx,sy))
+        title.measure(MeasureSpec.makeMeasureSpec((440*sx).toInt(),MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec((77*sy).toInt(),MeasureSpec.EXACTLY))
+        cards.forEach{it.measure(MeasureSpec.makeMeasureSpec((508*sx).toInt(),MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec((582*sy).toInt(),MeasureSpec.EXACTLY))}
     }
-    override fun onLayout(changed:Boolean,l:Int,t:Int,r:Int,b:Int) {
-        val x=(1160*width/1658f).toInt();val y=(57*height/763f).toInt()
-        title.layout(x,y,x+title.measuredWidth,y+title.measuredHeight)
-        val rx=(45*width/1658f).toInt();val ry=(177*height/763f).toInt()
-        row.layout(rx,ry,rx+row.measuredWidth,ry+row.measuredHeight)
+    override fun onLayout(c:Boolean,l:Int,t:Int,r:Int,b:Int){
+        val sx=width/1658f;val sy=height/763f
+        val tx=(1160*sx).toInt();val ty=(20*sy).toInt();title.layout(tx,ty,tx+title.measuredWidth,ty+title.measuredHeight)
+        cards.forEachIndexed{i,card->val x=((45+(2-i)*530)*sx).toInt();val y=(138*sy).toInt();card.layout(x,y,x+card.measuredWidth,y+card.measuredHeight)}
     }
+}
+
+private class RemoteDeviceCard(context:Context,device:JSONObject?,now:Long,onAdd:()->Unit,onEdit:()->Unit,onRevoke:()->Unit,onRenew:()->Unit):ViewGroup(context) {
+    private data class Part(val view:View,val x:Float,val y:Float,val w:Float,val h:Float,val font:Float=0f)
+    private val parts=mutableListOf<Part>()
+    private val style=RemoteFlowView(context,"")
+    val deviceId=device?.optString("id")
+    private var renew:Button?=null
+    private fun add(v:View,x:Float,y:Float,w:Float,h:Float,font:Float=0f){parts.add(Part(v,x,y,w,h,font));addView(v)}
+    private fun label(value:String,bold:Boolean=false)=style.label(value,bold).apply{isSingleLine=true;ellipsize=TextUtils.TruncateAt.END}
+    init {
+        setBackgroundResource(R.drawable.remote_device_card)
+        if(device==null){
+            isClickable=true;isFocusable=true;contentDescription="افزودن گوشی"
+            foreground=RippleDrawable(ColorStateList.valueOf(0x334099FF),null,null)
+            val blue=if(style.dark)0xFF63B5FF.toInt() else 0xFF247ED4.toInt()
+            add(label("+").apply{setTextColor(blue)},40f,195f,428f,90f,82f)
+            add(label("افزودن گوشی",true).apply{setTextColor(blue)},40f,290f,428f,60f,31f)
+            setOnClickListener{onAdd()}
+        } else {
+            add(style.icon(R.drawable.ic_remote_phone,style.ink),434f,32f,40f,50f)
+            add(label(device.getString("name"),true).apply{gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL;text=RemoteDevicePresentation.nameWithAccess(device.getString("name"),device.optLong("lastAccessAt"));contentDescription="${device.getString("name")}، آخرین دسترسی: ${RemoteDevicePresentation.accessTime(device.optLong("lastAccessAt"))}"},30f,10f,379f,58f,38f)
+            add(label(device.optString("platform").ifBlank{"–"}).apply{gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL;textDirection=TEXT_DIRECTION_LTR},30f,67f,379f,36f,24f)
+            val validity=RemoteDevicePresentation.validity(device.optLong("expiresAt"),now,style.dark)
+            val remaining=device.optLong("expiresAt")-now
+            val statusIcon=when { remaining<=0->R.drawable.ic_remote_expired; remaining<7*86400->R.drawable.ic_remote_clock; else->R.drawable.ic_remote_success }
+            add(style.icon(statusIcon,validity.color),400f,120f,44f,44f)
+            add(label(validity.text,true).apply{setTextColor(validity.color);gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL},30f,116f,354f,52f,29f)
+            val line=if(style.dark)0xFF657080.toInt() else 0xFFCDD3DC.toInt()
+            add(View(context).apply{setBackgroundColor(line)},34f,184f,440f,1f)
+            val numbers=device.optJSONArray("wakeNumbers")?:JSONArray()
+            add(label("شماره‌های بیدارباش").apply{gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL},34f,190f,440f,40f,26f)
+            repeat(2){i->
+                add(label(if(i==0)"شماره اول" else "شماره دوم").apply{gravity=Gravity.RIGHT or Gravity.CENTER_VERTICAL},300f,240f+i*58f,174f,42f,24f)
+                add(label(RemoteDevicePresentation.number(numbers.optString(i,"")),true).apply{textDirection=TEXT_DIRECTION_LTR;gravity=Gravity.LEFT or Gravity.CENTER_VERTICAL},44f,240f+i*58f,246f,42f,31f)
+            }
+            renew=style.button("تمدید ۳۰ روزه",action=onRenew).also{add(it,28f,374f,452f,76f,32f)}
+            fun action(text:String,icon:Int,color:Int,x:Float,width:Float,click:()->Unit){
+                val group=RemoteCardAction(context,style,text,icon,color,click)
+                add(group,x,472f,width,60f)
+            }
+            action("ویرایش",R.drawable.ic_remote_edit,if(style.dark)0xFF63B5FF.toInt() else 0xFF247ED4.toInt(),276f,202f,onEdit)
+            action("لغو دسترسی",R.drawable.ic_remote_delete,if(style.dark)0xFFFF666B.toInt() else 0xFFB3261E.toInt(),30f,212f,onRevoke)
+            add(View(context).apply{setBackgroundColor(line)},254f,486f,1f,32f)
+        }
+    }
+    fun setRenewing(busy:Boolean){renew?.isEnabled=!busy;renew?.alpha=if(busy).6f else 1f}
+    override fun onMeasure(ws:Int,hs:Int){
+        val w=MeasureSpec.getSize(ws);val h=MeasureSpec.getSize(hs);setMeasuredDimension(w,h)
+        val sx=w/508f;val sy=h/560f
+        parts.forEach{p->
+            if(p.font>0)(p.view as TextView).setTextSize(TypedValue.COMPLEX_UNIT_PX,p.font*minOf(sx,sy))
+            p.view.measure(MeasureSpec.makeMeasureSpec((p.w*sx).toInt().coerceAtLeast(1),MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec((p.h*sy).toInt().coerceAtLeast(1),MeasureSpec.EXACTLY))
+        }
+    }
+    override fun onLayout(c:Boolean,l:Int,t:Int,r:Int,b:Int){parts.forEach{p->val x=(p.x*width/508f).toInt();val y=(p.y*height/560f).toInt();p.view.layout(x,y,x+p.view.measuredWidth,y+p.view.measuredHeight)}}
+}
+
+private class RemoteCardAction(context:Context,style:RemoteFlowView,text:String,icon:Int,color:Int,click:()->Unit):ViewGroup(context){
+    private val label=style.label(text).apply{setTextColor(color);isSingleLine=true}
+    private val image=style.icon(icon,color)
+    init {addView(label);addView(image);isClickable=true;isFocusable=true;contentDescription=text;background=RippleDrawable(ColorStateList.valueOf(0x224099FF),null,null);setOnClickListener{click()}}
+    override fun onMeasure(ws:Int,hs:Int){
+        val w=MeasureSpec.getSize(ws);val h=MeasureSpec.getSize(hs);setMeasuredDimension(w,h)
+        val scale=minOf(w/212f,h/60f);val icon=(28*scale).toInt();val gap=(8*scale).toInt()
+        label.setTextSize(TypedValue.COMPLEX_UNIT_PX,26*scale)
+        label.measure(MeasureSpec.makeMeasureSpec(w-icon-gap,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(h,MeasureSpec.EXACTLY))
+        image.measure(MeasureSpec.makeMeasureSpec(icon,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(icon,MeasureSpec.EXACTLY))
+    }
+    override fun onLayout(c:Boolean,l:Int,t:Int,r:Int,b:Int){label.layout(0,0,label.measuredWidth,height);val y=(height-image.measuredHeight)/2;image.layout(width-image.measuredWidth,y,width,y+image.measuredHeight)}
 }

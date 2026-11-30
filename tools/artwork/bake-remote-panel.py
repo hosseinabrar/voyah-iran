@@ -85,3 +85,17 @@ for night,folder in [(True,'drawable-night-nodpi'),(False,'drawable-nodpi')]:
     mask=Image.new('L',(w,h));ImageDraw.Draw(mask).rounded_rectangle((0,0,w-1,h-1),radius=38,fill=255)
     im.putalpha(mask);ImageDraw.Draw(im).rounded_rectangle((1,1,w-2,h-2),radius=37,outline=(116,136,165,255) if night else (185,199,218,255),width=2)
     im.save(res/folder/'remote_timeout_panel.png',optimize=True)
+
+# Owner notice uses the same palette/edge illumination at its own display size.
+for night,folder in [(True,'drawable-night-nodpi'),(False,'drawable-nodpi')]:
+    for name,w,h,radius in [("remote_notice_panel",1208,680,38),("remote_renewal_panel",1208,610,38),("remote_device_card",508,560,32)]:
+        im=Image.new('RGBA',(w,h));px=im.load()
+        for y in range(h):
+            for x in range(w):
+                edge=math.exp(-((x-w*.48)/(w*.39))**2)*(math.exp(-y/20)+.8*math.exp(-(h-1-y)/20))
+                px[x,y]=tuple(min(255,int(v+edge*(22 if night else 3))) for v in panel_base(night,y/(h-1)))+(255,)
+        mask=Image.new('L',(w*3,h*3));ImageDraw.Draw(mask).rounded_rectangle((0,0,w*3-1,h*3-1),radius=radius*3,fill=255)
+        im.putalpha(mask.resize((w,h),Image.Resampling.LANCZOS))
+        edge=Image.new('RGBA',(w*3,h*3));ImageDraw.Draw(edge).rounded_rectangle((3,3,w*3-4,h*3-4),radius=(radius-1)*3,outline=(116,136,165,255) if night else (185,199,218,255),width=4)
+        im.alpha_composite(edge.resize((w,h),Image.Resampling.LANCZOS))
+        im.save(res/folder/(name+'.png'),optimize=True)

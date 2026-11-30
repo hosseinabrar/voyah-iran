@@ -8,7 +8,7 @@ source=Path(__file__).parent/'remote-icon-sources'
 source.mkdir(exist_ok=True)
 for f in (res/'drawable').glob('ic_remote_*.xml'):
     (source/f.name).write_bytes(f.read_bytes())
-colors={'phone':('#202732','#F7F8FB'),'edit':('#247ED4','#63B5FF'),'delete':('#B3261E','#FF666B'),'success':('#72E652','#72E652'),'clock':('#FFB640','#FFB640'),'warning':('#FFB640','#FFB640')}
+colors={'expired':('#B3261E','#FF666B'),'calendar':('#FFB640','#FFB640'),'phone':('#202732','#F7F8FB'),'edit':('#247ED4','#63B5FF'),'delete':('#B3261E','#FF666B'),'success':('#72E652','#72E652'),'clock':('#FFB640','#FFB640'),'warning':('#FFB640','#FFB640')}
 for f in source.glob('ic_remote_*.xml'):
     node=ET.parse(f).getroot().find('path')
     path=node.attrib['{http://schemas.android.com/apk/res/android}pathData']

@@ -28,13 +28,16 @@ class RemotePage(private val activity: ComponentActivity, private val root: Line
         // Keep the current composition while loading; avoid a blank/title-only flash.
         if (root.childCount == 0) root.addView(text("ریموت کنترل"))
         try {
-            val devices = JSONArray(request(JSONObject().put("action","list")))
+            val state=JSONObject(request(JSONObject().put("action","notice-state")))
+            val devices = state.getJSONArray("devices")
             if (!allowed) { showWelcome(false); return }
             if (devices.length() == 0) { showWelcome(true); return }
             RemoteMotion.replace(root,RemoteDevicesView(activity,devices,
                 onAdd={ index -> if(allowed) addPhone("گوشی ${index+1}") },
                 onEdit={ device -> if(allowed) edit(device) },
-                onDelete={ device -> if(allowed) confirmDelete(device) }
+                onDelete={ device -> if(allowed) confirmDelete(device) },
+                onRenew={device -> if(allowed) renew(device)},
+                nowSeconds=state.getLong("now")
             ))
         } catch(e: CancellationException) { throw e }
         catch(e: Exception) { connectionError(e) { open() } }
@@ -187,9 +190,23 @@ class RemotePage(private val activity: ComponentActivity, private val root: Line
         val page=RemoteFlowView(activity,"ریموت کنترل")
         qrDialog=page.modal("ارتباط برقرار نشد","ارتباط با تی‌باکس برقرار نشد. دوباره تلاش کنید.","⚠","تلاش دوباره",onCancel=cancel,onConfirm=retry)
     }
+    private fun renew(device:JSONObject) {
+        if(!allowed)return
+        val id=device.getString("id")
+        val page=root.getChildAt(0) as? RemoteDevicesView ?: return
+        page.setRenewing(id,true)
+        job?.cancel();job=activity.lifecycleScope.launch {
+            try {
+                request(JSONObject().put("action","renew").put("id",id))
+                if(visible && allowed)refresh()
+            } catch(e:CancellationException){throw e}
+            catch(e:Exception){error(e)}
+            finally {page.setRenewing(id,false)}
+        }
+    }
     private fun confirmDelete(device:JSONObject) {
         val page=RemoteFlowView(activity,"ریموت کنترل")
-        qrDialog=page.modal("حذف دسترسی گوشی","دسترسی «${device.getString("name")}» و شماره‌های بیدارباش آن حذف می‌شود.","×","حذف",true,onCancel={},onConfirm={
+        qrDialog=page.modal("لغو دسترسی گوشی","دسترسی «${device.getString("name")}» و شماره‌های بیدارباش آن لغو می‌شود.","×","لغو دسترسی",true,onCancel={},onConfirm={
             job?.cancel();job=activity.lifecycleScope.launch {
                 try {
                     if(allowed) request(JSONObject().put("action","delete").put("id",device.getString("id")))

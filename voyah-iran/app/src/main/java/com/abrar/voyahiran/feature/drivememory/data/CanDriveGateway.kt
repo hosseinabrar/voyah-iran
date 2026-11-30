@@ -57,6 +57,7 @@ class CanDriveGateway(context: Context, private val signal: (CanSignal) -> Unit)
         connect()
         return readState(0x2C3, 0x39C)
     }
+    suspend fun readReadyState(): Int { connect();return readState(READY_ORDINAL, READY_ID) }
     suspend fun readPowerState():Int { connect();return readInt(0x42) }
 
     /** ICanBusService.getDoorStatus (2): presence, bonnet, front-left, ... */

@@ -446,6 +446,15 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         permissionsEntry = intent.hasExtra("com.abrar.voyahiran.OPEN_PERMISSIONS_PACKAGE")
         openRequestedPermissions()
+        openRequestedRemote()
+    }
+
+    private fun openRequestedRemote() {
+        val key=com.abrar.voyahiran.feature.remote.RemoteOwnerNotice.OPEN_REMOTE
+        if(intent?.getBooleanExtra(key,false)!=true)return
+        intent.removeExtra(key)
+        projectNotice?.dismiss();projectNotice=null
+        selectTab(Tab.REMOTE)
     }
 
     private fun openRequestedPermissions() {
@@ -471,6 +480,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         openRequestedPermissions()
+        openRequestedRemote()
         com.abrar.voyahiran.feature.navigation.NeshanConfigStore.refresh(this)
         // This receiver only listens to protected system broadcasts, not app commands.
         registerReceiver(timeChanged, IntentFilter().apply {

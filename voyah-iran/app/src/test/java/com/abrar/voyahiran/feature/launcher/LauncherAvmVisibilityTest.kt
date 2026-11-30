@@ -16,6 +16,7 @@ class LauncherAvmVisibilityTest {
     @Test fun readsOnlyOemVisibilityAndFailsClosedWhenUnavailable() {
         val reader=LauncherAvmVisibility(RuntimeEnvironment.getApplication())
         assertFalse(reader.visible())
+        assertNull(reader.state())
         var state=1
         val binder=object:Binder() {
             init { attachInterface(null,"com.qinggan.system.ISystemPolicy") }
@@ -27,9 +28,9 @@ class LauncherAvmVisibilityTest {
             }
         }
         reader.javaClass.getDeclaredField("remote").apply{isAccessible=true}.set(reader,binder)
-        assertTrue(reader.visible())
-        state=0;assertFalse(reader.visible())
-        state=-1;assertFalse(reader.visible())
+        assertTrue(reader.visible());assertEquals(true,reader.state())
+        state=0;assertFalse(reader.visible());assertEquals(false,reader.state())
+        state=-1;assertFalse(reader.visible());assertNull(reader.state())
         reader.stop();assertFalse(reader.visible())
     }
 }
