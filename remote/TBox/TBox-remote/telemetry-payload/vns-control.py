@@ -9,6 +9,10 @@ PROFILES={
 def digest(p):
  with open(p,'rb') as f:return hashlib.sha256(f.read()).hexdigest()
 def run():
+ if '--wake-profile' in sys.argv:
+  from control_engine import profile
+  p=profile()
+  return dict(status='ok',profile=p['name'],vehicleWakeKind=2 if p['name'] in ('Original-X','Russian-X') else 3)
  base=os.environ.get('VI_VNS_LIB','/mnt/hirain_app/usr/lib')
  key=(digest(base+'/libvns.so'),digest(base+'/libhcore.so'))
  if key not in PROFILES:

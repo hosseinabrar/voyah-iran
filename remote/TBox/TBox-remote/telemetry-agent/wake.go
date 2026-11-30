@@ -17,10 +17,35 @@ const wakeLeaseSeconds = 30
 const wakeRenewInterval = 10 * time.Second
 
 type wakeLeaser struct {
-	mu       sync.Mutex
-	last     time.Time
-	sequence uint64
-	run      func(context.Context, ...string) ([]byte, error)
+	mu          sync.Mutex
+	last        time.Time
+	sequence    uint64
+	run         func(context.Context, ...string) ([]byte, error)
+	vehicleKind func() string
+}
+
+// Resolve the installed OEM XML profile without requiring fresh CAN or opening VNS.
+// Cache only a recognized result; a temporarily unavailable profile can recover.
+var wakeProfile struct {
+	sync.Mutex
+	kind string
+}
+
+func installedVehicleWakeKind() string {
+	wakeProfile.Lock()
+	defer wakeProfile.Unlock()
+	if wakeProfile.kind != "" {
+		return wakeProfile.kind
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	r := nativeControl(ctx, nil, "--wake-profile")
+	k, ok := r["vehicleWakeKind"].(float64)
+	if r["status"] == "ok" && ok && (k == 2 || k == 3) {
+		wakeProfile.kind = strconv.Itoa(int(k))
+		log.Printf("Vehicle wake profile=%v kind=%s", r["profile"], wakeProfile.kind)
+	}
+	return wakeProfile.kind
 }
 
 var activeWake = wakeLeaser{run: func(ctx context.Context, args ...string) ([]byte, error) {
@@ -54,10 +79,20 @@ func (w *wakeLeaser) renewFor(now time.Time, seconds int) {
 	// VT/C returns success for the same name/PID without extending its deadline.
 	// Distinct overlapping finite leases avoid that trap without a release gap.
 	name := fmt.Sprintf("vi-remote-%d-%d", now.UnixNano(), w.sequence)
-	// OEM remotecontrol proc_atoms_dcvp_set_wake_lock_status uses type3
-	// (VEHICLE_PERIOD), not type2 (VEHICLE_ONCE), for the command hold.
 	deadline := time.Now().Add(time.Duration(seconds) * time.Second)
-	for _, kind := range []string{"0", "1", "3"} {
+	// X profiles use VEHICLE_ONCE; C profiles retain VEHICLE_PERIOD.
+	resolve := w.vehicleKind
+	if resolve == nil {
+		resolve = installedVehicleWakeKind
+	}
+	kind := resolve()
+	kinds := []string{"0", "1"}
+	if kind == "2" || kind == "3" {
+		kinds = append(kinds, kind)
+	} else {
+		log.Print("Vehicle wake profile unavailable; no guessed vehicle lease")
+	}
+	for _, kind := range kinds {
 		remaining := int((time.Until(deadline) + time.Second - 1) / time.Second)
 		if remaining < 1 {
 			return

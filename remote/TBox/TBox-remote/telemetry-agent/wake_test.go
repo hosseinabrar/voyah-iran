@@ -12,7 +12,7 @@ import (
 
 func TestFiniteWakeLeases(t *testing.T) {
 	var calls [][]string
-	w := wakeLeaser{run: func(ctx context.Context, args ...string) ([]byte, error) {
+	w := wakeLeaser{vehicleKind: func() string { return "3" }, run: func(ctx context.Context, args ...string) ([]byte, error) {
 		if _, ok := ctx.Deadline(); !ok {
 			t.Fatal("unbounded")
 		}
@@ -48,7 +48,7 @@ func TestWakeFailureIsVisibleAndBounded(t *testing.T) {
 	log.SetOutput(&buf)
 	defer log.SetOutput(old)
 	calls := 0
-	w := wakeLeaser{run: func(context.Context, ...string) ([]byte, error) {
+	w := wakeLeaser{vehicleKind: func() string { return "3" }, run: func(context.Context, ...string) ([]byte, error) {
 		calls++
 		if calls == 1 {
 			return nil, errors.New("offline")
@@ -67,5 +67,25 @@ func TestWakeFailureIsVisibleAndBounded(t *testing.T) {
 	w.renew(now.Add(10 * time.Second))
 	if calls != 6 {
 		t.Fatal(calls)
+	}
+}
+
+func TestWakeProfileKinds(t *testing.T) {
+	for _, kind := range []string{"2", "3", ""} {
+		t.Run("kind="+kind, func(t *testing.T) {
+			var got []string
+			w := wakeLeaser{vehicleKind: func() string { return kind }, run: func(ctx context.Context, args ...string) ([]byte, error) {
+				got = append(got, args[len(args)-4])
+				return []byte("b true"), nil
+			}}
+			w.renewFor(time.Now(), 7)
+			want := "0,1"
+			if kind != "" {
+				want += "," + kind
+			}
+			if strings.Join(got, ",") != want {
+				t.Fatalf("got %v want %s", got, want)
+			}
+		})
 	}
 }

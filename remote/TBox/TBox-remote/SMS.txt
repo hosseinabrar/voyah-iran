@@ -285,3 +285,28 @@ Actual phone rendering not independently observed. Older corrupted messages left
 unchanged (no heuristic repair). Five synthetic PDU decoding tests pass; payload
 checksum updated. No web/agent rebuild or release needed. No commit performed.
 Private audited SDK at parent work/tbox-virgin-x207-20261128/libql_sdk.so.
+
+2026-11-30 — Original-X SMS/active-app wake regression (offline correction).
+Git 6757f23 changed the shared wake lease from [0,1,2] to [0,1,3] for C,
+including Original-X unintentionally. Original-X probes in parent
+work/tbox-virgin-x207-20261128/read-can-status.py and mpu-auth-window-test.py
+use bounded MCU1/VEHICLE_ONCE2; mpu-challenge-private.log records vehicle_once.
+This is a source regression/evidence-backed restoration, not proof that type3
+is unsupported by every X firmware or that SMS delivery is working on the tester.
+Agent now asks vns-control --wake-profile, using the existing exact OEM XML
+hash profile resolver WITHOUT fresh CAN, VNS open, or a vehicle command.
+Original-X selects2; C/VT-C/Official-C-2.2.2 retain3. Russian-X retains its
+previous3 behavior (no new live claim). Only successful profile resolution is
+cached; unknown profiles keep CPU0/MCU1 finite leases but skip vehicle guessing
+and retry resolution on subsequent renewals. Both SMS and active-page leases
+share this resolver. SMS authorization,180s window,30s max lease,10s renewals,
+unique names and command/ignition behavior are unchanged. Resolver time counts
+against lease deadline. Logs include profile/kind and OEM acceptance/rejection.
+Validation: Go agent suite and Python profile/no-native-open/unknown-profile
+checks pass. No attached-car sleep/SMS/network test performed. Tester must
+install the updated TBox package; a web-only update cannot apply this fix.
+
+2026-11-30 owner clarification: ALL X profiles use vehicle wake kind2,
+including Russian-X; all C profiles retain3. Supersedes the Russian-X3
+exception above. Profile test now asserts both X variants2 and all C variants3.
+No live sleep/wake validation implied. Tester ZIP rebuilt with this correction.
