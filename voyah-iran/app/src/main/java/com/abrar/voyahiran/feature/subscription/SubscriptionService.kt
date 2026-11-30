@@ -8,6 +8,7 @@ import com.abrar.voyahiran.R
 import com.abrar.voyahiran.VoyahIranApplication
 
 class SubscriptionService : Service() {
+    private var remotePresence: com.abrar.voyahiran.feature.remote.RemotePresence? = null
     private var remoteNotice: com.abrar.voyahiran.feature.remote.RemoteOwnerNotice? = null
     private val subscriptions get()=(application as VoyahIranApplication).subscriptions
     private val network=object: ConnectivityManager.NetworkCallback() { override fun onAvailable(network: Network) { subscriptions.refresh() } }
@@ -25,10 +26,11 @@ class SubscriptionService : Service() {
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(network)
         registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_USER_PRESENT) })
         subscriptions.start()
+        remotePresence=com.abrar.voyahiran.feature.remote.RemotePresence().also {it.start()}
         remoteNotice=com.abrar.voyahiran.feature.remote.RemoteOwnerNotice(this) {subscriptions.remoteAllowed}.also {it.start()}
     }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int { subscriptions.start(); return START_STICKY }
     override fun onBind(intent: Intent?): IBinder?=null
-    override fun onDestroy() { remoteNotice?.close();remoteNotice=null; unregisterReceiver(screen);getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network);super.onDestroy() }
+    override fun onDestroy() { remotePresence?.close();remotePresence=null;remoteNotice?.close();remoteNotice=null; unregisterReceiver(screen);getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network);super.onDestroy() }
     companion object { fun start(context: Context) { context.startForegroundService(Intent(context,SubscriptionService::class.java)) } }
 }

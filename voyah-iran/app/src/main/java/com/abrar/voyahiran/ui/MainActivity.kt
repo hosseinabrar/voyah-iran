@@ -151,7 +151,7 @@ class MainActivity : ComponentActivity() {
         com.abrar.voyahiran.core.logging.AppLog.info("App", "start version=${BuildConfig.VERSION_NAME} sdk=${android.os.Build.VERSION.SDK_INT} uid=${android.os.Process.myUid()} display=${window.decorView.display?.displayId}")
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        remotePage = com.abrar.voyahiran.feature.remote.RemotePage(this, binding.remotePage)
+        remotePage = com.abrar.voyahiran.feature.remote.RemotePage(this, binding.remotePage) { selectTab(Tab.SETTINGS) }
         binding.remoteTab.setOnClickListener { selectTab(Tab.REMOTE) }
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) {
             (application as VoyahIranApplication).subscriptions.remoteState.collect { _ ->

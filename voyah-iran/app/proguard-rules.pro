@@ -41,6 +41,7 @@
 # Keep protection boundaries/auditable class identities, but obfuscate names.
 # Generated sealing key and reader must be selected into DPT, never plain root DEX.
 -keep,allowobfuscation class com.abrar.raha.intent.** { *; }
+-keep,allowobfuscation class com.abrar.voyahiran.feature.remote.install.** { *; }
 # JNA resolves these custom native interfaces and their method names reflectively.
 -keep interface * extends com.sun.jna.Library { *; }
 
@@ -48,3 +49,8 @@
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;
 }
+
+# JSch selects negotiated algorithms by class name.
+-keep class com.jcraft.jsch.** { *; }
+-dontwarn org.bouncycastle.**
+-dontwarn com.jcraft.jsch.agentproxy.**

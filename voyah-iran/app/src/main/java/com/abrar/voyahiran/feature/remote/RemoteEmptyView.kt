@@ -29,7 +29,7 @@ import kotlin.math.roundToInt
  * reusable decorative glow are bitmaps; there is no screen-sized image.
  * Scaling one shared coordinate system keeps the artwork, its light, and hit target aligned.
  */
-internal class RemoteEmptyView(context: Context, hasAccess: Boolean = true, onAdd: () -> Unit) : ViewGroup(context) {
+internal class RemoteEmptyView(context: Context, hasAccess: Boolean = true, actionLabel:String="+ افزودن گوشی", onAdd: () -> Unit) : ViewGroup(context) {
     private data class Placement(val view: View, val bounds: RectF, val fontPixels: Float = 0f)
     private val placements = mutableListOf<Placement>()
     private val artwork = ImageView(context).apply {
@@ -86,7 +86,7 @@ internal class RemoteEmptyView(context: Context, hasAccess: Boolean = true, onAd
         place(label("امکان اتصال حداکثر ۳ گوشی.",ink=secondary),919f,560f,647f,61f,34f)
         // Native action: its background, ripple, focus and touch bounds belong to the button.
         val action=Button(context).apply {
-            text="+ افزودن گوشی"; contentDescription="افزودن گوشی"
+            text=actionLabel; contentDescription=actionLabel
             textDirection=TEXT_DIRECTION_RTL
             typeface=bold; setTextColor(Color.WHITE); isAllCaps=false
             includeFontPadding=false; gravity=Gravity.CENTER

@@ -8,6 +8,7 @@ import org.json.JSONObject
 object RemoteApi {
     @Volatile private var credential: java.io.File? = null
     fun configure(files:java.io.File) { credential=java.io.File(files,"remote-headunit.key") }
+    internal fun isProvisioned() = credential?.isFile == true
     private fun java.io.InputStream.readBytesBounded(limit:Int):ByteArray {
         val out=java.io.ByteArrayOutputStream()
         val buffer=ByteArray(512)

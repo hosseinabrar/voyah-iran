@@ -9,10 +9,11 @@ import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
 import com.abrar.voyahiran.VoyahIranApplication
 import kotlinx.coroutines.*
+import com.abrar.voyahiran.feature.remote.install.*
 import org.json.JSONArray
 import org.json.JSONObject
 
-class RemotePage(private val activity: ComponentActivity, private val root: LinearLayout) {
+class RemotePage(private val activity: ComponentActivity, private val root: LinearLayout, private val onExit:()->Unit = {}) {
     private var job: Job? = null
     private var qrDialog: android.app.Dialog? = null
     private var invitationId: String? = null
@@ -28,6 +29,7 @@ class RemotePage(private val activity: ComponentActivity, private val root: Line
         // Keep the current composition while loading; avoid a blank/title-only flash.
         if (root.childCount == 0) root.addView(text("ریموت کنترل"))
         try {
+            if (!installationReady()) return
             val state=JSONObject(request(JSONObject().put("action","notice-state")))
             val devices = state.getJSONArray("devices")
             if (!allowed) { showWelcome(false); return }
@@ -41,6 +43,48 @@ class RemotePage(private val activity: ComponentActivity, private val root: Line
             ))
         } catch(e: CancellationException) { throw e }
         catch(e: Exception) { connectionError(e) { open() } }
+    }
+    private suspend fun installationReady():Boolean {
+        if(TBoxInstallJob.state.value.running) { watchInstallation(true);return false }
+        val info=withContext(Dispatchers.IO) {
+            try {JSONObject(RemoteApi.call(JSONObject().put("action","installation-info")))}
+            catch(e:Exception) {TBoxTransport(activity).use {it.connect();it.provision();it.info()}}
+        }
+        val action=TBoxVersionPolicy.action(if(info.optBoolean("installed",info.has("versionCode"))) info.optInt("versionCode") else null,info.optBoolean("complete"),TBoxPayload.requiredVersion())
+        if(action==TBoxVersionPolicy.Action.READY)return true
+        if(action==TBoxVersionPolicy.Action.INSTALL) {
+            val welcome=RemoteEmptyView(activity,true,"نصب برنامه تی‌باکس") {if(allowed)showInstallDialog(false)}
+            welcome.loadArtwork();RemoteMotion.replace(root,welcome)
+        } else showInstallDialog(true)
+        return false
+    }
+    private fun showInstallDialog(update:Boolean,progress:Int?=null,complete:Boolean=false,error:String?=null) {
+        val existing=qrDialog?.takeIf {it.isShowing}
+        val dialog=existing ?: android.app.Dialog(activity)
+        val panel=RemoteInstallView(activity,update,progress,complete,error,onStart={
+            dialog.dismiss()
+            if(complete) open() else if(allowed) {TBoxInstallJob.start(activity);watchInstallation(update)}
+        },onCancel={dialog.dismiss();onExit()})
+        dialog.setContentView(panel)
+        dialog.setCanceledOnTouchOutside(false)
+        dialog.setCancelable(progress==null || complete || error!=null)
+        dialog.setOnCancelListener {onExit()}
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.window?.setWindowAnimations(com.abrar.voyahiran.R.style.RemoteDialogMotion)
+        if(existing==null) dialog.show();dialog.window?.setLayout((activity.resources.displayMetrics.widthPixels*0.58f).toInt(),-2)
+        qrDialog=dialog
+    }
+    private fun watchInstallation(update:Boolean) {
+        job?.cancel()
+        job=activity.lifecycleScope.launch {
+            var displayed: TBoxInstallJob.State?=null
+            TBoxInstallJob.state.collect { state ->
+                if(visible && state!=displayed) {
+                    displayed=state
+                    showInstallDialog(update,if(state.running)state.progress else null,state.complete,state.error)
+                }
+            }
+        }
     }
     private suspend fun showWelcome(hasAccess: Boolean) {
         val welcome = RemoteEmptyView(activity, hasAccess) {

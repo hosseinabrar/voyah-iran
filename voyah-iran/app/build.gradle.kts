@@ -2,6 +2,28 @@ import java.util.Properties
 
 plugins { id("com.android.application") }
 
+val tboxProtection = providers.gradleProperty("voyah.protection").orElse("false").map {
+    it.toBooleanStrictOrNull() ?: error("voyah.protection must be true or false")
+}
+val tboxBundle = rootProject.file("../remote/TBox/TBox-remote/dist/headunit-payload.zip")
+val tboxAssets = layout.buildDirectory.dir("generated/tbox/assets")
+val tboxJava = layout.buildDirectory.dir("generated/tbox/java")
+val prepareTBoxPayload = tasks.register<Exec>("prepareTBoxPayload") {
+    inputs.file(tboxBundle)
+    inputs.file("tools/SealTBoxPayload.java")
+    inputs.property("protection", tboxProtection)
+    outputs.dir(tboxAssets); outputs.dir(tboxJava)
+    doFirst {
+        require(tboxBundle.isFile) { "Build the signed TBox release payload before building Voyah Iran" }
+        delete(tboxAssets, tboxJava)
+        commandLine(File(System.getProperty("java.home"), "bin/java").absolutePath,
+            file("tools/SealTBoxPayload.java").absolutePath, tboxBundle.absolutePath,
+            tboxAssets.get().asFile.absolutePath, tboxJava.get().asFile.absolutePath,
+            tboxProtection.get().toString())
+    }
+}
+tasks.named("preBuild").configure { dependsOn(prepareTBoxPayload) }
+
 val releaseMinify = providers.gradleProperty("voyah.minify").orNull?.let {
     it.toBooleanStrictOrNull() ?: error("voyah.minify must be true or false")
 } ?: true
@@ -16,6 +38,11 @@ fun neshanKey(property: String, environment: String): String {
 }
 
 android {
+    sourceSets.getByName("main") {
+        // preBuild above explicitly owns generation for these concrete paths.
+        assets.srcDir(tboxAssets.get().asFile)
+        java.srcDir(tboxJava.get().asFile)
+    }
     namespace = "com.abrar.voyahiran"
     compileSdk = 36
     buildToolsVersion = "37.0.0"
@@ -68,6 +95,7 @@ android {
 }
 
 dependencies {
+    implementation("com.github.mwiede:jsch:2.28.8")
     implementation("com.google.zxing:core:3.5.3")
     implementation(files("libs/hiddenapibypass-6.1.aar"))
     implementation("net.java.dev.jna:jna:5.18.1@aar")

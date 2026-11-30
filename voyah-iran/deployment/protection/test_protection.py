@@ -202,7 +202,7 @@ class RahaSealingProtectionTests(unittest.TestCase):
     def test_old_raha_requires_lessons_and_excludes_bert_assets(self):
         import tempfile,zipfile
         from pathlib import Path
-        entries={"assets/raha-engine.txt":b"rules-2.1.1", "raha-old-lessons.tsv":b"lesson"}
+        entries={"assets/tbox-install/payload.bin":b"VITBOX1\0"+bytes(32), "assets/raha-engine.txt":b"rules-2.1.1", "raha-old-lessons.tsv":b"lesson"}
         with tempfile.TemporaryDirectory() as temporary:
             path=Path(temporary)/"test.apk"
             def write(items):
@@ -211,14 +211,17 @@ class RahaSealingProtectionTests(unittest.TestCase):
             write(entries);validate_sealed_assets(path)
             write(entries|{"assets/raha-intent/model.onnx":b"model"})
             with self.assertRaisesRegex(RuntimeError,"BERT"):validate_sealed_assets(path)
-            write({"assets/raha-engine.txt":b"rules-2.1.1"})
+            write({"assets/raha-engine.txt":b"rules-2.1.1", "assets/tbox-install/payload.bin":b"VITBOX1\0"+bytes(32)})
             with self.assertRaisesRegex(RuntimeError,"missing"):validate_sealed_assets(path)
+            write(entries|{"assets/tbox-install/payload.bin":b"PK\x03\x04plaintext"})
+            with self.assertRaisesRegex(RuntimeError,"must be sealed"):validate_sealed_assets(path)
 
     def test_plaintext_missing_and_truncated_assets_fail(self):
         import tempfile,zipfile,struct
         from pathlib import Path
         entries={"assets/raha-intent/"+n+".sealed":b"RAH1"+struct.pack(">I",1)+bytes(29)
                  for n in ["model.onnx","schema.json","manifest.json","vocab.txt","contact-rules.json"]}
+        entries["assets/tbox-install/payload.bin"]=b"VITBOX1\0"+bytes(32)
         with tempfile.TemporaryDirectory() as temporary:
             path=Path(temporary)/"test.apk"
             def write(items):

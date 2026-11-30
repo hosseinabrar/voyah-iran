@@ -256,7 +256,8 @@ def build_android(args, work, env, version, code, prefs):
     print("1/4 Building a fresh signed Android release…", flush=True)
     # No prebuilt APK fallback. A failed build cannot package yesterday's APK.
     run(["/bin/sh", ANDROID / "gradlew", "--no-daemon", "--console=plain",
-         "-Pvoyah.minify=" + str(prefs["MinifyEnabled"]).lower(), ":app:assembleRelease"], cwd=ANDROID, env=env)
+         "-Pvoyah.minify=" + str(prefs["MinifyEnabled"]).lower(),
+         "-Pvoyah.protection=" + str(prefs["ProtectionEnabled"]).lower(), ":app:assembleRelease"], cwd=ANDROID, env=env)
     built = ANDROID / "app/build/outputs/apk/release/app-release.apk"
     require(built.is_file(), "Signed release APK missing")
     release = work / "app-release.apk"
