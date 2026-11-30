@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-const {batteryPolicy,batteryArtworkState,chargingPresentation,displayedBatteryCurrent}=await import('data:text/javascript;base64,'+Buffer.from((await readFile(new URL('../battery.js',import.meta.url),'utf8')).replace(/^import .*;\n/gm, '')).toString('base64'));
+const {batteryChargePower,batteryPolicy,batteryArtworkState,chargingPresentation,displayedBatteryCurrent}=await import('data:text/javascript;base64,'+Buffer.from((await readFile(new URL('../battery.js',import.meta.url),'utf8')).replace(/^import .*;\n/gm, '')).toString('base64'));
 const now=100000;
 const values={chargeAcState:0,chargeDcState:0,chargeBmsState:1,charging:false,chargeComplete:false,chargeConnected:false,chargeLimit:80,chargeScheduled:false,chargeLimitControl:true,chargeScheduleControl:true};
 const make=(extra={},age=0)=>({observedAt:now,values:{...values,...extra},fieldTimes:Object.fromEntries(Object.keys(values).map(k=>[k,now-age]))});
@@ -58,3 +58,12 @@ for(const value of [0,-0,0.001,-0.001,0.049,-0.049]){
 assert.equal(displayedBatteryCurrent(0.051).toFixed(1),'-0.1');
 assert.equal(displayedBatteryCurrent(-0.051).toFixed(1),'0.1');
 console.log('PASS current rounding removes negative zero and preserves nonzero signs');
+
+const powerValues={charging:true,chargeConnected:true,batteryVoltage:417.4,batteryCurrent:-12.6};
+const powerSnapshot={values:powerValues,fieldTimes:Object.fromEntries(Object.keys(powerValues).map(k=>[k,now]))};
+assert.equal(batteryChargePower(powerSnapshot,now).toFixed(1),'5.3');
+for(const patch of [{chargeConnected:false},{charging:false},{batteryVoltage:undefined},{batteryCurrent:NaN}])assert.equal(batteryChargePower({...powerSnapshot,values:{...powerValues,...patch}},now),undefined);
+for(const k of Object.keys(powerValues))assert.equal(batteryChargePower({...powerSnapshot,fieldTimes:{...powerSnapshot.fieldTimes,[k]:now-30001}},now),undefined);
+assert.equal(batteryChargePower({...powerSnapshot,values:{...powerValues,batteryCurrent:12.6}},now),0);
+assert.equal(batteryChargePower({...powerSnapshot,values:{...powerValues,batteryCurrent:0}},now),0);
+console.log('PASS pack charge power, tester sample, stale/missing data and regeneration gates');

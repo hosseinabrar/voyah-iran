@@ -355,3 +355,14 @@ Collector source changed; payload binary NOT rebuilt, installed or deployed.
 2026-11-29 — Current display rounds to one decimal before zero/sign normalization.
 Tiny discharge now displays0.0 A instead of-0.0 A; nonzero discharge remains
 negative. Tested both signs near zero and0.051/-0.051. Raw telemetry unchanged.
+
+2026-11-30 missing charge power:
+Tester C screenshot has417.4V and12.6A (display sign), active connector charging,
+but dash kW. chargePowerKW existed only in client mocks and agent allowlist;
+collector never produced it. UI now derives net pack DC input from the existing
+fresh batteryVoltage and OEM batteryCurrent: V * max(0,-I) /1000. Both charging
+and physical connector must be true; all four timestamps <=30s, no future >1s,
+validated ranges. Missing/stale inputs stay unknown; regeneration not charge;
+discharge never becomes charge via abs(). Round only for display, one decimal.
+Tester sample gives5.25924 ->5.3kW. This is not AC mains/charger input power.
+No TBox reinstall needed for this fix; browser logic tests cover these cases.

@@ -4,6 +4,16 @@ import {numberWheel} from './number-wheel.js';
 import {setText,setVisible,change} from './motion.js';
 const $=id=>document.getElementById(id);
 const n=(v,d=0)=>typeof v==='number'&&Number.isFinite(v)?v.toFixed(d):'—';
+// Net DC power entering the pack, not charger AC input power.
+export function batteryChargePower(snapshot,now=Date.now()){
+ const v=snapshot?.values||{},times=snapshot?.fieldTimes||{};
+ if(v.charging!==true||v.chargeConnected!==true)return undefined;
+ if(!['charging','chargeConnected','batteryVoltage','batteryCurrent'].every(k=>times[k]>0&&times[k]<=now+1000&&now-times[k]<=30000))return undefined;
+ const volts=v.batteryVoltage,amps=v.batteryCurrent;
+ if(!Number.isFinite(volts)||volts<=0||volts>800||!Number.isFinite(amps)||amps < -600||amps>1000)return undefined;
+ // OEM current is negative during charging. Do not turn discharge into charge.
+ return volts*Math.max(0,-amps)/1000;
+}
 export function batteryPolicy(snapshot,now=Date.now(),busy=false){
  const v=snapshot?.values||{}, times=snapshot?.fieldTimes||{};
  const fresh=keys=>keys.every(k=>times[k]>0&&now-times[k]<=30000&&times[k]<=now+5000&&v[k]!==undefined);
@@ -60,7 +70,7 @@ export function setupBattery({getSnapshot,send,refresh,onExpired}){
   setVisible($('chargingBolt'),charging);
   $('batteryChargeState').className=state.color;
   setVisible($('batteryPower'),charging||waiting);
-  text('batteryPower',charging?n(val('chargePowerKW'),1)+' kW':waiting?'– kW':'');
+  text('batteryPower',charging?n(batteryChargePower(snapshot),1)+' kW':waiting?'– kW':'');
   $('batteryEta').className=waiting?'yellow':'';
   text('batteryEta',state.eta);
   for(const [id,key,unit,d] of [['packVoltage','batteryVoltage',' V',1],['packCurrent','batteryCurrent',' A',1],['packTemp','batteryTemperature','°C',0],['batteryHealth','batteryHealth','%',0],['auxVoltage','auxVoltage',' V',1],['auxSOC','auxSOC','%',0]])text(id,n(key==='batteryCurrent'?displayedBatteryCurrent(val(key)):val(key),d)+unit);
