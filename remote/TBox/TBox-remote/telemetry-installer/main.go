@@ -20,7 +20,11 @@ func main() {
 	if runtime.GOOS == "windows" {
 		platform, name = "windows", "adb.exe"
 	}
-	adb := filepath.Join(*root, "..", "TBox-antenna", "tools", platform, name)
+	adb := filepath.Join(*root, "tools", platform, name)
+	if _, err := os.Stat(adb); os.IsNotExist(err) {
+		// Source-tree compatibility; tester archives carry their own tools.
+		adb = filepath.Join(*root, "..", "TBox-antenna", "tools", platform, name)
+	}
 	run := func(args ...string) (string, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 		defer cancel()

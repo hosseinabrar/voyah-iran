@@ -1065,3 +1065,17 @@ Connection position now derives exclusively from the approved battery heading
 reference metrics, never the current page title/lock contents. Home lock group
 moves to that reference ink top; all titles share it. Red/green dot stays fixed;
 offline text alone aligns to its center. Reviewed across all five tabs at393/430px.
+
+2026-11-29 tester distribution build:
+Run build-release.py (Python3 + Go on the developer host) for a fresh build of
+Linux ARM64 agent/collector and Darwin arm64/amd64 + Windows amd64 installers.
+Reuses verified runtime packagers. Does not build/publish PWA/server or touch ADB.
+Default output dist/TBox-remote.zip replaces the previous archive atomically.
+Explicit40-file release: four launchers, three host installers,25 payload files,
+payload checksums and bundled macOS/Windows ADB tools/notices. No user guide by
+owner request; no firmware dumps, logs, state, credentials or developer tools.
+Installer first resolves tools inside its own root; legacy sibling antenna tools
+remain a source-tree fallback. No antenna installation or firmware flashing included.
+ZIP CRC/payload SHA256 and executable metadata verified. Extracted macOS installer
+was run against a fake local ADB in isolation: correct no-device exit, no device IO.
+Windows installer cross-built; actual Windows execution not tested.
