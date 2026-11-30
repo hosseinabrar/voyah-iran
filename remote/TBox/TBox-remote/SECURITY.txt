@@ -1079,3 +1079,261 @@ remain a source-tree fallback. No antenna installation or firmware flashing incl
 ZIP CRC/payload SHA256 and executable metadata verified. Extracted macOS installer
 was run against a fake local ADB in isolation: correct no-device exit, no device IO.
 Windows installer cross-built; actual Windows execution not tested.
+
+2026-11-30 — READY owner awareness notice, first approved security increment.
+Scope: native headunit ownership notice only. 30-day leases/renewal reminders,
+headunit attestation/enforcement and transfer-of-ownership are NOT implemented here.
+PWA pairing now supplies a canonical browser-reported platform enum; TBox stores
+only iOS/Android/Windows/macOS/Linux (unknown -> empty), returned through existing
+key-stripped local list. This is display metadata, never hardware attestation or
+an authorization predicate. Paired names/numbers remain TBox-sourced. Unknown OS
+and missing second number render a dash; Iranian +98 numbers display locally as09.
+
+SubscriptionService owns RemoteOwnerNotice irrespective of launcher/voice enablement.
+Read-only READY via existing CanDriveGateway ordinal0x2C1/id0x39C; no ignition or
+actuator calls. First observed READY1 (including late startup) arms notice; READY0
+rearms. CAN reconnect during one process does not repeat a completed notice. A full
+process restart conservatively redisplays if already READY: persisting a completed
+flag could miss an entire off/on cycle while the process was dead.
+Existing OEM SystemPolicy/ReverseManager transaction13 supplies actual AVM visibility,
+including manually opened360. New nullable state retains existing launcher's Boolean
+behavior but lets notice defer on unknown/disconnected camera state. Camera entry
+immediately removes overlay on the next observation (~100ms poll); countdown pauses.
+No atomic OS camera/window scheduling guarantee or physical-car validation is claimed.
+
+High window uses existing RahaOverlayService TYPE_ACCESSIBILITY_OVERLAY host and
+raha-overlay enable setup (no voice recording activation). No lower-priority fallback
+that could claim successful global display. If host unavailable, notice remains pending.
+Five visible seconds, native manage button routes MainActivity to remote tab, no
+countdown copy. Shared launcher battery/fuel baked blue cap/body progress assets.
+Shared panel palette baked at actual notice size, existing phone artwork and phone
+icons, separate offline connection badge. Single/three-device dark/light native renders:
+parent work/remote-owner-notice-20261130/. Original approved concept retained there.
+
+Verification: Go telemetry/agent suites, browser platform cases, Android policy tests,
+OEM camera nullable-state tests, native rendering and debug APK build. Installer package
+rebuilt for Linux ARM64 payload / macOS ARM64+x64 / Windows x64; Windows not executed.
+Not deployed, not installed on a car. Needed live tests: READY with launcher off, AVM
+manually open and reverse, AVM opening mid-notice, late host connection, management
+navigation, second READY cycle. Existing paired phones without metadata show dash;
+new pairing through updated web + TBox supplies OS. No public server publication.
+
+2026-11-30 — Owner-notice hardening (source/build only; NOT installed/published)
+Threat boundary:
+- Ordinary third-party apps / local-LAN spoofing / captured traffic are in scope.
+- A rooted attacker, an injected hook inside our UID/process, stolen provisioned
+  secret, modified TBox agent/collector or malicious OS can forge acknowledgements.
+  This is NOT proof of human perception, trusted display, hardware attestation or
+  protection against replacing signed code. Do not market it as such.
+- Browser-reported OS and owner-entered names remain descriptive, not attested
+  device identity. Phone numbers are from the actual authorized device record.
+
+Trust channel:
+- /local now requires AES-256-GCM with a RANDOM PER-VEHICLE 32-byte key, stored
+  0600 at TBox /usr/local/lib/vi-remote/headunit.key and under the Android app UID
+  at files/remote-headunit.key. Read refuses public/non-regular credential files.
+- Trusted USB installer provisioning only; no plaintext/TOFU/LAN enrollment or
+  universal embedded key. All local management (including entitlement, invite,
+  edits/deletion), list retrieval and receipts use the same authenticated channel.
+- AAD binds direction and fresh request ID. Requests include a random agent-boot
+  nonce, 30-second timestamp window, bounded anti-replay cache; responses bind to
+  the caller's fresh request. Captured requests cannot survive an agent restart.
+  /local/challenge is public freshness data, NOT an identity/trust anchor.
+- Installer shared Go path supports --channel-key PRIVATE_FILE for TBox install,
+  and --provision-headunit --serial SERIAL --channel-key SAME_PRIVATE_FILE for HU.
+  Secret is generated once if absent, delivered through ADB stdin, never argv,
+  logs or ZIP. Devices may be connected sequentially. New install refuses missing
+  provisioning. HU app must exist/run once so its private files directory exists.
+  This is developer continuity, not a tester guide. Windows only cross-built.
+
+TBox enforcement:
+- Agent independently reads fresh collector power state (READY), not a HU claim.
+- Every READY transition, changed device record, or agent restart invalidates the
+  prior receipt; a random challenge and SHA256 of ALL public device records bind
+  the acknowledgement. Empty/unknown data never silently approves remote access.
+- TBox accumulates five seconds of authenticated visible heartbeats; UI cannot
+  send an elapsed duration. Gaps >1 second don't count. Camera/coverage pauses.
+- Gate applies to encrypted phone requests, SMS wake/location, queued climate
+  work and schedules; offline location rechecks before replying. Existing running
+  vehicle jobs recheck at their existing 5-second interval. It cannot undo an
+  already transmitted CAN command or atomically revoke an in-flight OEM request.
+- Gate failure uses owner_notice_required, not subscription_expired. No client
+  side success flag can re-enable access. Local management stays available.
+- Deliberate tradeoff: after agent reboot, remote/SMS access remains blocked until
+  a fresh READY notice succeeds. A newly paired/renamed/edited phone also requires
+  a new notice. Do not deploy without communicating/testing this behavior.
+
+Display checks:
+- Existing accessibility overlay host retained; focusable notice, secure window,
+  full visible panel bounds, recent draw callback, interactive/unlocked display,
+  fresh CAN/camera/list and accessibility-window layer overlap checks required.
+- Window enumeration now enabled; only bounds/layers and OUR OWN view's window ID
+  are read, never another application's accessibility node content.
+- Missing host/window, lost focus, unknown/covered windows or camera => no visible
+  receipt. Obscured/partially obscured touches rejected. Management navigation
+  waits for the valid five-second receipt; it cannot bypass it.
+- This depends on OEM accessibility window reporting and polling; no claim of an
+  atomic compositor guarantee. Malicious overlays can still cause denial of
+  service, but should not preserve silent remote access on a new READY cycle.
+
+Validation required on physical C and X before use:
+- Trusted key provisioning on actual Android/Linux permissions and SELinux.
+- Own accessibility window ID/layers, an ordinary covering window and a second
+  accessibility overlay, service loss/restart, screen off/lock, camera defer/resume.
+- READY-cycle detection with real collector FieldTimes, app killed, roster tamper,
+  no-HU/agent restart and parked wake after a successful notice.
+- No vehicle commands, phone unpairing, firmware changes, server deployment or live
+  credential provisioning were performed for this hardening task.
+- Important API boundary verified against Android AccessibilityService.getWindows:
+  it reports INTERACTIVE windows only, not all compositor surfaces. Therefore any
+  other enabled accessibility service vetoes the receipt, even if its overlay is
+  non-touchable/invisible to this API. No service is automatically disabled. This
+  conservative choice may block legitimate third-party accessibility features;
+  verify OEM installed defaults before use. No arbitrary package allowlist added.
+  https://developer.android.com/reference/android/accessibilityservice/AccessibilityService#getWindows()
+- TBox session authority supersedes the earlier HU-only process-restart heuristic:
+  HU restart alone does not forget a TBox-approved session; TBox restart does.
+Validation completed locally for hardening:
+- Go race tests: authenticated transport tamper/replay/reflection/old boot/freshness,
+  missing/public credentials; owner receipt early/forged/stale/changed roster,
+  camera/heartbeat gaps, READY transition/restart/unknown READY gap; every phone
+  request kind and offline location denied before approval. Existing agent and
+  telemetry tests also pass.
+- Robolectric: local crypto request-binding/tamper/reflection, local CAN/camera
+  vetoes, existing AVM contract and notice render suite; Android debug APK built.
+  Render-only tests require their dedicated render environment and are not
+  evidence of actual overlay visibility on a headunit.
+- Official TBox archive rebuilt, including Linux ARM64 agent and shared macOS /
+  Windows installers. Windows runtime and physical USB provisioning untested.
+- Existing approved panel geometry/artwork unchanged; no new concept or UI redesign.
+
+2026-11-30 — Owner correction: restart is NOT a presence/notice requirement.
+- Initial agent startup establishes its roster baseline without requiring a prior
+  notice receipt. Parked/on/unknown CAN startup does not by itself block remote
+  or authorized SMS. Existing subscription/authentication checks still apply.
+- Fresh READY observation still starts the normal owner notice; roster changes
+  during this agent session still invalidate the receipt. Anti-replay boot nonce
+  remains independent and unchanged.
+- This supersedes the restart-blocking tradeoff stated above. Checking whether
+  Voyah Iran is installed/present belongs to a separate feature, not this popup.
+- No persisted receipt added: after restart, historical roster changes/pending
+  notices cannot be reconstructed by this in-memory policy. This is an explicit
+  limit; do not claim restart-proof enforcement. Root can restart/replace the
+  agent anyway; its trust/presence enforcement is separate work.
+
+2026-11-30 — Popup 2 / access renewal implemented (not deployed)
+- Same RemoteOwnerNotice foreground-service owner, accessibility overlay,
+  independent TBox + HU READY checks, camera unknown/360/reverse defer and
+  visibility/authenticated channel safeguards as popup 1. Not an Activity/page.
+- TBox selects reminder when ANY device expires in strictly less than seven days
+  (including already expired). ALL paired records are shown with name/icon/OS and
+  both authorized numbers; absent second number is a dash. No column headings.
+- Reminder mode latches for that READY session. It replaces popup 1 entirely,
+  does not auto-close at five seconds, and remains reminder after renewals or
+  camera pause/resume. On the next READY session selection is evaluated anew.
+- Per-row fixed 30-day renewal and immediate revocation through authenticated
+  notice-renew/notice-revoke. Challenge, roster digest and recent visible beat
+  required. Store write must succeed before showing success. Renew means now+30
+  days, never add 30 to the existing end date. Revocation deletes that pairing.
+- First successful renewal turns grey «بعداً» into same-size blue «بستن»; renewed
+  row shows green «تمدید شد». Back key-up uses the same explicit dismiss operation,
+  consumes Back so the background app does not navigate, and ignores cancelled
+  key events. Explicit close is a user acknowledgement, not an automatic timeout.
+- Device.expiresAt is persisted on pairing/renewal. Expired devices cannot request
+  telemetry, commands, photos/location or SMS; queued/running controls and SMS
+  location recheck validity. Global subscription remains an additional gate.
+- Pre-release records with no expiry are treated as expired and can be renewed
+  here. No silent fresh lease/migration and no grandfathering. Existing testers
+  need renewed access after installing this version. No public-release claim.
+- Startup alone still does NOT block remote/SMS; that previous correction remains.
+- Page 3 and the separate presence/installation verification are not implemented
+  by this popup-2 task. Root/clock/OS tampering is not prevented by an app UI.
+- Native render references: ../work/remote-renewal-20261130/renewal-dark-before.png,
+  renewal-dark-after.png, renewal-light-before.png. Actual View renders, not mock
+  screenshots embedded as UI. Existing fonts, panel palette and static icons.
+- Validation: entire remote Go module passed go test -race ./...; expiry boundary,
+  non-accumulating durable renewal, strict reminder threshold, all-device roster,
+  reminder latch/next-READY reset, authenticated visible actions and durable revoke
+  covered. Native Robolectric before/after and light-theme renders passed text
+  clipping and row-action assertions; Back consumption/cancel tested. Android APK
+  and official TBox ZIP built. Physical overlay/camera/USB tests remain pending.
+- Back during entrance animation or pending row operation is queued until a
+  verified visible frame, so it is not silently dropped. No Activity navigation
+  behind the popup. No commit, server publication or vehicle installation here.
+- Popup 2 visual correction: phone icon bounds doubled from 28x36 to 56x72,
+  horizontal center preserved; vertical center derived from adjacent row divider
+  positions (same geometry in all rows). Other row content unchanged. Native
+  before/after/light renders and Android build passed after this correction.
+
+2026-11-30 — Page 3 device management
+- Implemented the permanent three-slot management page with static baked card
+  artwork, phone icon/name/OS, both wake numbers (dash if absent), lease status,
+  renewal, edit and confirmed revocation. Empty slots retain their positions.
+- Shared number/validity presentation with popup 2. Display uses authenticated
+  TBox time rather than the headunit clock. Renewal refreshes only after success.
+- Added authenticated local management renewal using the same durable fixed
+  now+30-day lease. It does not require the READY reminder to be showing; no
+  phone-side renewal route was added. Subscription/source/channel gates remain.
+- Targeted Go race tests and native Android tests/build passed, including renewal
+  while outside READY, unauthorized-source rejection, row actions, empty slots,
+  text clipping and popup-2 regression renders. Vehicle testing remains pending.
+- Native renders: /Users/hosseinabrar/voyah/work/remote-management-20261130/.
+- This supersedes the earlier page-3-not-implemented note. Separate installation
+  presence verification remains pending. No deployment or installation performed.
+
+2026-11-30 — Page 3 reference correction
+- Owner rejected the prior centered-number card layout. Original four-panel
+  concept, panel 03, is the visual reference (exec-a6540511...png).
+- Measured content region x14..858/y819..1174: cards start near y883, with
+  number labels right/values left, wake-number heading, status icon at right,
+  full-width renewal button and separated footer actions. Mapped these to the
+  existing 1658x763 native content grid; preserved the existing navigation rail.
+- Restored those labels/alignment/status icons, moved cards/header upward and
+  adjusted typography/button/card proportions. Retained actual OS identification
+  and revoke wording requested later. Missing second number remains a dash.
+- Presence-verified badge intentionally absent: presence verification is not yet
+  implemented. Do not show a fabricated successful verification.
+- Native dark/light and one/two/three-phone render tests passed; renders in
+  ../work/remote-management-reference-20261130. No vehicle installation/deployment.
+
+2026-11-30 — Expired access feedback and last exchange
+- Device.lastAccessAt is a TBox-owned Unix-seconds timestamp persisted after a
+  valid authenticated response (ok/confirmed/accepted). Rejected/expired requests,
+  failed operations, pairing/renewal/headunit reads and wake-only SMS do not set it.
+  A successfully submitted fresh-location SMS also counts. This records processed
+  exchanges, not cryptographic proof that a remote handset displayed the response.
+- Last-access and SMS reply-rate metadata are excluded from the owner-notice
+  roster digest, so traffic never invalidates a READY acknowledgement. Headunit
+  gets activity through the authenticated local response and refreshes minute text.
+- Expired paired devices receive device_expired before dispatch. Web app handles
+  this centrally after authenticating/decrypting the reply, shows the specific
+  expiry screen with headunit-renewal instruction, and stops its connection.
+- Expired recognized wake numbers receive the requested Persian expiry SMS without
+  a wake lease. Unknown numbers get no response; a valid device sharing a number
+  wins. Durable per-device five-minute reservation prevents duplicate reply floods
+  across redelivery/reboot. Sender is rechecked after waiting for modem send slot;
+  send has a 15-second deadline and is not retried on ambiguous modem failure.
+- All three headunit views show activity in Persian-calendar Tehran time. Card
+  timestamp follows the phone name at exactly 50% font size; no timestamp shows
+  'ثبت نشده' instead of invented history. Popup rows retain fixed geometry.
+- Go race tests cover successful/durable exchange, rejected/expired requests,
+  notice digest stability, expired SMS, duplicates and shared-number precedence.
+  Browser test uses encrypted replies across all page request kinds. Native
+  dark/light one/two/three-phone and popup renders passed. No physical SMS test,
+  vehicle installation or server publication performed in this task.
+- Renders: ../work/remote-last-access-20261130/.
+
+2026-11-30 — Owner-requested activity text alignment
+- Popup 1 name moved down 10 base pixels and activity label up 10, preserving
+  row/divider/card geometry. Reminder OS label is right aligned.
+- Reminder phone icon uses the same 34x40 base bounds as popup 1, retaining its
+  center between row dividers (instead of the earlier doubled 56x72 bounds).
+- Permanent cards explicitly label 'آخرین دسترسی' in the existing 50%-size suffix.
+  The inline date is compact Persian MM/dd HH:mm to avoid truncation; full year
+  remains in accessibility description and both popup timestamps.
+- Native render tests passed for all three screens and both themes; no publication.
+  Render set: ../work/remote-access-alignment-20261130/.
+- Popup 1 OS alignment correction: center OS label both horizontally in its
+  existing column and vertically within each 98-unit phone row. Other content
+  unchanged. Native dark/light notice renders passed; render set:
+  ../work/remote-notice-os-center-20261130/.

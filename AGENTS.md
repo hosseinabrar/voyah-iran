@@ -72,3 +72,11 @@ labels, cards and layout. Never use a generated full-screen image/background pla
 with invisible or overlaid controls as a shortcut. Import only individual artwork
 that cannot reasonably be represented by the existing UI components, at appropriate
 asset dimensions, and place it explicitly. Preserve the existing navigation rail.
+
+## Remote pre-public-release compatibility policy (owner, 2026-11-30)
+The remote product has not had its public release until the owner explicitly
+announces it. Previous server deployments and tester packages do not constitute
+that announcement. Before public release, backward compatibility is not required;
+protocol/state changes and tester reinstall/re-pairing are acceptable when needed.
+After the owner's public-release announcement, protect compatibility and plan
+migrations carefully. This does not authorize unrequested destructive actions.
