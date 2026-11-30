@@ -4,20 +4,23 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 spec=importlib.util.spec_from_file_location('sms_runtime',ROOT/'telemetry-payload/sms-runtime.py')
 m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+spec=importlib.util.spec_from_file_location('sms_patch',ROOT/'native/sms_patch.py')
+offline=importlib.util.module_from_spec(spec);spec.loader.exec_module(offline)
 class SMSRuntimeTests(unittest.TestCase):
  def test_reject_unknown(self):
-  with self.assertRaises(ValueError):m.patch(b'unknown firmware')
+  self.assertFalse(hasattr(m,'patch'))
+  with self.assertRaises(ValueError):offline.patch(b'unknown firmware')
  def test_verified_inputs(self):
   work=ROOT.parents[2].parent/'work'
-  files=[work/'tbox-firmware-audit/extracted/appfwk.ubi/usr/bin/rild',work/'tbox-firmware-audit/reference-only-user-mpu/old-extracted/usr/bin/rild',work/'tbox-firmware-audit/voyah-tweaks-2.2.2vtr1.9/extracted/appfwk.ubi/usr/bin/rild',work/'tbox-enablement-20261108/radio-audit/binaries/hrild',ROOT/'payload/hrild-remote',ROOT.parent/'TBox-antenna/payload/hrild-signal']
+  files=[work/'tbox-install-inputs/c-2.2.2/rild',work/'tbox-firmware-audit/extracted/appfwk.ubi/usr/bin/rild',work/'tbox-firmware-audit/reference-only-user-mpu/old-extracted/usr/bin/rild',work/'tbox-firmware-audit/voyah-tweaks-2.2.2vtr1.9/extracted/appfwk.ubi/usr/bin/rild',work/'tbox-enablement-20261108/radio-audit/binaries/hrild',ROOT/'payload/hrild-remote',ROOT.parent/'TBox-antenna/payload/hrild-signal']
   for p in files:
    with self.subTest(profile=str(p)):
     if not p.exists():self.skipTest('Private firmware audit archive unavailable')
-    source=p.read_bytes();result=m.patch(source)
-    self.assertEqual(len(source),len(result));self.assertIn(m.digest(result),m.FINAL);self.assertEqual(m.patch(result),result)
+    source=p.read_bytes();result=offline.patch(source)
+    self.assertEqual(len(source),len(result));self.assertIn(m.digest(result),offline.FINAL);self.assertEqual(offline.patch(result),result)
     if p.name=='rild':self.assertLessEqual(sum(a!=b for a,b in zip(source,result)),8)
     corrupt=bytearray(source);corrupt[-1]^=1
-    with self.assertRaises(ValueError):m.patch(bytes(corrupt))
+    with self.assertRaises(ValueError):offline.patch(bytes(corrupt))
  def test_installed_antenna_upgrade_preserves_customizations(self):
   with tempfile.TemporaryDirectory() as td:
    root=Path(td);original=b'#!/bin/sh\nBASE=/usr/local/lib/TBox-antenna\n. "$BASE/common.sh"\n# owner customization\necho done\n'

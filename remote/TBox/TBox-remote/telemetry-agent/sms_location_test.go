@@ -56,7 +56,9 @@ func TestOfflineLocationAuthorizedFreshAndDeduplicated(test *testing.T) {
 		test.Fatal("duplicate reply")
 	case <-time.After(20 * time.Millisecond):
 	}
+	store.Mu.Lock()
 	store.State.Devices = nil
+	store.Mu.Unlock()
 	if s.locationSMSAuthorized("phone", "+989358624411") {
 		test.Fatal("unpaired sender remains authorized")
 	}

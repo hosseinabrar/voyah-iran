@@ -3,7 +3,7 @@ from pathlib import Path
 import re, shutil, subprocess, sys, tempfile
 payload=Path(__file__).resolve().parents[1]/'telemetry-payload'
 script=(payload/'install.sh').read_text()
-files=re.search(r'for f in (.+?); do\n cp',script).group(1).split()
+files=re.search(r'for f in (.+?); do\n vi_replace',script).group(1).split()
 with tempfile.TemporaryDirectory() as staging:
  for name in files:
   if name.endswith('.py'):shutil.copy2(payload/name,Path(staging)/name)

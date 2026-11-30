@@ -1,18 +1,28 @@
 #!/bin/sh
 set -eu
+umask 077
+export PYTHONDONTWRITEBYTECODE=1
+cd "${VI_INSTALL_STAGE:-/tmp/vi-remote-install}"
+sha256sum -c SHA256SUMS >/dev/null
+. ./install-files.sh
+mkdir /run/vi-remote-install.lock 2>/dev/null || { echo 'ERROR: I105'; exit 1; }
+trap 'rmdir /run/vi-remote-install.lock' EXIT
+vi_checkpoint I110 5
 [ "$(id -u)" = 0 ] || { echo 'ERROR: Root required'; exit 1; }
 [ "$(uname -m)" = aarch64 ] || { echo 'ERROR: Unsupported CPU'; exit 1; }
 { [ -f /mnt/hirain_app/etc/software_versions.xml ] || [ -f /mnt/hirain_app/usr/etc/software_versions.xml ]; } || { echo 'ERROR: Not a supported T-box'; exit 1; }
 command -v systemctl >/dev/null
 { [ -x /usr/bin/vnsMonitorCan ] || [ -x /mnt/hirain_app/usr/bin/vnsMonitorCan ]; } || { echo 'ERROR: OEM CAN monitor missing'; exit 1; }
 [ -r /mnt/hirain_app/etc/vns/dbc/can-in.xml ] || { echo 'ERROR: OEM CAN schema missing'; exit 1; }
-schema_hash=$(sha256sum /mnt/hirain_app/etc/vns/dbc/can-in.xml)
-case "$schema_hash" in
-  3a83470d0b2c2a43b3a4d64b3bf96c21b33e028bffcfc0fa76cf33a0d51d123e*|641700045deb8ed8fe1b6b1f006c2be93e650a77625f620616c628c47e19d668*|dd69b0cdbdc808756c805a5c6688bb6ec8cad0cf5f4f0334ebac1ab0ec9483b8*) ;;
-  *) echo 'ERROR: Unverified CAN schema; install a matching telemetry profile first'; exit 1 ;;
+versions=/mnt/hirain_app/usr/etc/software_versions.xml
+[ -f "$versions" ] || versions=/mnt/hirain_app/etc/software_versions.xml
+version=$(sed -n 's/.*name="TBOX_Software_Version"[[:space:]]*value="\([^"]*\)".*/\1/p' "$versions")
+case "$version" in
+  2.0.7|2.2.2) ;;
+  *) echo 'ERROR: I103'; exit 1 ;;
 esac
 # SMS uses a verified reversible OEM process overlay; no modem/MCU flash or subscription changes.
-cd /tmp/vi-remote-install
+cd "${VI_INSTALL_STAGE:-/tmp/vi-remote-install}"
 sha256sum -c SHA256SUMS >/dev/null
 BASE=/data/vi-remote
 # Keep executable files in an app-owned bind mount when the small root userdata
@@ -28,10 +38,17 @@ if [ ! -d "$BASE/bin" ] && [ "$(df -k /data | awk 'NR==2 {print $4}')" -lt 51200
 fi
 mkdir -p "$BASE/bin" "$BASE/units"
 chmod 700 "$BASE"
-for f in vi-remote-agent vi-remote-collector vns-battery vns-battery.py vns-control vns-control.py mpu_auth.py x_state.py control_engine.py control_parameters.py climate_commands.py control-plans.json native-check.sh sms-runtime.py uninstall.sh oem-env.sh python-runtime run-service location-read.py sms-pdu.py; do
- cp "$f" "$BASE/bin/$f.new"
- chmod 755 "$BASE/bin/$f.new"
- mv "$BASE/bin/$f.new" "$BASE/bin/$f"
+# Discard generated Python caches; executable sources are verified by signature.
+rm -rf "$BASE/bin/__pycache__"
+rm -f "$BASE"/bin/*.pyc "$BASE"/bin/*.pyo
+for f in vi-remote-agent vi-remote-collector vns-battery vns-battery.py vns-control vns-control.py mpu_auth.py x_state.py control_engine.py control_parameters.py climate_commands.py control-plans.json native-check.sh sms-runtime.py uninstall.sh oem-env.sh python-runtime run-service location-read.py sms-pdu.py install-status.sh radio-apply.py; do
+ vi_replace "$f" "$BASE/bin/$f" 755
+done
+vi_replace manifest.json "$BASE/package-manifest.json" 600
+vi_replace manifest.sig "$BASE/package-manifest.sig" 600
+vi_checkpoint I120 40
+for f in sms-2.0.7.bin sms-2.2.2.bin sms-prebuilt.json; do
+ vi_replace "$f" "$BASE/bin/$f" 600
 done
 if ! /usr/bin/python -c "import ctypes,json,hashlib,fcntl,subprocess,threading" >/dev/null 2>&1; then
  mkdir -p "$BASE/python"
@@ -49,7 +66,7 @@ fi
 # before installing the SMS overlay, preserving its original scripts for rollback.
 "$BASE/bin/python-runtime" "$BASE/bin/sms-runtime.py" --antenna-hooks
 touch "$BASE/sms-enabled"
-cat > "$BASE/units/vi-remote-sms.service" <<'UNIT'
+cat > "vi-remote-sms.service.new" <<'UNIT'
 [Unit]
 Description=VI Remote OEM SMS initialization
 After=network.target hirain-boot.service TBox-antenna.service TBox-remote.service
@@ -63,7 +80,7 @@ UMask=0077
 [Install]
 WantedBy=multi-user.target
 UNIT
-cat > "$BASE/units/vi-remote-agent.service" <<'UNIT'
+cat > "vi-remote-agent.service.new" <<'UNIT'
 [Unit]
 Description=VI Remote encrypted telemetry
 After=network.target vi-remote-sms.service
@@ -77,7 +94,7 @@ UMask=0077
 [Install]
 WantedBy=multi-user.target
 UNIT
-cat > "$BASE/units/vi-remote-collector.service" <<'UNIT'
+cat > "vi-remote-collector.service.new" <<'UNIT'
 [Unit]
 Description=VI Remote OEM telemetry collector
 After=network.target
@@ -89,16 +106,19 @@ UMask=0077
 [Install]
 WantedBy=multi-user.target
 UNIT
-cp bootstrap.sh /usr/local/lib/vi-remote/bootstrap.sh
-chmod 700 /usr/local/lib/vi-remote/bootstrap.sh
+for unit in sms agent collector; do
+ vi_replace "vi-remote-$unit.service.new" "$BASE/units/vi-remote-$unit.service" 644
+ rm "vi-remote-$unit.service.new"
+done
+vi_replace bootstrap.sh /usr/local/lib/vi-remote/bootstrap.sh 700
 touch /usr/local/lib/vi-remote/enabled
 if [ -w /etc/systemd/system ]; then
- cp "$BASE"/units/*.service /etc/systemd/system/
+ for unit in "$BASE"/units/*.service; do vi_replace "$unit" "/etc/systemd/system/$(basename "$unit")" 644; done
  systemctl daemon-reload
  systemctl enable vi-remote-sms.service vi-remote-agent.service vi-remote-collector.service >/dev/null 2>&1
 else
  # Factory serial autologin is the existing persistent startup mechanism.
- [ -f /home/root/.profile.before-vi-remote ] || cp /home/root/.profile /home/root/.profile.before-vi-remote
+ [ -f /home/root/.profile.old ] || { [ ! -f /home/root/.profile ] || cp /home/root/.profile /home/root/.profile.old; }
  if ! grep -q '# VI Remote telemetry boot' /home/root/.profile; then
  cat >> /home/root/.profile <<'BOOT'
 
@@ -111,13 +131,28 @@ BOOT
  cp "$BASE"/units/*.service /run/systemd/system/
  systemctl daemon-reload
 fi
-if ! systemctl restart vi-remote-sms.service; then
- echo 'WARNING: SMS initialization failed; vehicle telemetry remains available'
-fi
+vi_checkpoint I130 75
+systemctl restart vi-remote-sms.service || { echo 'ERROR: I131'; exit 1; }
 systemctl restart vi-remote-agent.service vi-remote-collector.service
 sleep 3
 systemctl is-active --quiet vi-remote-agent.service || { echo 'ERROR: Remote service did not start'; exit 1; }
 systemctl is-active --quiet vi-remote-collector.service || { echo 'ERROR: Telemetry collector did not start'; exit 1; }
 echo 'DONE: Remote services started'
 echo 'DONE: Pairing data preserved; remote access defaults to disabled'
+# Receipt is committed only after all mandatory startup checkpoints succeed.
+{
+ for f in "$BASE"/bin/*; do
+  case "$f" in *.old|*.new) continue;; esac
+  [ ! -f "$f" ] || sha256sum "$f"
+ done
+ sha256sum /usr/local/lib/vi-remote/bootstrap.sh
+ sha256sum "$BASE"/units/*.service
+} > "$BASE/installed.sha256.new"
+mv "$BASE/installed.sha256.new" "$BASE/installed.sha256"
+sha256sum SHA256SUMS | cut -d ' ' -f1 > "$BASE/install-release.new"
+mv "$BASE/install-release.new" "$BASE/install-release"
+vi_checkpoint I140 85
+"$BASE/bin/python-runtime" "$BASE/bin/radio-apply.py" "$PWD" "$version"
+VI_INSTALL_FINISH=1 /bin/sh "$BASE/bin/install-status.sh"
+vi_checkpoint I199 100
 echo 'SUCCESS: Installation complete; enable Remote Access on the subscription, then open Voyah Iran'

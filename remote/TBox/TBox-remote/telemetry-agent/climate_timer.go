@@ -95,7 +95,7 @@ func (s *service) armClimateDuration(owner string, req t.Request, minutes int, n
 	req.Action = "start"
 	req.Parameters = nil
 	req.StartAt = 0
-	next = append(next, scheduledControl{Owner: owner, Request: req, Due: due, Waiting: !running, Duration: minutes, ArmedAt: now.UnixMilli()})
+	next = append(next, scheduledControl{SafetyStop: true, Owner: owner, Request: req, Due: due, Waiting: !running, Duration: minutes, ArmedAt: now.UnixMilli()})
 	s.controls.scheduled = next
 	if s.saveSchedules() != nil {
 		s.controls.scheduled = old

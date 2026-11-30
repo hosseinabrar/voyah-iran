@@ -10,19 +10,24 @@ exec >>/tmp/voyah-tbox-kit.log 2>&1
 rm -f "$BASE/ready"
 [ "$(hash "$BASE/libvendor-ril-test.so")" = 1ec44b63fd7dd2a5d0cc88a06fe82c802f2ec415aff87861611b6ed95c6ef201 ] || fail 'Radio payload hash mismatch'
 [ "$(hash "$BASE/hrild-signal")" = 0396fb7a3d1cf19866e4d02bb6043590dd433873fc38d3650b8def21e647654a ] || fail 'Signal payload hash mismatch'
-# Validate BOTH firmware components before mounting either patch.
-case "$(hash /lib64/libvendor-ril.so)" in 247c82094dfdb47756aedce77a99fe06cf95b1941cfdd315713e408756306d85|1ec44b63fd7dd2a5d0cc88a06fe82c802f2ec415aff87861611b6ed95c6ef201) ;; *) fail 'Unsupported radio firmware';; esac
-case "$(hash /mnt/hirain_app/usr/bin/hrild)" in 25b8787e5bfe471abb4329c4128e942dab89544ffab4b7aca3e8901b105ed721|0396fb7a3d1cf19866e4d02bb6043590dd433873fc38d3650b8def21e647654a) ;; *) fail 'Unsupported signal firmware';; esac
-if [ "$(hash /lib64/libvendor-ril.so)" = 247c82094dfdb47756aedce77a99fe06cf95b1941cfdd315713e408756306d85 ]; then
- mount --bind "$BASE/libvendor-ril-test.so" /lib64/libvendor-ril.so
- touch "$BASE/radio-mounted"
- systemctl restart ql-rild.service
-fi
-if [ "$(hash /mnt/hirain_app/usr/bin/hrild)" = 25b8787e5bfe471abb4329c4128e942dab89544ffab4b7aca3e8901b105ed721 ]; then
- mount --bind "$BASE/hrild-signal" /mnt/hirain_app/usr/bin/hrild
- touch "$BASE/signal-mounted"
- pid=$(pidof hrild || true); [ -z "$pid" ] || kill -TERM $pid
-fi
+# Profile selection is the reported 2.0.7 version (owner policy).
+# Validate packaged replacements above, not the original factory-file hash.
+for item in radio signal; do
+ if [ "$item" = radio ]; then target=/lib64/libvendor-ril.so; replacement="$BASE/libvendor-ril-test.so"; expected=1ec44b63fd7dd2a5d0cc88a06fe82c802f2ec415aff87861611b6ed95c6ef201
+ else target=/mnt/hirain_app/usr/bin/hrild; replacement="$BASE/hrild-signal"; expected=0396fb7a3d1cf19866e4d02bb6043590dd433873fc38d3650b8def21e647654a; fi
+ if [ "$(hash "$target")" != "$expected" ]; then
+  backup="$BASE/$(basename "$target").old"
+  if [ ! -e "$backup" ]; then
+   cp "$target" "$backup.new" && cmp -s "$target" "$backup.new" || fail 'Original file backup failed'
+   sync
+   mv "$backup.new" "$backup"
+  fi
+  mount --bind "$replacement" "$target" || fail 'Replacement mount failed'
+  touch "$BASE/$item-mounted"
+  if [ "$item" = radio ]; then systemctl restart ql-rild.service
+  else pid=$(pidof hrild || true); [ -z "$pid" ] || kill -TERM $pid; fi
+ fi
+done
 wait_at || fail 'Modem service unavailable'
 at 'AT+CFUN=1' || fail 'Radio activation rejected'
 echo 'DONE: Radio and signal patches'

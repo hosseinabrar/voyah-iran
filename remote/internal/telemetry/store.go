@@ -29,7 +29,19 @@ type Invitation struct {
 	Expires     int64    `json:"expires"`
 	Name        string   `json:"name"`
 }
+
+// Presence state survives agent restarts; only a fresh signed proof renews it.
+type Presence struct {
+	MinimumVersion int `json:"minimumVersion,omitempty"`
+	LastClock    int64  `json:"lastClock,omitempty"`
+	PublicKey    string `json:"publicKey,omitempty"`
+	LastVerified int64  `json:"lastVerified,omitempty"`
+	CheckSince   int64  `json:"checkSince,omitempty"`
+	Awake        bool   `json:"awake,omitempty"`
+	Suspended    bool   `json:"suspended,omitempty"`
+}
 type State struct {
+	Presence     Presence         `json:"presence"`
 	RelayToken   string           `json:"relayToken"`
 	Vehicle      string           `json:"vehicle"`
 	Private      string           `json:"private"`

@@ -13,13 +13,14 @@ import (
 )
 
 type scheduledControl struct {
-	Owner    string    `json:"owner"`
-	Request  t.Request `json:"request"`
-	Due      int64     `json:"due"`
-	Claimed  bool      `json:"claimed"`
-	Waiting  bool      `json:"waiting,omitempty"`
-	Duration int       `json:"duration,omitempty"`
-	ArmedAt  int64     `json:"armedAt,omitempty"`
+	SafetyStop bool      `json:"safetyStop,omitempty"`
+	Owner      string    `json:"owner"`
+	Request    t.Request `json:"request"`
+	Due        int64     `json:"due"`
+	Claimed    bool      `json:"claimed"`
+	Waiting    bool      `json:"waiting,omitempty"`
+	Duration   int       `json:"duration,omitempty"`
+	ArmedAt    int64     `json:"armedAt,omitempty"`
 }
 
 func (s *service) schedulePath() string {
@@ -82,7 +83,7 @@ func stopCommand(command string) string {
 	}
 	return ""
 }
-func (s *service) queueControl(owner string, req t.Request, due int64) error {
+func (s *service) queueControl(owner string, req t.Request, due int64, safetyStop ...bool) error {
 	// Called with controls.mu held; replace only this owner's same command family.
 	old := append([]scheduledControl(nil), s.controls.scheduled...)
 	next := []scheduledControl{}
@@ -104,7 +105,7 @@ func (s *service) queueControl(owner string, req t.Request, due int64) error {
 		}
 	}
 	req.StartAt = 0
-	next = append(next, scheduledControl{Owner: owner, Request: req, Due: due})
+	next = append(next, scheduledControl{Owner: owner, Request: req, Due: due, SafetyStop: len(safetyStop) > 0 && safetyStop[0]})
 	s.controls.scheduled = next
 	if err := s.saveSchedules(); err != nil {
 		s.controls.scheduled = old
@@ -145,10 +146,12 @@ func (s *service) runControlSchedule() {
 		s.controls.mu.Lock()
 		now := time.Now().UnixMilli()
 		wakeDue := false
+		allowed := s.remoteAllowed(time.Now())
 		for i := 0; i < len(s.controls.scheduled); i++ {
 			item := s.controls.scheduled[i]
+			cleanup := item.safeCleanup()
 			if item.Due > now {
-				if item.Due-now <= 20000 {
+				if item.Due-now <= 20000 && (allowed || cleanup) {
 					wakeDue = true
 				}
 				continue
@@ -178,7 +181,7 @@ func (s *service) runControlSchedule() {
 					paired = true
 				}
 			}
-			if item.Claimed || (!item.Waiting && now-item.Due > 60000) || !paired || !s.remoteAllowed(time.Now()) {
+			if item.Claimed || (!item.Waiting && now-item.Due > 60000) || ((!paired || !allowed) && !cleanup) {
 				s.controls.job = &controlJob{ID: item.Request.ID, Command: item.Request.Command, Status: func() string {
 					if item.Claimed {
 						return "unconfirmed"
@@ -206,7 +209,7 @@ func (s *service) runControlSchedule() {
 			s.controls.job = &controlJob{ID: item.Request.ID, Command: item.Request.Command, Status: "running", UpdatedAt: now, owner: item.Owner}
 			// runControl releases commandMu and records completion. A claimed durable
 			// item remains until completion so crashes are reported, never retried.
-			go s.runControl(item.Owner, item.Request)
+			go s.runControl(item.Owner, item.Request, cleanup)
 			break
 		}
 		s.controls.mu.Unlock()
@@ -300,7 +303,7 @@ func (s *service) completeControlSchedule(owner string, req t.Request, status st
 	}
 	if stop != "" && parameter != 0 && minutes >= 1 && minutes <= 60 {
 		off := t.Request{ID: req.ID + "-stop", Kind: "vehicle-command", Action: "start", Command: stop, Parameters: map[string]float64{}}
-		if err := s.queueControl(owner, off, time.Now().Add(time.Duration(minutes)*time.Minute).UnixMilli()); err != nil {
+		if err := s.queueControl(owner, off, time.Now().Add(time.Duration(minutes)*time.Minute).UnixMilli(), true); err != nil {
 			return "schedule_failed"
 		}
 	}
@@ -341,4 +344,16 @@ func validControlParameters(req t.Request) bool {
 		return false
 	}
 	return true
+}
+
+// This marker is created only by accepted timer setup, never from Request fields.
+func (item scheduledControl) safeCleanup() bool {
+	if !item.SafetyStop || item.Waiting {
+		return false
+	}
+	switch item.Request.Command {
+	case "900:9", "33:0", "48:0", "49:0", "52:0":
+		return true
+	}
+	return false
 }

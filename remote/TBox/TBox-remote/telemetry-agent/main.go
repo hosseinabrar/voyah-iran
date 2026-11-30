@@ -17,12 +17,16 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	"voyah/remote/internal/release"
 	"voyah/remote/internal/sms"
 	t "voyah/remote/internal/telemetry"
 )
 
 type service struct {
 	localChannel                  *localChannel
+	presenceGuard                 bool
+	integrityGuard                bool
+	presence                      presenceRuntime
 	ownerGuard                    bool
 	ownerNotice                   ownerNotice
 	smsWake                       smsWakeWindow
@@ -117,6 +121,8 @@ func (s *service) handle(q t.Envelope) (t.Envelope, error) {
 			reply.Status = "device_expired"
 		} else if !s.store.Allowed(now) {
 			reply.Status = "subscription_expired"
+		} else if !s.presenceAllowed(now) {
+			reply.Status = "headunit_unavailable"
 		} else if !s.remoteAllowed(now) {
 			reply.Status = "owner_notice_required"
 		} else if req.Kind == "snapshot" {
@@ -173,12 +179,14 @@ func (s *service) local(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Action, Name, ID  string
-		Challenge, Digest string
-		Visible           bool
-		WakeNumbers       []string
-		RemoteAccess      bool
-		Expires           int64
+		Action, Name, ID     string
+		Challenge, Digest    string
+		PublicKey, Signature string
+		Visible              bool
+		WakeNumbers          []string
+		RemoteAccess         bool
+		Expires              int64
+		MinimumVersion       int
 	}
 	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&req) != nil {
 		http.Error(w, "bad request", 400)
@@ -187,6 +195,44 @@ func (s *service) local(w http.ResponseWriter, r *http.Request) {
 	s.store.Mu.Lock()
 	defer s.store.Mu.Unlock()
 	st := &s.store.State
+	if req.Action == "installation-info" {
+		json.NewEncoder(w).Encode(map[string]any{"installed": true, "versionCode": release.Current.Code, "versionName": release.Current.Name, "complete": applicationIntact()})
+		return
+	}
+	if req.Action == "presence-minimum" {
+		if req.MinimumVersion < 1 || req.MinimumVersion > 1000000000 {
+			http.Error(w, "invalid version", 400)
+			return
+		}
+		previous := st.Presence.MinimumVersion
+		if req.MinimumVersion > previous {
+			st.Presence.MinimumVersion = req.MinimumVersion
+		}
+		if err := s.store.Save(); err != nil {
+			st.Presence.MinimumVersion = previous
+			http.Error(w, "save failed", 500)
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]bool{"ok": true})
+		return
+	}
+	if req.Action == "presence-challenge" {
+		result, err := s.presenceChallenge(req.PublicKey, time.Now())
+		if err != nil {
+			http.Error(w, "presence unavailable", 409)
+			return
+		}
+		json.NewEncoder(w).Encode(result)
+		return
+	}
+	if req.Action == "presence-proof" {
+		if err := s.presenceProof(req.Challenge, req.Signature, time.Now()); err != nil {
+			http.Error(w, "presence rejected", 403)
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]bool{"ok": true})
+		return
+	}
 	if req.Action == "entitlement" {
 		st.RemoteAccess = req.RemoteAccess
 		if !req.RemoteAccess {
@@ -358,6 +404,7 @@ func (s *service) post(path string, v any, out any) error {
 	return nil
 }
 func main() {
+	resetPresence := flag.Bool("reset-presence", false, "trusted offline recovery; revoke phones and clear headunit identity")
 	state := flag.String("state", "/data/vi-remote/state.json", "persistent state")
 	listen := flag.String("listen", "127.0.0.1:18782", "bind vehicle LAN only")
 	headunit := flag.String("headunit", "", "trusted headunit IP")
@@ -371,6 +418,18 @@ func main() {
 	if e != nil {
 		log.Fatal(e)
 	}
+	if *resetPresence {
+		if os.Geteuid() != 0 {
+			log.Fatal("root required")
+		}
+		st.State.Presence = t.Presence{}
+		st.State.Devices = []t.Device{}
+		st.State.Invitations = []t.Invitation{}
+		if err := st.Save(); err != nil {
+			log.Fatal("presence recovery failed")
+		}
+		return
+	}
 	enableDiagnosticLog(*state)
 	s := &service{store: st, snapshotPath: *snapshot, relay: strings.TrimRight(*relay, "/"), headunit: *headunit, client: &http.Client{Timeout: 7 * time.Second}}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -380,6 +439,8 @@ func main() {
 		log.Print("Local authentication unavailable; provision headunit credentials")
 	}
 	s.ownerGuard = true
+	s.presenceGuard = true
+	s.integrityGuard = true
 	s.ctx = ctx
 	go func() {
 		ticker := time.NewTicker(250 * time.Millisecond)
@@ -390,6 +451,7 @@ func main() {
 				return
 			case now := <-ticker.C:
 				s.store.Mu.Lock()
+				s.updatePresence(now)
 				s.updateNotice(now)
 				s.store.Mu.Unlock()
 			}

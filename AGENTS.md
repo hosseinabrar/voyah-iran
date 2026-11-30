@@ -32,6 +32,28 @@ Keep recognition acceptance, numeric grounding, and semantic guards equivalent b
 
 Before continuing T-box radio/network/signal integration, read `docs/tbox-enablement-handoff-20261108.txt` and its linked local runbook. The successful H97X experiment is firmware-hash-specific; product integration is deferred. Keep private dumps/binaries outside the repository and do not assume hard-brick recovery or cross-model compatibility.
 
+### Unified TBox installer policy (owner, 2026-11-30)
+The owner now authorizes product integration of preparation/install from USB and
+the entitled headunit remote-control page. For this installer, select prepared
+payloads by reported firmware version: X 2.0.7 and C 2.2.2. Do not require source
+file hashes to match the original research device as an additional compatibility
+gate. This supersedes the earlier hash-specific product-integration deferral;
+it does not make other firmware versions supported.
+Prepare patched files offline at build time; never patch binaries at installation
+or startup. Install by replacing with the appropriate prepared files. Preserve
+one original copy on the TBox with the `.old` suffix before replacement; repeated
+installation must not overwrite that original backup or accumulate dated copies.
+Retain bundle integrity checks, completed-copy verification and rollback/error
+handling. A read-only factory filesystem requires a persistent replacement
+mechanism, not an unverified successful `cp`; distinguish files from raw modem/DSP
+partitions and do not treat partition flashing as ordinary file replacement.
+Use the same version profiles and checkpoints for USB and headunit installation.
+APK payload protection follows the existing build Protection option: enabled
+means protect packaged installation assets as far as the supported pipeline
+allows; disabled means ordinary assets. Authenticity checks and trusted USB
+installer authorization are independent of that option. Do not claim that assets
+executed on a rooted device are impossible to extract.
+
 ## Portable project storage (permanent owner requirement)
 
 Keep all project-related artifacts, backups, source inputs and working files inside the parent Voyah folder containing this repository. Never leave durable project files in Downloads, Desktop or temporary directories. Keep large/private device dumps outside Git but inside that parent folder. Document host paths relative to the repository or an explicitly named archive root; scripts must resolve resources from their own location, never hardcode a username or host home directory. Preserve absolute on-device paths and original raw log evidence where required. When relocating artifacts, update references and manifests and verify preservation.

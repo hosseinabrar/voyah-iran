@@ -1337,3 +1337,173 @@ Validation completed locally for hardening:
   existing column and vertically within each 98-unit phone row. Other content
   unchanged. Native dark/light notice renders passed; render set:
   ../work/remote-notice-os-center-20261130/.
+
+2026-11-30 — Headunit presence protocol (owner authorized, no new popup)
+- OEM BCM review: telemetry-payload/mpu_auth.py response() uses a 16-byte key,
+  8-byte challenge and a CAN-specific truncated XTEA-style result; vns-control.py
+  reads key material through vnsGetTboxDid(0xf1a0). Uniqueness across all vehicles
+  is not proven by those sources. No BCM key is copied/derived/exported or altered
+  by presence verification; factory CAN authentication remains unchanged.
+- Presence uses a separate per-install P-256 signing key in AndroidKeyStore.
+  RemotePresence, owned by SubscriptionService, runs independently of launcher,
+  subscription popup, READY display receipts and camera overlays. No new window,
+  notification or presence-failure SMS is introduced. Existing notices unchanged.
+- The trusted USB-provisioned AES-GCM local channel is required for challenge and
+  proof. First successful proof pins the public key. Later key replacements are
+  rejected; there is no LAN rekey/fallback. Signed domain-separated payload is
+  VI-PRESENCE1|vehicle|agentBoot|randomChallenge. One-use challenge, 30-second
+  monotonic freshness, SHA256/ECDSA ASN.1 signature, P-256/SPKI validation.
+- Android sends immediately, every 60 seconds after success, and retries failed
+  proofs after 10 seconds. Unprovisioned installations do not create keys/poll.
+  Key is not exported; hardware backing is NOT asserted until tested on vehicle.
+  No hardware attestation/Verified Boot claim. A rooted OS may invoke/hook the key
+  or modify TBox checks; this is not a defense against arbitrary root firmware.
+- TBox uses independently collected power: C normalize.go and X x_state.py derive
+  power from bcm_pepsPowerMode and vcu_ready, with field timestamps. Fresh on/ready
+  starts a persisted 120-second obligation; fresh sleep ends periodic awake
+  checking but cannot erase an outstanding obligation or suspended state. Unknown
+  power after awake does not pretend sleep. Actual X/C boot/sleep timing pending.
+- Active headunit requires proof within 120 seconds. Parking permits a maximum
+  30-day lease from last successful proof. Initial unverified installs are denied.
+  Agent-only restart preserves valid parked lease and any existing deadline or
+  suspension. A new signed proof restores presence, independently of phone lease,
+  subscription and owner-notice receipt checks. Phone renewal never renews presence.
+- Persisted/runtime clock high-water detects backward jumps; every minute and every
+  proof persists clock floor. Sub-minute rollback across crash is not eliminated;
+  arbitrary root rollback of storage/clock is outside this software guarantee.
+  Write failure fails closed. No automatic optimistic grant after failed persistence.
+- Gate covers authenticated phone data/control, SMS wake/location, queued commands
+  and scheduled activation through remoteAllowed. Authenticated local recovery and
+  notice/management remain reachable; none grant remote eligibility themselves.
+- Server-owned safetyStop marker on an already armed HVAC-off timer permits only
+  900:9/33:0/48:0/49:0/52:0 cleanup despite lost eligibility. Waiting/unstarted timers,
+  other commands and client-supplied IDs cannot obtain this exception. It sends no
+  vehicle power-off command and never reverses an already issued driving action.
+- Trusted USB reinstall recovery is explicit: installer --reset-presence with
+  --channel-key invokes the installed agent's offline root-only reset after stopping
+  its service, revokes all phones/invitations, then installs/provisions normally.
+  Requires an installed agent supporting that maintenance flag. Use a fresh private
+  per-vehicle channel file and provision the headunit too; ordinary updates never
+  reset identity or revoke phones. No recovery performed during this task.
+- Shared installer Go code covers Windows and macOS; build produces both. Windows
+  runtime and physical Keystore/modem/READY/long-parking tests remain pending.
+- Validation: full remote go test -race ./... passed; targeted follow-up covers
+  encrypted HTTP challenge/proof, pinning, replay/stale/boot/vehicle mismatch,
+  restart/sleep deadlines, 30-day expiry, periodic recovery, clock/write failures,
+  denied page/SMS access without activity updates, and narrow cleanup whitelist.
+  Android signing-domain, local cipher, notice policy tests and APK build passed.
+  Fixed an existing SMS test's unguarded state mutation found by race detector.
+- This task does not publish the web app or install on a vehicle. No UI render is
+  needed because the owner explicitly requested no presence window/visual change.
+2026-11-30 — Unified installer work, INCOMPLETE INTEGRATION / NO VEHICLE DEPLOY.
+Owner permits only independent work while headunit/TBox are unavailable.
+Do not describe the current artifacts as the finished one-button installer.
+
+Implemented and locally checked:
+- internal/installbundle: authenticated flat payload manifest, Ed25519 domain
+  separation, bounded file inventory, no symlink entries, exact size/SHA256;
+  reported firmware selects 2.0.7 or 2.2.2 (not original-file hash matching).
+- USB installer verifies a signed expiring operator credential before any ADB
+  action and verifies the release manifest before transferring its allowlist.
+  Fabricated seed+public-key tuples rejected. Private keys never enter ZIP/APK.
+  Same Go core cross-compiles for macOS arm64/amd64 and Windows amd64.
+  This is a private-key credential, NOT hardware binding. A copied credential,
+  modified installer, root/ADB access or rolled-back host clock remain limitations.
+- tools/install-sign is the offline authority/permit/signing tool. Private local
+  state lives in parent work/tbox-install-authority/ (authority.key and owner
+  credential), not Git or APK. Initial owner permit lasts 30 days. No shared
+  password or existing server credential was reused. Future permits require the
+  offline authority. Offline permits cannot promise instantaneous revocation.
+- install-files.sh atomically replaces managed app executables/bootstrap/units,
+  preserving first .old and rejecting symlink destinations. This is not yet a
+  complete transaction/rollback of Python/native archive extraction or radio
+  partitions. Compact I1xx progress / I2xx checkpoint codes; no secrets in codes.
+- SMS binary mutation moved to native/sms_patch.py, BUILD ONLY. Runtime reads a
+  version-selected prepared binary and validates its output hash, keeping one
+  original .old overlay file. Source guards remain OFFLINE during preparation.
+  C official source extracted from parent work/tbox-official-c222-mpu-20261128/
+  mpu.zip, appfwk.ubi /usr/bin/rild, hash70a7ba5f45fe638e59aed836c765975151b976dcd97f116c130c69e2bf5371c5.
+  Audited call0x376ec -> FileConfig::readIntConfig0x2b818, sendSmsFormat literal
+ 0x46315; replacement MOV W0,2 produces053284b31f47e7616e1509c9afac28b7015aaa5698f12b8a5d9a2bd96d163f43.
+  Only format selection changed; no C network-registration patch inferred/applied.
+  X output remains f4ce52... . C prepared SMS physical operation is NOT tested.
+- X antenna connect.sh now trusts2.0.7, verifies prepared payload integrity,
+  preserves radio/signal .old and bind-mounts prepared files. No runtime opcode
+  edits. Existing antenna installer is still separate from unified coordinator.
+- radio-prebuilt archive contains X lifecycle/files plus known X modem/DSP images
+  for C, verified against successful official-C radio-repair source hashes.
+  It is packaged, NOT automatically applied. No MCU images, calibration, BCM
+  secrets, device partitions/backups or hardcoded active-slot numbers included.
+- build-release emits signed USB ZIP and payload-only headunit-payload.zip.
+  APK preparation follows EXISTING Protection option on Windows and macOS.
+  Protected payload uses AES-256-GCM in64KiB independently authenticated chunks,
+  indexed AAD and whole-bundle hash; key/reader remain Android-only DPT candidates.
+  Unprotected builds carry ordinary bytes. Staging is private and deleted on
+  verification failure; caller must delete successful staging after transfer.
+  Keys necessarily recoverable by privileged runtime observation; no extraction
+  impossibility or hardware-backed protection claimed. No signing private key
+  is used for encryption. Package signing remains independent of Protection.
+
+Still REQUIRED, not implemented/validated:
+- Headunit bootstrap transport and first-vehicle credential enrollment. Static
+  official-C system contains SSH bound172.16.104.20 with root/password/empty-password
+  permitted, but actual authentication, host identity and X parity need a vehicle.
+  Factory engineering update protocol is NOT shell/SSH installation authorization.
+- Shared full antenna/install coordinator, C active partition verification,
+  durable rollback/resume and complete archive backup semantics. Do not flash raw
+  modem/DSP by treating it as a writable ordinary-file copy.
+- Headunit Install/Add Phone gate, native progress/error UI and actual end-to-end
+  checkpoints including radio/DNS, pairing channel and current expected release.
+  Existing RemotePage is intentionally NOT wired to pretend these are complete.
+- Runtime Windows install, protected DPT APK/Keystore/memory, real reboot/network/
+  sleep and interrupted installation tests. No publication or live installation.
+
+Local verification: Go race suite; shell actual copy/retry/old/symlink tests;
+SMS offline patch tests; JVM real payload sealer/reader roundtrip and tamper tests;
+protection script tests; Android debug build. Logs in parent
+work/tbox-install-authority/. Cross-build is not Windows runtime evidence.
+
+Installer/version contract — 2026-11-30
+---------------------------------------
+The shared release version is internal/release/version.json. Increment code for
+mandatory app upgrades; name is display metadata. Both signed manifest and APK
+requiredVersion derive from this file/package. Higher installed codes are allowed
+when health checkpoints succeed. Missing app -> install; older app (including
+legacy app without version metadata) -> mandatory update; bad checkpoint -> repair.
+Cancel/Back before installation returns to Settings. Installation runs in an
+application-scope job; closing a page does not cancel device writes.
+
+Presence V2 binds the executing agent version into the signed challenge.
+The authenticated minimum-version request is monotonic and persisted on TBox.
+Below that floor even an existing presence grant is denied. Phone/SMS operations
+still use the common remote gate. No new presence popup is introduced.
+
+Common vi-setup verifies Ed25519 manifest and all package bytes before launching
+install.sh, regenerates checksums from that signed manifest, and serializes runs.
+Agent checks signed installed helpers plus installation health, including refusal
+of Python bytecode shadows. USB operator authorization is a signed private
+credential; it is not included in releases. Stripping binaries, APK asset sealing
+and DPT do not make code executing under a hostile root impossible to inspect.
+
+X radio deploys prepared kit files, retains .old originals and requires its ready
+checkpoint. C selects md1img/md1dsp names via ubi0's active system MTD. mtdimg -s is
+a write delay, NOT a slot selector. It reads full .old backups before either write,
+verifies write/readback, and attempts verified rollback on write failure. It never
+writes MCU, bootloader, NVRAM or vehicle identity. A changed C modem/DSP causes a
+TBox reboot; health remains incomplete until boot ID changes. Insufficient backup
+space or an incomplete partition read aborts before writes. Retrying keeps .old.
+
+Headunit transport uses OEM SSH at 172.16.104.20:22 with root. Optional bootstrap
+credentials are app-private tbox-bootstrap.key or tbox-bootstrap.password; absent
+credentials make an empty-password attempt only. No default password is assumed.
+Both archived X and C system images enable SSH root/password login but contain
+nonempty root password hashes. Prior supplied/default candidate passwords did not
+match. No usable headunit bootstrap credential was recovered from the inspected
+files. Resolving this OEM login is the remaining vehicle-dependent connection
+step; neither the factory firmware-transfer channel nor a guessed password is
+represented as successful shell access. Failure appears as compact I301.
+
+Local verification: Go presence/version, signature/tamper and installed-helper
+checks; Python slot-selection and replacement checks; real Java plain/sealed asset
+round-trip and corruption rejection; Android policy tests and native popup renders.
+Artifacts: ../work/tbox-install-render-20261130 relative to repository root's parent.

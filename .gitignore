@@ -56,3 +56,10 @@ Desktop.ini
 /remote/client/vi-remote/artwork/
 /remote/TBox/TBox-remote/telemetry-payload/python-runtime.tar.gz
 remote/TBox/TBox-antenna.zip
+# Generated signed install artifacts. Source firmware/private signing keys stay
+# in the parent work archive; build scripts regenerate these payload entries.
+/remote/TBox/TBox-remote/telemetry-payload/manifest.json
+/remote/TBox/TBox-remote/telemetry-payload/manifest.sig
+/remote/TBox/TBox-remote/telemetry-payload/sms-2.0.7.bin
+/remote/TBox/TBox-remote/telemetry-payload/sms-2.2.2.bin
+/remote/TBox/TBox-remote/telemetry-payload/radio-prebuilt.tar.gz

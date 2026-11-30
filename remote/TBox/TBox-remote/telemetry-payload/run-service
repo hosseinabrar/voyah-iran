@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+export PYTHONDONTWRITEBYTECODE=1
 . /data/vi-remote/bin/oem-env.sh
 case "$1" in
  agent) exec /data/vi-remote/bin/vi-remote-agent -listen 172.16.104.20:18782 -headunit 172.16.104.40;;

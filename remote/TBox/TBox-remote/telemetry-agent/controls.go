@@ -133,7 +133,8 @@ func (s *service) executeControl(owner string, req t.Request) (string, map[strin
 	go s.runControl(owner, req)
 	return "accepted", map[string]any{"job": copy}
 }
-func (s *service) runControl(owner string, req t.Request) {
+func (s *service) runControl(owner string, req t.Request, safetyStop ...bool) {
+	cleanup := len(safetyStop) > 0 && safetyStop[0]
 	defer s.commandMu.Unlock()
 	parent := s.ctx
 	if parent == nil {
@@ -170,7 +171,7 @@ loop:
 				}
 			}
 			s.store.Mu.Unlock()
-			if !allowed || !paired {
+			if (!allowed || !paired) && !cleanup {
 				cancel()
 				<-done
 				status = "unconfirmed"

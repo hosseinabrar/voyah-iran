@@ -105,7 +105,7 @@ func (s *service) updateNotice(now time.Time) {
 	}
 }
 func (s *service) remoteAllowed(now time.Time) bool {
-	if !s.store.Allowed(now) {
+	if (s.integrityGuard && !applicationIntact()) || !s.store.Allowed(now) || !s.presenceAllowed(now) {
 		return false
 	}
 	if !s.ownerGuard {
