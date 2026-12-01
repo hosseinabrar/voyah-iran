@@ -12,7 +12,13 @@ import (
 
 const smsWakeDuration = 180 * time.Second
 
+type smsWakeGrant struct {
+	until         time.Time
+	owner, number string
+}
+
 type smsWakeWindow struct {
+	grants        map[string]*smsWakeGrant
 	mu            sync.Mutex
 	until         time.Time // monotonic deadline, never extended by polling
 	owner, number string
@@ -39,21 +45,29 @@ func (s *service) receiveWakeSMS(sender, body, stamp string) bool {
 	defer s.store.Mu.Unlock()
 	now := time.Now()
 	owner := ""
+	ambiguous := false
+	choose := func(id string) {
+		if owner != "" && owner != id {
+			ambiguous = true
+		}
+		owner = id
+	}
 	expired := -1
 	for i, d := range s.store.State.Devices {
 		for _, v := range d.WakeNumbers {
 			if v == number {
-				if !d.Active(now) {
+				if d.Active(now) {
+					choose(d.ID)
+				} else {
 					expired = i
-					break
 				}
-				owner = d.ID
 				break
 			}
 		}
-		if owner != "" {
-			break
-		}
+	}
+	if ambiguous {
+		log.Print("SMS wake ignored: ambiguous owner")
+		return true
 	}
 	if owner == "" && expired >= 0 {
 		if wakePhrase(body) {
@@ -71,6 +85,9 @@ func (s *service) receiveWakeSMS(sender, body, stamp string) bool {
 		return true
 	}
 	w := &s.smsWake
+	if locationRequest {
+		w = &s.locationWake
+	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.seen == nil {
@@ -97,13 +114,20 @@ func (s *service) receiveWakeSMS(sender, body, stamp string) bool {
 		delete(w.seen, oldest)
 	}
 	w.seen[key] = now
-	w.owner, w.number, w.until = owner, number, now.Add(smsWakeDuration)
+	if locationRequest {
+		w.owner, w.number, w.until = owner, number, now.Add(smsWakeDuration)
+	} else {
+		if w.grants == nil {
+			w.grants = map[string]*smsWakeGrant{}
+		}
+		w.grants[owner] = &smsWakeGrant{owner: owner, number: number, until: now.Add(smsWakeDuration)}
+	}
 	if locationRequest {
 		s.queueSMSLocation(owner, number, now)
 	}
 	log.Print("SMS wake accepted: window=180s")
 	select {
-	case w.notify <- struct{}{}:
+	case s.smsWake.notify <- struct{}{}:
 	default:
 	}
 	return true
@@ -111,7 +135,15 @@ func (s *service) receiveWakeSMS(sender, body, stamp string) bool {
 
 // Caller holds pairing store lock; order is always store -> window.
 func (s *service) smsWakeRemainingLocked(now time.Time) int64 {
-	w := &s.smsWake
+	s.smsWake.mu.Lock()
+	defer s.smsWake.mu.Unlock()
+	deadline := s.smsDeadlineLocked(now)
+	if deadline.IsZero() {
+		return 0
+	}
+	return deadline.Sub(now).Milliseconds()
+}
+func (s *service) wakeRemainingLocked(w *smsWakeWindow, now time.Time) int64 {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if !s.remoteAllowed(now) {
@@ -148,7 +180,7 @@ func (s *service) initSMSWake(ctx context.Context) {
 			case <-s.smsWake.notify:
 			}
 			s.store.Mu.Lock()
-			remaining := s.smsWakeRemainingLocked(time.Now())
+			remaining := max(s.smsWakeRemainingLocked(time.Now()), s.wakeRemainingLocked(&s.locationWake, time.Now()))
 			s.store.Mu.Unlock()
 			if remaining <= 0 {
 				continue
@@ -168,4 +200,62 @@ func (s *service) initSMSWake(ctx context.Context) {
 			}
 		}
 	}()
+}
+
+// Caller holds both store and SMS-window locks. Prune each grant independently.
+func (s *service) smsDeadlineLocked(now time.Time) time.Time {
+	deadline := time.Time{}
+	for id, g := range s.smsWake.grants {
+		authorized := false
+		matches := 0
+		for _, d := range s.store.State.Devices {
+			if !d.Active(now) {
+				continue
+			}
+			for _, n := range d.WakeNumbers {
+				if n == g.number {
+					matches++
+					if d.ID == id {
+						authorized = true
+					}
+					break
+				}
+			}
+		}
+		if !s.remoteAllowed(now) || !authorized || matches != 1 || !g.until.After(now) {
+			delete(s.smsWake.grants, id)
+			continue
+		}
+		if g.until.After(deadline) {
+			deadline = g.until
+		}
+	}
+	return deadline
+}
+
+// Caller holds store lock. Each device must have its own unexpired SMS grant.
+func (s *service) smsSessionAllowsLocked(device string, now time.Time) bool {
+	s.smsWake.mu.Lock()
+	defer s.smsWake.mu.Unlock()
+	s.smsDeadlineLocked(now)
+	_, allowed := s.smsWake.grants[device]
+	return allowed
+}
+
+// A QR invitation opens only the pairing route, never ordinary device requests.
+func (s *service) relayDeadline() time.Time {
+	s.store.Mu.Lock()
+	defer s.store.Mu.Unlock()
+	s.smsWake.mu.Lock()
+	deadline := s.smsDeadlineLocked(time.Now())
+	s.smsWake.mu.Unlock()
+	if s.store.Allowed(time.Now()) {
+		for _, inv := range s.store.State.Invitations {
+			expiry := time.Unix(inv.Expires, 0)
+			if expiry.After(time.Now()) && expiry.After(deadline) {
+				deadline = expiry
+			}
+		}
+	}
+	return deadline
 }

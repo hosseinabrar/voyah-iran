@@ -310,3 +310,37 @@ install the updated TBox package; a web-only update cannot apply this fix.
 including Russian-X; all C profiles retain3. Supersedes the Russian-X3
 exception above. Profile test now asserts both X variants2 and all C variants3.
 No live sleep/wake validation implied. Tester ZIP rebuilt with this correction.
+
+2026-12-01 — relay access requires an owner-bound SMS window
+This supersedes always-connected relay/active-page network behavior above.
+- Production startup enables smsSessionGuard. Without a grant, no relay dial.
+- Exact normalized "وویا بیدار شو" from a currently authorized wake number
+  opens one monotonic 180-second window for its paired device ID only.
+- A fresh valid SMS starts/restarts only its own device window. Up to three
+  devices may have concurrent independent grants. Duplicate delivery,
+  page polling, car power state and socket reconnect do not extend it.
+- Every ordinary envelope is gated before decryption/execution, and replies are
+  checked again after execution. Wrong device receives no payload or reply.
+- Socket lifetime is deadline-bounded, including quiet sockets; revocation is
+  checked while connected. Reconnects use the remaining grant, not a new window.
+- The sole non-SMS relay exception is an active locally-created QR invitation.
+  Invitation validity is 60 seconds. Only the matching pairing handshake is
+  accepted; a paired device cannot use this exception for data/commands. Consuming
+  or cancelling the invitation closes this exception. No implicit post-pair grant.
+- Offline "لوکیشن" keeps its separate SMS/GPS wake lease and sends an SMS reply;
+  it never opens or changes the WebSocket grant.
+- Duplicate wake numbers across active devices fail closed instead of selecting
+  an arbitrary owner. Revoked/expired devices cannot start or retain a window.
+- The local authenticated headunit channel is unchanged. Scheduled vehicle actions
+  remain local. OEM modem/CPU wake on reception is distinct from our relay access;
+  this change does not claim to suppress factory hardware SMS wake interrupts.
+Verification: agent/internal/server race tests, socket expiry without incoming
+traffic, owner separation across request kinds, no boot/random-SMS relay dial,
+QR-only pairing exception and offline-location separation.
+
+2026-12-01 — Independent device windows (owner clarification)
+A second phone's SMS never replaces or extends the first phone's grant. Each
+phone requires its own SMS. Relay/wake uses the latest valid grant deadline;
+request/reply checks use only the requesting phone's deadline. Example: phone1
+at minute0, phone2 at minute2: both allowed until3, only phone2 until5.
+Revocation/expiry prunes only that device; QR exception remains60seconds.

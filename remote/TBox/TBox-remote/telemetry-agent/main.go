@@ -30,6 +30,8 @@ type service struct {
 	ownerGuard                    bool
 	ownerNotice                   ownerNotice
 	smsWake                       smsWakeWindow
+	locationWake                  smsWakeWindow
+	smsSessionGuard               bool
 	smsLocation                   smsLocationRequests
 	controls                      controlState
 	commandMu                     sync.Mutex
@@ -88,6 +90,9 @@ func (s *service) handle(q t.Envelope) (t.Envelope, error) {
 			}
 			return t.Seal(key, q, "reply", map[string]string{"status": "paired", "device": d.ID, "name": d.Name, "id": q.ID})
 		}
+	}
+	if s.smsSessionGuard && !s.smsSessionAllowsLocked(q.Device, now) {
+		return q, fmt.Errorf("SMS session required")
 	}
 	for _, d := range st.Devices {
 		if d.ID != q.Device {
@@ -153,6 +158,9 @@ func (s *service) handle(q t.Envelope) (t.Envelope, error) {
 			reply.Status = "unsupported"
 		}
 		reply.WakeRemainingMS = s.smsWakeRemainingLocked(time.Now())
+		if s.smsSessionGuard && !s.smsSessionAllowsLocked(q.Device, time.Now()) {
+			return q, fmt.Errorf("SMS session ended")
+		}
 		out, err := t.Seal(key, q, "reply", reply)
 		if err == nil && (reply.Status == "ok" || reply.Status == "confirmed" || reply.Status == "accepted") {
 			err = s.store.RecordAccess(d.ID, time.Now())
@@ -311,7 +319,7 @@ func (s *service) local(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, e.Error(), 409)
 			return
 		}
-		json.NewEncoder(w).Encode(map[string]any{"v": 2, "vehicle": st.Vehicle, "invitation": i.ID, "secret": i.Secret, "public": st.Public, "expires": i.Expires, "validForSeconds": 180, "relay": s.relay})
+		json.NewEncoder(w).Encode(map[string]any{"v": 2, "vehicle": st.Vehicle, "invitation": i.ID, "secret": i.Secret, "public": st.Public, "expires": i.Expires, "validForSeconds": 60, "relay": s.relay})
 	case "cancel-invite":
 		if err := s.store.CancelInvite(req.ID); err != nil {
 			http.Error(w, "save failed", 500)
@@ -441,6 +449,7 @@ func main() {
 	s.ownerGuard = true
 	s.presenceGuard = true
 	s.integrityGuard = true
+	s.smsSessionGuard = true
 	s.ctx = ctx
 	go func() {
 		ticker := time.NewTicker(250 * time.Millisecond)

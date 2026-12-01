@@ -32,13 +32,13 @@ type Invitation struct {
 
 // Presence state survives agent restarts; only a fresh signed proof renews it.
 type Presence struct {
-	MinimumVersion int `json:"minimumVersion,omitempty"`
-	LastClock    int64  `json:"lastClock,omitempty"`
-	PublicKey    string `json:"publicKey,omitempty"`
-	LastVerified int64  `json:"lastVerified,omitempty"`
-	CheckSince   int64  `json:"checkSince,omitempty"`
-	Awake        bool   `json:"awake,omitempty"`
-	Suspended    bool   `json:"suspended,omitempty"`
+	MinimumVersion int    `json:"minimumVersion,omitempty"`
+	LastClock      int64  `json:"lastClock,omitempty"`
+	PublicKey      string `json:"publicKey,omitempty"`
+	LastVerified   int64  `json:"lastVerified,omitempty"`
+	CheckSince     int64  `json:"checkSince,omitempty"`
+	Awake          bool   `json:"awake,omitempty"`
+	Suspended      bool   `json:"suspended,omitempty"`
 }
 type State struct {
 	Presence     Presence         `json:"presence"`
@@ -151,7 +151,7 @@ func (s *Store) InviteWithNumbers(name string, raw []string, now time.Time) (Inv
 	if len(s.State.Devices)+len(active) >= 3 {
 		return Invitation{}, errors.New("three device limit")
 	}
-	i := Invitation{ID: Random(), Secret: Random(), Expires: now.Add(3 * time.Minute).Unix(), Name: name, WakeNumbers: numbers}
+	i := Invitation{ID: Random(), Secret: Random(), Expires: now.Add(time.Minute).Unix(), Name: name, WakeNumbers: numbers}
 	s.State.Invitations = append(active, i)
 	return i, s.Save()
 }

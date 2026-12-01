@@ -91,7 +91,7 @@ func TestExpiredWakeSMSRepliesWithoutWakeOrActivity(tt *testing.T) {
 	if s.receiveWakeSMS("09129999999", "وویا بیدار شو", "unknown") {
 		tt.Fatal("unknown sender consumed")
 	}
-	if !s.smsWake.until.IsZero() || store.State.Devices[0].LastAccessAt != 123 {
+	if len(s.smsWake.grants) != 0 || store.State.Devices[0].LastAccessAt != 123 {
 		tt.Fatal("expiry response woke car or counted as access")
 	}
 	select {
@@ -107,7 +107,7 @@ func TestExpiredWakeSMSRepliesWithoutWakeOrActivity(tt *testing.T) {
 	store.State.RemoteAccess = true
 	store.State.Expires = time.Now().Add(time.Hour).Unix()
 	store.State.Devices = append(store.State.Devices, t.Device{ID: "valid", ExpiresAt: time.Now().Add(time.Hour).Unix(), WakeNumbers: []string{"+989121234567"}})
-	if !s.receiveWakeSMS("09121234567", "وویا بیدار شو", "three") || s.smsWake.owner != "valid" {
+	if !s.receiveWakeSMS("09121234567", "وویا بیدار شو", "three") || s.smsWake.grants["valid"] == nil {
 		tt.Fatal("expired record shadowed valid owner")
 	}
 }

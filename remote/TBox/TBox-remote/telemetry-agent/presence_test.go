@@ -186,7 +186,7 @@ func TestPresenceDeniesPhoneAndSMSWithoutUpdatingActivity(tt *testing.T) {
 			tt.Fatal(kind, e, reply.Status)
 		}
 	}
-	if !s.receiveWakeSMS("09121234567", "وویا بیدار شو", "unique") || !s.smsWake.until.IsZero() {
+	if !s.receiveWakeSMS("09121234567", "وویا بیدار شو", "unique") || len(s.smsWake.grants) != 0 {
 		tt.Fatal("SMS bypass")
 	}
 	if s.store.State.Devices[0].LastAccessAt != 0 || s.locationSMSAuthorized("phone", "+989121234567") {

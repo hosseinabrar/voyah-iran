@@ -31,7 +31,10 @@ func TestOfflineLocationAuthorizedFreshAndDeduplicated(test *testing.T) {
 	if err := inbox.Receive("۰۹۳۵۸۶۲۴۴۱۱", "لوکیشن", "test-request"); err != nil {
 		test.Fatal(err)
 	}
-	if s.smsWakeRemainingLocked(time.Now()) < 179000 {
+	if s.smsWakeRemainingLocked(time.Now()) != 0 {
+		test.Fatal("location opened websocket window")
+	}
+	if s.wakeRemainingLocked(&s.locationWake, time.Now()) < 179000 {
 		test.Fatal("not awake")
 	}
 	select {

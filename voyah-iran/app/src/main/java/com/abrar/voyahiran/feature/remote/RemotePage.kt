@@ -177,7 +177,7 @@ class RemotePage(private val activity: ComponentActivity, private val root: Line
                 val data=request(JSONObject().put("action","invite").put("name",draft.name).put("wakeNumbers",draft.numbers))
                 val response=JSONObject(data)
                 invitationId=response.getString("invitation")
-                val validity=response.optInt("validForSeconds",180).coerceIn(1,180)
+                val validity=response.optInt("validForSeconds",60).coerceIn(1,60)
                 val deadline=android.os.SystemClock.elapsedRealtime()+validity*1000L
                 val bitmap=withContext(Dispatchers.Default) {
                     val matrix=com.google.zxing.qrcode.QRCodeWriter().encode(data,com.google.zxing.BarcodeFormat.QR_CODE,440,440,mapOf(com.google.zxing.EncodeHintType.CHARACTER_SET to "UTF-8",com.google.zxing.EncodeHintType.MARGIN to 2))
