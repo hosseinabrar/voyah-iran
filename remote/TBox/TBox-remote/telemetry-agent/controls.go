@@ -32,7 +32,7 @@ type controlState struct {
 }
 
 func nativeControl(ctx context.Context, input []byte, args ...string) map[string]any {
-	cmd := exec.CommandContext(ctx, "/data/vi-remote/bin/vns-control", args...)
+	cmd := exec.CommandContext(ctx, "/data/vi-remote/bin/r3", args...)
 	cmd.Stdin = bytes.NewReader(input)
 	output, err := cmd.CombinedOutput()
 	for _, line := range strings.Split(string(output), "\n") {

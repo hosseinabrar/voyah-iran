@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"voyah/remote/internal/hardening"
 )
 
 type signal struct {
@@ -108,6 +109,7 @@ func decode(data []byte, s signal) (float64, bool) {
 	return float64(v)*s.Factor + s.Offset, true
 }
 func main() {
+	hardening.Process()
 	input := flag.String("xml", "/etc/vns/dbc/can-in.xml", "OEM CAN schema")
 	output := flag.String("output", "/data/vi-remote/snapshot.json", "snapshot")
 	stdin := flag.Bool("stdin", false, "fixture input instead of OEM monitor")

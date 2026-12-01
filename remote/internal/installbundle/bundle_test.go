@@ -83,7 +83,7 @@ func TestInstalledRejectsChangedHelpersAndBytecode(t *testing.T) {
 	root := t.TempDir()
 	os.Mkdir(filepath.Join(root, "bin"), 0700)
 	m := Manifest{VersionCode: 1, VersionName: "1.0.0", Format: 1, Release: "test", Versions: []string{"2.0.7", "2.2.2"}}
-	for _, name := range []string{"install.sh", "vi-remote-agent", "vi-remote-collector", "vns-control.py", "run-service", "sms-runtime.py", "install-status.sh"} {
+	for _, name := range []string{"install.sh", "r1", "r2", "r3", "r4", "r7", "run-service", "r5", "install-status.sh"} {
 		data := []byte("signed-" + name)
 		sum := sha256.Sum256(data)
 		m.Files = append(m.Files, File{name, hex.EncodeToString(sum[:]), int64(len(data))})
@@ -102,7 +102,7 @@ func TestInstalledRejectsChangedHelpersAndBytecode(t *testing.T) {
 		t.Fatal("bytecode shadow accepted")
 	}
 	os.Remove(filepath.Join(root, "bin", "vns-control.pyc"))
-	os.WriteFile(filepath.Join(root, "bin", "vns-control.py"), []byte("altered"), 0600)
+	os.WriteFile(filepath.Join(root, "bin", "r7"), []byte("altered"), 0600)
 	if _, e := Installed(root, pub); e == nil {
 		t.Fatal("changed helper accepted")
 	}

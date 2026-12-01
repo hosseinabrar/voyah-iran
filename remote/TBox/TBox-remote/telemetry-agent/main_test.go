@@ -70,7 +70,12 @@ func TestPairHandshakeAndHeadunitManagement(test *testing.T) {
 		test.Fatal("entitlement")
 	}
 	w := local(`{"action":"invite","name":"Phone 1"}`, "172.16.104.40")
-	var qr struct{ Vehicle, Invitation, Secret, Public string }
+	var qr struct {
+		Vehicle    string `json:"vehicle"`
+		Invitation string `json:"invitation"`
+		Secret     string `json:"secret"`
+		Public     string `json:"public"`
+	}
 	if json.Unmarshal(w.Body.Bytes(), &qr) != nil || qr.Secret == "" {
 		test.Fatal(w.Body.String())
 	}

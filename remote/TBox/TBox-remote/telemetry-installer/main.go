@@ -102,7 +102,7 @@ func main() {
 			fail("Presence recovery requires a newly provisioned --channel-key")
 		}
 		// Stop the only state writer before resetting. Failure leaves it stopped.
-		if _, err := run("-s", serial, "shell", "systemctl stop vi-remote-agent.service && ! systemctl is-active --quiet vi-remote-agent.service && /data/vi-remote/bin/vi-remote-agent --reset-presence"); err != nil {
+		if _, err := run("-s", serial, "shell", "systemctl stop vi-remote-agent.service && ! systemctl is-active --quiet vi-remote-agent.service && /data/vi-remote/bin/r1 --reset-presence"); err != nil {
 			fail("Presence recovery failed")
 		}
 	}
@@ -112,7 +112,7 @@ func main() {
 		}
 	}
 	// Create a per-vehicle channel on first trusted installation. Keep it on updates.
-	if _, err := run("-s", serial, "shell", "test -f /usr/local/lib/vi-remote/headunit.key && test $(wc -c < /usr/local/lib/vi-remote/headunit.key) -eq 64"); err != nil {
+	if _, err := run("-s", serial, "shell", "test -f /usr/local/lib/vi-remote/.c8 && test $(wc -c < /usr/local/lib/vi-remote/.c8) -eq 64"); err != nil {
 		key := make([]byte, 32)
 		if _, e := rand.Read(key); e != nil {
 			fail("I305")

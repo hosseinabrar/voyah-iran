@@ -40,7 +40,7 @@ class SMSRuntimeTests(unittest.TestCase):
    m.antenna_hooks(td)
    for n in ('connect.sh','rollback.sh'):
     result=(root/n).read_bytes()
-    self.assertIn(b'/data/vi-remote/bin/python-runtime /data/vi-remote/bin/sms-runtime.py --restore',result)
+    self.assertIn(b'/data/vi-remote/bin/r5 r03 --restore',result)
     self.assertNotIn(b'/usr/bin/python ',result)
     self.assertIn(b'# custom DNS',result)
     self.assertEqual((root/(n+'.before-vi-sms')).read_bytes(),old)

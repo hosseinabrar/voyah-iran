@@ -17,6 +17,7 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	"voyah/remote/internal/hardening"
 	"voyah/remote/internal/release"
 	"voyah/remote/internal/sms"
 	t "voyah/remote/internal/telemetry"
@@ -75,8 +76,10 @@ func (s *service) handle(q t.Envelope) (t.Envelope, error) {
 		if i.ID == q.Device && i.Expires > now.Unix() {
 			key, _ := t.Encoding.DecodeString(i.Secret)
 			var req struct {
-				ID, Public, Platform string
-				SentAt               int64
+				ID       string `json:"id"`
+				Public   string `json:"public"`
+				Platform string `json:"platform"`
+				SentAt   int64  `json:"sentAt"`
 			}
 			if e := t.Open(key, q, "request", &req); e != nil {
 				return q, e
@@ -187,14 +190,18 @@ func (s *service) local(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Action, Name, ID     string
-		Challenge, Digest    string
-		PublicKey, Signature string
-		Visible              bool
-		WakeNumbers          []string
-		RemoteAccess         bool
-		Expires              int64
-		MinimumVersion       int
+		Action         string   `json:"action"`
+		Name           string   `json:"name"`
+		ID             string   `json:"id"`
+		Challenge      string   `json:"challenge"`
+		Digest         string   `json:"digest"`
+		PublicKey      string   `json:"publicKey"`
+		Signature      string   `json:"signature"`
+		Visible        bool     `json:"visible"`
+		WakeNumbers    []string `json:"wakeNumbers"`
+		RemoteAccess   bool     `json:"remoteAccess"`
+		Expires        int64    `json:"expires"`
+		MinimumVersion int      `json:"minimumVersion"`
 	}
 	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&req) != nil {
 		http.Error(w, "bad request", 400)
@@ -412,8 +419,9 @@ func (s *service) post(path string, v any, out any) error {
 	return nil
 }
 func main() {
+	hardening.Process()
 	resetPresence := flag.Bool("reset-presence", false, "trusted offline recovery; revoke phones and clear headunit identity")
-	state := flag.String("state", "/data/vi-remote/state.json", "persistent state")
+	state := flag.String("state", "/data/vi-remote/.d4", "persistent state")
 	listen := flag.String("listen", "127.0.0.1:18782", "bind vehicle LAN only")
 	headunit := flag.String("headunit", "", "trusted headunit IP")
 	relay := flag.String("relay", "https://remote.voyah-iran.ir", "HTTPS relay")
@@ -422,7 +430,7 @@ func main() {
 	if !strings.HasPrefix(*relay, "https://") {
 		log.Fatal("HTTPS required")
 	}
-	st, e := t.Load(*state)
+	st, e := t.LoadProtected(*state, filepath.Join(filepath.Dir(*state), ".b6"))
 	if e != nil {
 		log.Fatal(e)
 	}
@@ -442,7 +450,7 @@ func main() {
 	s := &service{store: st, snapshotPath: *snapshot, relay: strings.TrimRight(*relay, "/"), headunit: *headunit, client: &http.Client{Timeout: 7 * time.Second}}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	s.localChannel, e = loadLocalChannel("/usr/local/lib/vi-remote/headunit.key")
+	s.localChannel, e = loadLocalChannel("/usr/local/lib/vi-remote/.c8")
 	if e != nil {
 		log.Print("Local authentication unavailable; provision headunit credentials")
 	}

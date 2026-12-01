@@ -47,7 +47,7 @@ internal class TBoxTransport(private val context:Context):java.io.Closeable {
         } finally {channel.disconnect()}
     }
     fun info():JSONObject {
-        val (status,value)=exec("if [ -f /data/vi-remote/package-manifest.json ]; then cat /data/vi-remote/package-manifest.json; elif [ -x /data/vi-remote/bin/vi-remote-agent ]; then echo '{\"installed\":true,\"versionCode\":0}'; else echo '{}'; fi")
+        val (status,value)=exec("if [ -f /data/vi-remote/package-manifest.json ]; then cat /data/vi-remote/package-manifest.json; elif [ -x /data/vi-remote/bin/r1 ]; then echo '{\"installed\":true,\"versionCode\":0}'; else echo '{}'; fi")
         check(status==0){"I302"}
         val info=JSONObject(value)
         val complete=if(info.has("versionCode"))exec("/bin/sh /data/vi-remote/bin/install-status.sh").first==0 else false
@@ -58,7 +58,7 @@ internal class TBoxTransport(private val context:Context):java.io.Closeable {
         try {
             sftp.connect(8000)
             check(exec("mkdir -p /usr/local/lib/vi-remote; chmod 700 /usr/local/lib/vi-remote").first==0){"I304"}
-            val remote="/usr/local/lib/vi-remote/headunit.key"
+            val remote="/usr/local/lib/vi-remote/.c8"
             val existing=exec("if [ -f $remote ]; then cat $remote; fi")
             check(existing.first==0){"I304"}
             val text=existing.second.trim()

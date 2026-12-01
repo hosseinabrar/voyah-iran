@@ -52,10 +52,10 @@ func provisionChannel(adb, serial, path string, headunit bool) error {
  test -f /mnt/hirain_app/etc/software_versions.xml || test -f /mnt/hirain_app/usr/etc/software_versions.xml
  umask 077
  mkdir -p /usr/local/lib/vi-remote
- cat > /usr/local/lib/vi-remote/headunit.key.new
- test "$(wc -c < /usr/local/lib/vi-remote/headunit.key.new)" -eq 64
- chmod 600 /usr/local/lib/vi-remote/headunit.key.new
- mv /usr/local/lib/vi-remote/headunit.key.new /usr/local/lib/vi-remote/headunit.key
+ cat > /usr/local/lib/vi-remote/.c8.new
+ test "$(wc -c < /usr/local/lib/vi-remote/.c8.new)" -eq 64
+ chmod 600 /usr/local/lib/vi-remote/.c8.new
+ mv /usr/local/lib/vi-remote/.c8.new /usr/local/lib/vi-remote/.c8
  sync`
 	args := []string{"-s", serial, "shell", "-T", "sh", "-c"}
 	if headunit {

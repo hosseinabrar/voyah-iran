@@ -1526,3 +1526,166 @@ Discussion only, NOT approved for implementation in this task:
    blanket "more secure than OEM" claim without evidence.
 The authorized change now is only SMS-bound relay access plus a 60-second pairing
 exception, documented in SMS.txt. Do not silently resume the larger redesign.
+
+2026-12-01 — Product hardening, clean-install contract (owner authorized)
+The earlier design pause remains for server grants/phone signing/ownership flow;
+this task authorizes local binary/package hardening only. Source remains in Git.
+No device cleanup/migration or firmware flash is performed. New clean installation
+uses new paths and identity storage; do not promise existing pairing continuity.
+
+- Release1.0.2/code3: pinned garble0.18.0, literals+tiny, trimpath/buildvcs=false,
+  stripped symbols. Product packages (not stdlib) obfuscated on ARM64 TBox and
+  Windows/macOS USB installers. Missing protection tool fails closed; pinned
+  automatic tool installation is confined to build output. Both USB and APK use
+  the same Ed25519-signed payload. APK's existing Protection switch stays intact.
+- Build carrier r7 contains AES-GCM sealed compressed audited Python adapters,
+  command plans and imports. Sources remain editable in telemetry-payload but are
+  excluded from release. Python is still interpreted, NOT compiled native code;
+  plaintext exists in memory. Embedded wrapping key is software-obfuscated, not
+  secret against privileged reverse engineering. No source extraction to disk,
+  temporary files, argv or environment (only small generic bootstrap in argv).
+- Runtime's private pipe passes source to packaged Python2.7. Fixed selectors only;
+  no arbitrary -c/file execution route. PYTHON* injection cleared, explicit home,
+  no site imports/bytecode generation, LD_PRELOAD/LD_AUDIT removed. Packaged Python
+  inventory is embedded: changed/missing/extra files and unexpected symlinks fail.
+  This is a pre-execution check, not protection against a hostile-root TOCTOU.
+- Linux child parent-death signal prevents an orphaned OEM command if Go carrier
+  is killed by the existing command timeout. Launching OS thread stays pinned
+  until child exits. No change to native ABI, frame/command logic or OEM firmware.
+- Linux processes/child set nondumpable; core limit0, service NoNewPrivileges and
+  private umask. Root with sufficient capabilities/kernel control can bypass these.
+- Installed names r1(agent),r2(collector),r3/r4(command/battery wrappers),r5(runtime
+  wrapper),r7(carrier). Names are friction, not authorization. Signed inventory
+  checks these helpers; readable shell installation/service orchestration remains.
+- State .d4 uses AES-256-GCM with per-install random .b6 wrapping key, private0600.
+  No plaintext fallback; bad ciphertext/missing key on existing identity fails
+  closed. Durable atomic writes use random exclusive temp files. A copied state
+  file alone exposes neither relay nor phone keys; root copying both still can.
+  Local HU credential path .c8 updated in Android and shared Windows/macOS installer.
+  HU's app-private credential location is unchanged. No global secret or BCM key
+  reused. Factory radio, calibration, boot security and firmware stay untouched.
+- Explicit JSON tags added where required: obfuscating exported Go fields without
+  tags broke HU/pairing/native result decoding in protected tests. Names now have
+  explicit wire contracts and protected-build tests exercise them.
+Validation: full Go race suite and84 Python native tests; protected (garble)
+agent, collector, runtime, telemetry, SMS and installbundle suites. Loader executes
+real embedded modules in an empty working directory without source/cache files;
+interpreter tamper/extra module, state corruption/key permissions/missing key and
+signed helper tamper rejected. Final package audit rejects readable product code
+and known original package/function/OEM markers in binaries. ARM64 cross-build
+and Windows/macOS installers are build evidence, not physical vehicle tests.
+Physical X/C operation, startup performance and Windows runtime remain vehicle/
+platform validation; root resistance is increased effort, not an absolute boundary.
+
+2026-12-01 — Native OEM runtime, release1.0.3/code4
+Supersedes the Python carrier/runtime portions of the preceding 1.0.2 entry.
+Owner authorized replacing interpreted runtime code with native compilation;
+original Python source is retained as a development/differential-test reference.
+No device cleanup, firmware change, vehicle command, deployment or commit here.
+
+Implementation:
+- internal/vehicle is compiled Go machine code. r7 now builds telemetry-native;
+  r5 retains its private selector protocol but no longer launches an interpreter.
+  No Python runtime archive, product Python/bytecode, source-decryption bootstrap,
+  or control-plans.json is shipped. Old carrier sources are not in the build path.
+- Native paths cover OEM command recipes, X authentication/telemetry, battery
+  reservecontrol, GNSS, Unicode/multipart SMS, SMS overlay and prepared radio
+  installation. Go agent/collector were already native. Only declarative OEM
+  tables are generated from retained source, then compiled/obfuscated; these
+  tables are decoded into data structures, not executable source.
+- purego0.11.3 (requires Go1.25) calls audited C/C++ libraries directly without a
+  target C compiler or Python. OEM library hashes and XML profiles still gate
+  supported ABIs. C++ objects use libc allocations, retained callbacks, exact
+  C/X ByteArray layouts, C list layout, X inline auth frames and pointer-based
+  battery frames. These are deliberately distinct. No client-supplied symbols.
+- Challenge key copies are cleared after use, fresh challenge required, consumed
+  once; whole X frame batch validated before sending. Go/compiler/OEM allocations
+  are not a hardware secret store and physical zeroization is not guaranteed.
+- Same ordered OEM conditions, P/READY/battery/freshness guards and readback-based
+  confirmation. C callbacks are not physical confirmation. Shared 0x7e settings
+  retained; stale rolling-counter cache cannot become fresh merely by polling.
+- Same signed package, garble literals+tiny and process hardening. The package
+  audit rejects interpreter archives and loose executable sources. Source files
+  remain editable in Git. Native code removes the plaintext-Python reconstruction
+  route in RAM; working data, keys and decoded strings still necessarily exist.
+  Hostile root/kernel control can inspect or replace execution. This is additional
+  reverse-engineering cost, not a proof of stronger security than stock firmware.
+
+Validation evidence:
+- Differential oracle against retained Python:100 challenge vectors,2210 frame
+  recipes,4200 climate recipes,9675 conditions,36 schedule plans,349 valid/malformed
+  SMS PDUs,30 normalized X snapshots. Explicit JSON tags and nonempty-vector
+  assertions also checked under garble so obfuscation cannot silently skip tests.
+- Race tests plus C-created pthread callback/8-argument/string-layout fixture.
+  No-Cgo native pthread callback exercised separately. Added tests for cached
+  X freshness, charge-enable reset on failure, stale charge confirmation, invalid
+  GNSS fixes, active radio slot selection and no sends in READY/low battery.
+- Read-only, network-disabled ARM64 Docker execution with extracted factory
+  glibc2.28/loader: native pthread callback and state/control guard tests pass.
+  Actual libhcore ByteArray constructor/refcount/data/length tests pass separately
+  for C hash920d73326a61c10faf218783595b18120a5f182daaecdf2c5ceb31254be33828
+  and X hash543c6fdb1b70921bc17ac71ad7738e4d5772d187d29cdd5abd0565354b2c3b72.
+  Container has no car hardware/ADB access. These tests do NOT establish physical
+  actuation, live OEM session callbacks or modem behavior on a vehicle.
+- Full Go race suite, retained native Python tests, protected native tests and
+  Android compileDebugKotlin/prepareTBoxPayload pass. Final signed USB/Android
+  payload uses1.0.3/code4. Physical smoke test on both X/C is still required:
+  pairing/presence/SMS gate, telemetry, window/trunk, climate, battery reserve,
+  Persian SMS/GNSS, install/reboot/checkpoint behavior. No live test in this task.
+
+Developer verification: go generate ./internal/vehicle before source-only Go
+checks (the generated data file is ignored). build-release.py does this itself.
+The optional TestOEMByteArrayABI takes VI_TEST_NATIVE_PATH only in tests, never
+as a product control interface. Offline fixtures stay in the private work tree.
+
+2026-12-01 — Encrypted storage-key envelope, release1.0.4/code5
+Owner explicitly requested encrypting storage/recovery of the per-install key.
+The .b6 file is now a96-byte authenticated envelope, not32 raw key bytes:
+4-byte format/version,32 random salt,12 random nonce,32-byte encrypted data key,
+16-byte GCM tag. HMAC-SHA256 with domain separation derives the AES-256-GCM
+wrapping key from salt and a separately held build storage root. Header and salt
+are authenticated; wrong root, malformed data and tampering fail closed withR201.
+State remains separately AES-GCM encrypted with the random per-install data key.
+No alternate cleartext recovery, environment key override or signing/BCM-key reuse.
+Temporary recovered buffers are cleared after key scheduling; compiler copies and
+live AES schedules are not claimed to be securely erasable hardware storage.
+
+Build root: private32-byte storage-root.key next to the offline release authority
+(default), or --storage-root / VI_TBOX_STORAGE_ROOT path. It must already exist and
+be a private regular file; a build never silently creates/rotates a missing root.
+Keep this root stable across releases: losing/changing it prevents recovery of
+existing installations. Generated storage_root_generated.go is ignored/private
+build input and reconstructs independently randomized shares in compiled native
+code, protected with garble. Build tag vi_storage_root is enabled only for telemetry-agent, not installers,
+setup, collector or native helpers. Raw root bytes are checked absent from release
+binaries; the root file/generated source are excluded from signed payloads.
+This increases the work beyond copying .d4 and .b6: software reverse engineering
+or runtime compromise is also needed. It is not hardware binding. The wrapping
+root is shared by builds using that root; extraction once can be reused against
+other installations' captured envelopes. No claim that abuse is now costlier
+than stock Voyah exploitation; that requires an actual comparative assessment.
+
+Pre-public clean-install policy: no raw32-byte key fallback or automatic migration.
+An old raw-key installation fails closed, without overwriting its key/state.
+Installation/pairing on a clean device is required until an explicit migration
+is commissioned. No device file deletion, flash, command or installation here.
+USB Windows/macOS and headunit payload use the same generated agent and signed
+SECURITY-NOTICE.txt; installer keeps the notice in its private bin directory.
+
+Human/AI notice: factual vehicle-safety/authorization context, allowing authorized
+review and repair. No fake system messages, hidden commands, or claims of overriding
+an agent's instructions. Not counted as security enforcement or demonstrated
+attack-cost increase. OpenAI's prompt-injection documentation describes training
+models to distinguish/ignore untrusted instructions; Anthropic describes defenses
+against instructions from third-party content. Any deterrence from this notice
+is unmeasured and removable by an attacker.
+References:
+https://openai.com/safety/prompt-injections/
+https://www.anthropic.com/research/prompt-injection-defenses
+
+Checks: random envelope uniqueness, every-byte tampering, malformed/truncated/raw
+key rejection, wrong root rejection, cross-install key swap, missing root/no file
+creation, existing safe file permissions/symlink rejection, state recovery through
+actual generated release root, and no secret output. Run normal/race and garble
+telemetry/agent tests. Release builder signs/verifies inventory and audits raw-root
+absence. Physical device validation is outside this change.

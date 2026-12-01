@@ -1,7 +1,6 @@
 #!/bin/sh
 set -eu
 umask 077
-export PYTHONDONTWRITEBYTECODE=1
 cd "${VI_INSTALL_STAGE:-/tmp/vi-remote-install}"
 sha256sum -c SHA256SUMS >/dev/null
 . ./install-files.sh
@@ -38,24 +37,17 @@ if [ ! -d "$BASE/bin" ] && [ "$(df -k /data | awk 'NR==2 {print $4}')" -lt 51200
 fi
 mkdir -p "$BASE/bin" "$BASE/units"
 chmod 700 "$BASE"
-# Discard generated Python caches; executable sources are verified by signature.
-rm -rf "$BASE/bin/__pycache__"
-rm -f "$BASE"/bin/*.pyc "$BASE"/bin/*.pyo
-for f in vi-remote-agent vi-remote-collector vns-battery vns-battery.py vns-control vns-control.py mpu_auth.py x_state.py control_engine.py control_parameters.py climate_commands.py control-plans.json native-check.sh sms-runtime.py uninstall.sh oem-env.sh python-runtime run-service location-read.py sms-pdu.py install-status.sh radio-apply.py; do
+# Native payload is verified by the signed installation manifest.
+for f in r1 r2 r4 r3 r7 native-check.sh uninstall.sh oem-env.sh r5 run-service install-status.sh; do
  vi_replace "$f" "$BASE/bin/$f" 755
 done
 vi_replace manifest.json "$BASE/package-manifest.json" 600
 vi_replace manifest.sig "$BASE/package-manifest.sig" 600
 vi_checkpoint I120 40
-for f in sms-2.0.7.bin sms-2.2.2.bin sms-prebuilt.json; do
+for f in SECURITY-NOTICE.txt sms-2.0.7.bin sms-2.2.2.bin sms-prebuilt.json; do
  vi_replace "$f" "$BASE/bin/$f" 600
 done
-if ! /usr/bin/python -c "import ctypes,json,hashlib,fcntl,subprocess,threading" >/dev/null 2>&1; then
- mkdir -p "$BASE/python"
- tar -xzf python-runtime.tar.gz -C "$BASE/python"
-fi
-# Fail before service startup if a command engine dependency was omitted.
-"$BASE/bin/python-runtime" -c "import sys; sys.path.insert(0, '/data/vi-remote/bin'); import control_engine, control_parameters, climate_commands, mpu_auth, x_state" || { echo 'ERROR: Command runtime import check failed'; exit 1; }
+"$BASE/bin/r5" r00 || { echo 'ERROR: I122'; exit 1; }
 # Side-by-side fallback only when the installed native dependency is absent.
 if [ ! -r /mnt/hirain_app/usr/lib/libvns.so ] || [ ! -r /mnt/hirain_app/usr/lib/libhcore.so ]; then
  mkdir -p "$BASE/native"
@@ -64,7 +56,7 @@ fi
 /bin/sh "$BASE/bin/native-check.sh" || { echo 'ERROR: Native VNS session probe failed; see /data/vi-remote/native-probe.log'; exit 1; }
 # Shared by Windows/macOS installers. Integrate with an existing antenna helper
 # before installing the SMS overlay, preserving its original scripts for rollback.
-"$BASE/bin/python-runtime" "$BASE/bin/sms-runtime.py" --antenna-hooks
+"$BASE/bin/r5" "r03" --antenna-hooks
 touch "$BASE/sms-enabled"
 cat > "vi-remote-sms.service.new" <<'UNIT'
 [Unit]
@@ -77,6 +69,8 @@ ExecStart=/data/vi-remote/bin/run-service sms
 RemainAfterExit=yes
 TimeoutStartSec=60
 UMask=0077
+LimitCORE=0
+NoNewPrivileges=yes
 [Install]
 WantedBy=multi-user.target
 UNIT
@@ -91,6 +85,8 @@ ExecStart=/data/vi-remote/bin/run-service agent
 Restart=always
 RestartSec=5
 UMask=0077
+LimitCORE=0
+NoNewPrivileges=yes
 [Install]
 WantedBy=multi-user.target
 UNIT
@@ -103,6 +99,8 @@ ExecStart=/data/vi-remote/bin/run-service collector
 Restart=always
 RestartSec=5
 UMask=0077
+LimitCORE=0
+NoNewPrivileges=yes
 [Install]
 WantedBy=multi-user.target
 UNIT
@@ -152,7 +150,7 @@ mv "$BASE/installed.sha256.new" "$BASE/installed.sha256"
 sha256sum SHA256SUMS | cut -d ' ' -f1 > "$BASE/install-release.new"
 mv "$BASE/install-release.new" "$BASE/install-release"
 vi_checkpoint I140 85
-"$BASE/bin/python-runtime" "$BASE/bin/radio-apply.py" "$PWD" "$version"
+"$BASE/bin/r5" "r06" "$PWD" "$version"
 VI_INSTALL_FINISH=1 /bin/sh "$BASE/bin/install-status.sh"
 vi_checkpoint I199 100
 echo 'SUCCESS: Installation complete; enable Remote Access on the subscription, then open Voyah Iran'

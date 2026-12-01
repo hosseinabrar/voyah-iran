@@ -9,4 +9,4 @@ else
  export VI_VNS_LIB="$BASE/native/lib"
  export LD_LIBRARY_PATH="$BASE/native/lib:/mnt/hirain_app/usr/lib:/usr/lib64:/lib64"
 fi
-exec "$BASE/bin/python-runtime" "$BASE/bin/vns-battery.py" "$@"
+exec "$BASE/bin/r5" "r02" "$@"

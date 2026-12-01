@@ -10,12 +10,14 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"voyah/remote/internal/hardening"
 	"voyah/remote/internal/installbundle"
 )
 
 var installAuthority string
 
 func main() {
+	hardening.Process()
 	if len(os.Args) != 2 {
 		fail("I100")
 	}

@@ -8,17 +8,16 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+import shutil
 
 BOX = Path(__file__).resolve().parent
 REMOTE = BOX.parents[1]
-PAYLOAD = '''bootstrap.sh climate_commands.py control-plans.json control_engine.py
-control_parameters.py install.sh install-files.sh install-status.sh location-read.py mpu_auth.py native-check.sh
-native-libs-source.json native-libs.tar.gz oem-env.sh python-runtime
-python-runtime.tar.gz run-service sms-pdu.py sms-runtime.py uninstall.sh
-sms-2.0.7.bin sms-2.2.2.bin sms-prebuilt.json
-radio-prebuilt.tar.gz radio-apply.py vi-setup
-vi-remote-agent vi-remote-collector vns-battery vns-battery.py vns-control
-vns-control.py x_state.py'''.split()
+PAYLOAD = """SECURITY-NOTICE.txt bootstrap.sh install.sh install-files.sh install-status.sh
+native-check.sh native-libs-source.json native-libs.tar.gz oem-env.sh python-runtime
+run-service uninstall.sh sms-2.0.7.bin sms-2.2.2.bin sms-prebuilt.json
+radio-prebuilt.tar.gz vi-setup vi-remote-agent vi-remote-collector
+vns-battery vns-control r7""".split()
+ALIASES = {'vi-remote-agent': 'r1', 'vi-remote-collector': 'r2', 'vns-control': 'r3', 'vns-battery': 'r4', 'python-runtime': 'r5'}
 LAUNCHERS = ['install_mac.command', 'install_win.cmd', 'uninstall_mac.command', 'uninstall_win.cmd']
 TARGETS = [('darwin', 'arm64'), ('darwin', 'amd64'), ('windows', 'amd64')]
 TOOLS = {'macos': ['adb', 'NOTICE.txt'],
@@ -36,11 +35,23 @@ def authority_public(authority):
                                     '--authority', str(authority)], cwd=REMOTE, text=True).strip()
 
 
-def build(public):
-    for helper in ('package-battery-runtime.py', 'package-python-runtime.py', 'package-sms-prebuilt.py', 'package-radio-prebuilt.py'):
+def build(public, storage_root):
+    run(sys.executable, str(BOX / 'native/package-storage-root.py'), '--root', str(storage_root))
+    garble = os.environ.get('VI_GARBLE') or shutil.which('garble')
+    if not garble:
+        tool_dir = BOX / 'dist/.build-tools'
+        tool_dir.mkdir(parents=True, exist_ok=True)
+        garble = str(tool_dir / ('garble.exe' if os.name == 'nt' else 'garble'))
+        if not Path(garble).is_file():
+            run('go', 'install', 'mvdan.cc/garble@v0.18.0', env={**os.environ, 'GOBIN': str(tool_dir)})
+    if 'v0.18.0' not in subprocess.check_output([garble, 'version'], text=True):
+        raise ValueError('Expected pinned garble v0.18.0')
+    for helper in ('package-battery-runtime.py', 'package-sms-prebuilt.py', 'package-radio-prebuilt.py'):
         run(sys.executable, str(BOX / 'native' / helper))
+    run(sys.executable, str(BOX / 'native/package-native-data.py'))
     (BOX / 'dist').mkdir(exist_ok=True)
-    jobs = [('linux', 'arm64', 'telemetry-setup', BOX / 'telemetry-payload/vi-setup'),
+    jobs = [('linux', 'arm64', 'telemetry-native', BOX / 'telemetry-payload/r7'),
+            ('linux', 'arm64', 'telemetry-setup', BOX / 'telemetry-payload/vi-setup'),
             ('linux', 'arm64', 'telemetry-agent', BOX / 'telemetry-payload/vi-remote-agent'),
             ('linux', 'arm64', 'telemetry-collector', BOX / 'telemetry-payload/vi-remote-collector')]
     for system, arch in TARGETS:
@@ -49,14 +60,15 @@ def build(public):
     for system, arch, source, output in jobs:
         print(f'Building {source}: {system}/{arch}', flush=True)
         flags = '-s -w' + (' -X main.installAuthority=' + public if source in ('telemetry-installer','telemetry-setup','telemetry-agent') else '')
-        run('go', 'build', '-trimpath', '-ldflags=' + flags, '-o', str(output),
+        run(garble, '-literals', '-tiny', 'build', *(['-tags=vi_storage_root'] if source == 'telemetry-agent' else []), '-trimpath', '-buildvcs=false', '-ldflags=' + flags, '-o', str(output),
             './TBox/TBox-remote/' + source,
-            env={**os.environ, 'CGO_ENABLED': '0', 'GOOS': system, 'GOARCH': arch})
+            env={**os.environ, 'GOGARBLE': 'voyah/remote', 'CGO_ENABLED': '0', 'GOOS': system, 'GOARCH': arch})
 
 
-def package(output, authority):
+def package(output, authority, storage_root):
+    storage_secret = storage_root.read_bytes()
     files = {name: BOX / name for name in LAUNCHERS}
-    files.update({'telemetry-payload/' + name: BOX / 'telemetry-payload' / name for name in PAYLOAD})
+    files.update({'telemetry-payload/' + ALIASES.get(name,name): BOX / 'telemetry-payload' / name for name in PAYLOAD})
     for system, arch in TARGETS:
         name = f'dist/telemetry-install-{system}-{arch}' + ('.exe' if system == 'windows' else '')
         files[name] = BOX / name
@@ -66,16 +78,26 @@ def package(output, authority):
     for name, source in files.items():
         if not source.is_file() or source.stat().st_size == 0:
             raise ValueError('Missing or empty package dependency: ' + name)
+    # Fail closed if a later build change accidentally restores readable product code.
+    if any(n.endswith('.py') or n.endswith('/control-plans.json') or n.endswith('python-runtime.tar.gz') for n in files):
+        raise ValueError('Product source leaked into release')
+    for name in ('vi-remote-agent', 'vi-remote-collector', 'vi-setup', 'r7'):
+        data = (BOX / 'telemetry-payload' / name).read_bytes()
+        if storage_secret in data:
+            raise ValueError('Unprotected storage root in binary: ' + name)
+        for marker in (b'voyah/remote/', b'receiveWakeSMS', b'control_engine.py', b'_ZN8ProxyLib8VnsProxy'):
+            if marker in data:
+                raise ValueError('Protection audit failed: ' + name)
     # Explicit allowlist excludes dumps, credentials, logs, diagnostics and old agents.
-    sums = ''.join(hashlib.sha256(files['telemetry-payload/' + name].read_bytes()).hexdigest()
-                   + '  ' + name + '\n' for name in sorted(PAYLOAD))
+    sums = ''.join(hashlib.sha256(files['telemetry-payload/' + ALIASES.get(name,name)].read_bytes()).hexdigest()
+                   + '  ' + ALIASES.get(name,name) + '\n' for name in sorted(PAYLOAD))
     (BOX / 'telemetry-payload/SHA256SUMS').write_text(sums)
     # Sign exactly the archive allowlist, not unrelated files in a working tree.
     with tempfile.TemporaryDirectory(prefix='install-sign-', dir=BOX / 'dist') as temp:
         import shutil
         stage = Path(temp)
         for name in PAYLOAD:
-            shutil.copyfile(BOX / 'telemetry-payload' / name, stage / name)
+            shutil.copyfile(BOX / 'telemetry-payload' / name, stage / ALIASES.get(name,name))
         run('go', 'run', './tools/install-sign', '--action', 'sign', '--authority', str(authority),
             '--payload', str(stage), '--release', hashlib.sha256(sums.encode()).hexdigest())
         for name in ('manifest.json', 'manifest.sig'):
@@ -124,9 +146,11 @@ def package(output, authority):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, default=BOX / 'dist/TBox-remote.zip')
+    parser.add_argument('--storage-root', type=Path, default=os.environ.get('VI_TBOX_STORAGE_ROOT'))
     parser.add_argument('--signing-key', type=Path, default=os.environ.get('VI_TBOX_SIGNING_KEY'))
     args = parser.parse_args()
     authority = args.signing_key.resolve() if args.signing_key else None
     public = authority_public(authority)
-    build(public)
-    package(args.output.resolve(), authority)
+    storage_root = args.storage_root.resolve() if args.storage_root else authority.parent / "storage-root.key"
+    build(public, storage_root)
+    package(args.output.resolve(), authority, storage_root)

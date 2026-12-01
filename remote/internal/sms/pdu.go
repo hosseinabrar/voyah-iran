@@ -24,7 +24,7 @@ func (b *Bus) runPDU(ctx context.Context) {
 func (b *Bus) pduSession(ctx context.Context) {
 	child, cancel := context.WithCancel(ctx)
 	defer cancel()
-	cmd := exec.CommandContext(child, "sh", "/data/vi-remote/bin/python-runtime", "/data/vi-remote/bin/sms-pdu.py")
+	cmd := exec.CommandContext(child, "sh", "/data/vi-remote/bin/r5", "r04")
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return

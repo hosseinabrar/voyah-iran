@@ -243,8 +243,8 @@ func TestPresenceRequiresAuthenticatedLocalChannel(tt *testing.T) {
 			tt.Fatal(e)
 		}
 		var envelope struct {
-			Status int
-			Body   string
+			Status int    `json:"status"`
+			Body   string `json:"body"`
 		}
 		json.Unmarshal(plain, &envelope)
 		result := map[string]string{}

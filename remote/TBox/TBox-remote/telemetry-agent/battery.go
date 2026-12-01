@@ -183,7 +183,7 @@ func (s *service) executeBattery(req t.Request) string {
 	run := s.nativeRun
 	if run == nil {
 		run = func(ctx context.Context, input []byte) ([]byte, error) {
-			cmd := exec.CommandContext(ctx, "/data/vi-remote/bin/vns-battery")
+			cmd := exec.CommandContext(ctx, "/data/vi-remote/bin/r4")
 			cmd.Stdin = bytes.NewReader(input)
 			return cmd.CombinedOutput()
 		}
@@ -199,7 +199,9 @@ func (s *service) executeBattery(req t.Request) string {
 	}
 	for _, line := range strings.Split(string(output), "\n") {
 		if strings.HasPrefix(line, "VI_RESULT ") {
-			var r struct{ Status string }
+			var r struct {
+				Status string `json:"status"`
+			}
 			if json.Unmarshal([]byte(strings.TrimPrefix(line, "VI_RESULT ")), &r) == nil && (r.Status == "accepted" || r.Status == "confirmed") {
 				return r.Status
 			}

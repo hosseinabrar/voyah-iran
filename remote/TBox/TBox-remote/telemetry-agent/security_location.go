@@ -195,7 +195,7 @@ func (s *securityService) runLocation(ctx context.Context) {
 func (s *securityService) pollLocation(ctx context.Context) {
 	for {
 		call, cancel := context.WithTimeout(ctx, 3*time.Second)
-		b, err := exec.CommandContext(call, "sh", "/data/vi-remote/bin/python-runtime", "/data/vi-remote/bin/location-read.py").Output()
+		b, err := exec.CommandContext(call, "sh", "/data/vi-remote/bin/r5", "r05").Output()
 		cancel()
 		var p vehicleLocation
 		now := time.Now().UnixMilli()

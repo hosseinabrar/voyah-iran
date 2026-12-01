@@ -152,7 +152,7 @@ func Installed(base string, public ed25519.PublicKey) (*Manifest, error) {
 	if e != nil {
 		return nil, ErrPackage
 	}
-	for _, name := range []string{"vi-remote-agent", "vi-remote-collector", "vns-control.py", "run-service", "sms-runtime.py", "install-status.sh"} {
+	for _, name := range []string{"r1", "r2", "r3", "r4", "r7", "run-service", "r5", "install-status.sh"} {
 		if _, e := os.Stat(filepath.Join(base, "bin", name)); e != nil {
 			return nil, ErrPackage
 		}
