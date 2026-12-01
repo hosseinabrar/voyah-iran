@@ -1,9 +1,9 @@
 package telemetry
 
 import (
+	"crypto/cipher"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -53,16 +53,26 @@ type State struct {
 	Seen         map[string]int64 `json:"seen"`
 }
 type Store struct {
+	seal  cipher.AEAD
 	Mu    sync.Mutex
 	State State
 	Path  string
 }
 
 func Load(path string) (*Store, error) {
-	s := &Store{Path: path}
-	b, e := os.ReadFile(path)
+	return load(path, nil)
+}
+func load(path string, seal cipher.AEAD) (*Store, error) {
+	s := &Store{Path: path, seal: seal}
+	var b []byte
+	var e error
+	if seal != nil {
+		b, e = privateRead(path)
+	} else {
+		b, e = os.ReadFile(path)
+	}
 	if e == nil {
-		e = json.Unmarshal(b, &s.State)
+		e = s.decode(b, &s.State)
 		if e != nil {
 			return nil, e
 		}
@@ -92,7 +102,7 @@ func (s *Store) Save() (err error) {
 		if err != nil {
 			if b, e := os.ReadFile(s.Path); e == nil {
 				var saved State
-				if json.Unmarshal(b, &saved) == nil {
+				if s.decode(b, &saved) == nil {
 					s.State = saved
 				}
 			}
@@ -102,11 +112,14 @@ func (s *Store) Save() (err error) {
 	if e := os.MkdirAll(filepath.Dir(s.Path), 0700); e != nil {
 		return e
 	}
-	b, e := json.Marshal(s.State)
+	b, e := s.encode()
 	if e != nil {
 		return e
 	}
-	f, e := os.OpenFile(s.Path+".new", os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
+	f, e := os.CreateTemp(filepath.Dir(s.Path), ".w-*")
+	if e == nil {
+		defer os.Remove(f.Name())
+	}
 	if e != nil {
 		return e
 	}
@@ -121,7 +134,7 @@ func (s *Store) Save() (err error) {
 	if e != nil {
 		return e
 	}
-	if e = os.Rename(s.Path+".new", s.Path); e != nil {
+	if e = os.Rename(f.Name(), s.Path); e != nil {
 		return e
 	}
 	d, e := os.Open(filepath.Dir(s.Path))
