@@ -1507,3 +1507,22 @@ Local verification: Go presence/version, signature/tamper and installed-helper
 checks; Python slot-selection and replacement checks; real Java plain/sealed asset
 round-trip and corruption rejection; Android policy tests and native popup renders.
 Artifacts: ../work/tbox-install-render-20261130 relative to repository root's parent.
+
+Security discussion paused by owner — 2026-12-01
+Threat model: attacker already has OEM-provided root on HU/TBox. Target is to make
+abusing VI Remote less convenient than using factory APIs independently. Existing
+local 0600 state/keys, self-checks and installer credentials are not a root boundary.
+Protection increases analysis cost, not proof of an uncompromised endpoint.
+Discussion only, NOT approved for implementation in this task:
+1. Server-issued signed per-vehicle/per-phone expiring grants, independently
+   enforced by relay; issuing token on server alone does not solve key theft.
+2. Phone-only private signing key for commands; vehicle holds verification key,
+   so copying vehicle state does not clone phone command authority.
+3. Independent owner approval for pairing/renewal/recovery and ownership transfer;
+   avoid trusting a compromised HU's assertion as the sole authority.
+4. Reduce reusable plaintext command helpers/diagnostics in customer bundles and
+   harden final app builds; assess hardware key backing rather than assuming it.
+5. Root-access comparative abuse assessment on final artifacts; no day-count or
+   blanket "more secure than OEM" claim without evidence.
+The authorized change now is only SMS-bound relay access plus a 60-second pairing
+exception, documented in SMS.txt. Do not silently resume the larger redesign.
