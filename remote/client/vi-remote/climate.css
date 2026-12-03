@@ -47,7 +47,7 @@ svg.climate-time-icon{fill:none;stroke:#f3f6fa;stroke-width:1.8;stroke-linecap:r
 .climate-time-value .climate-countdown{display:block;width:max-content;min-width:0;height:calc(32 * var(--card-unit));margin:0;padding:0;text-align:left;font:700 var(--time-font)/calc(32 * var(--card-unit)) Numbers,Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:0;direction:ltr}
 .climate-time-value .climate-countdown{width:max-content;min-width:0}
 #climateStartCountdown{color:#f5c469}
-#climatePanel button{touch-action:manipulation;transition:background .2s,color .2s,opacity .2s}
+#climatePanel button{touch-action:manipulation;transition:background .2s,opacity .2s}
 /* Pending commands use the global feedback banner, never a per-button outline.
    Keep aria-busy for accessibility and keyboard focus in interaction.css. */
 

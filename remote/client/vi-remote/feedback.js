@@ -11,11 +11,10 @@ function slide(hide=false){
 }
 function draw(state){
  if(!root){root=document.createElement('aside');root.id='commandFeedback';root.hidden=true;if('showPopover'in root)root.setAttribute('popover','manual');root.setAttribute('role','status');root.setAttribute('aria-live','polite');icon=document.createElement('img');icon.alt='';copy=document.createElement('span');root.append(icon,copy);document.body.append(root)}
- const entering=root.hidden,changed=root.dataset.state!==state;
+ const entering=root.hidden;
  clearTimeout(timer);motion?.cancel();root.hidden=false;if(root.showPopover&&!root.matches(':popover-open'))root.showPopover();root.dataset.state=state;icon.src=`assets/feedback/${state}.png`;
  copy.textContent=labels[state];root.setAttribute('aria-label',labels[state]);
  if(entering)slide();
- else if(changed)copy.animate([{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'translateY(0)'}],{duration:duration(140),easing:'ease-out'});
  if(state!=='pending')timer=setTimeout(()=>slide(true),3500);
 }
 export const commandFeedback={

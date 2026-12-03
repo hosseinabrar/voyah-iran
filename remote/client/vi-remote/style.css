@@ -127,10 +127,8 @@
 #vehicle header .connection .dot{flex:0 0 9px;width:9px;height:9px;margin:0}
 #vehicle .stale{transition:filter .3s,opacity .3s}
 .bar>div{transition:width .3s ease}
-#lock,#power,.warning,.port-caption{transition:color .26s ease}
 .dot{transition:background-color .26s ease}
 
-#batteryChargeState,#batteryEta{transition:color .26s ease}
 
 .bottom-tabs [data-page="battery"]:not(.selected) img{filter:brightness(0) invert(1)}
 
