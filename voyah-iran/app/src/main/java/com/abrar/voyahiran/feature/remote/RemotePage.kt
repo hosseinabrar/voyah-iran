@@ -26,8 +26,8 @@ class RemotePage(private val activity: ComponentActivity, private val root: Line
     private fun text(value: String) = TextView(activity).apply { text=value; textSize=24f; setPadding(20,20,20,20) }
     private suspend fun refresh() {
         if (!allowed) { showWelcome(false); return }
-        // Keep the current composition while loading; avoid a blank/title-only flash.
-        if (root.childCount == 0) root.addView(text("ریموت کنترل"))
+        // Cover the entire asynchronous installation/state lookup with the map loader.
+        RemoteMotion.replace(root, remoteLoadingView(activity))
         try {
             if (!installationReady()) return
             val state=JSONObject(request(JSONObject().put("action","notice-state")))
@@ -35,9 +35,9 @@ class RemotePage(private val activity: ComponentActivity, private val root: Line
             if (!allowed) { showWelcome(false); return }
             if (devices.length() == 0) { showWelcome(true); return }
             RemoteMotion.replace(root,RemoteDevicesView(activity,devices,
-                onAdd={ index -> if(allowed) addPhone("گوشی ${index+1}") },
-                onEdit={ device -> if(allowed) edit(device) },
-                onDelete={ device -> if(allowed) confirmDelete(device) },
+                onAdd={ index -> if(allowed) withVehicleKey { addPhone("گوشی ${index+1}") } },
+                onEdit={ device -> if(allowed) withVehicleKey { edit(device) } },
+                onDelete={ device -> if(allowed) withVehicleKey { confirmDelete(device) } },
                 onRenew={device -> if(allowed) renew(device)},
                 nowSeconds=state.getLong("now")
             ))
@@ -58,10 +58,10 @@ class RemotePage(private val activity: ComponentActivity, private val root: Line
         } else showInstallDialog(true)
         return false
     }
-    private fun showInstallDialog(update:Boolean,progress:Int?=null,complete:Boolean=false,error:String?=null) {
+    private fun showInstallDialog(update:Boolean,progress:Int?=null,complete:Boolean=false,error:String?=null,stage:TBoxInstallStage=TBoxInstallStage.CONNECTING) {
         val existing=qrDialog?.takeIf {it.isShowing}
         val dialog=existing ?: android.app.Dialog(activity)
-        val panel=RemoteInstallView(activity,update,progress,complete,error,onStart={
+        val panel=RemoteInstallView(activity,update,progress,complete,error,stage=stage,onStart={
             dialog.dismiss()
             if(complete) open() else if(allowed) {TBoxInstallJob.start(activity);watchInstallation(update)}
         },onCancel={dialog.dismiss();onExit()})
@@ -71,7 +71,14 @@ class RemotePage(private val activity: ComponentActivity, private val root: Line
         dialog.setOnCancelListener {onExit()}
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         dialog.window?.setWindowAnimations(com.abrar.voyahiran.R.style.RemoteDialogMotion)
-        if(existing==null) dialog.show();dialog.window?.setLayout((activity.resources.displayMetrics.widthPixels*0.58f).toInt(),-2)
+        if(existing==null) dialog.show()
+        val visibleBounds=android.graphics.Rect().also {root.getWindowVisibleDisplayFrame(it)}
+        val availableWidth=minOf(root.rootView.width.takeIf {it>0} ?: visibleBounds.width(),visibleBounds.width())
+        val availableHeight=minOf(root.rootView.height.takeIf {it>0} ?: visibleBounds.height(),visibleBounds.height())
+        val designHeight=if(progress!=null && !complete && error==null)340f else 310f
+        val scale=minOf(availableWidth*0.58f/570f,availableHeight*0.84f/designHeight)
+        dialog.window?.decorView?.setPadding(0,0,0,0)
+        dialog.window?.setLayout((570f*scale).toInt(),(designHeight*scale).toInt())
         qrDialog=dialog
     }
     private fun watchInstallation(update:Boolean) {
@@ -81,14 +88,14 @@ class RemotePage(private val activity: ComponentActivity, private val root: Line
             TBoxInstallJob.state.collect { state ->
                 if(visible && state!=displayed) {
                     displayed=state
-                    showInstallDialog(update,if(state.running)state.progress else null,state.complete,state.error)
+                    showInstallDialog(update,if(state.running)state.progress else null,state.complete,state.error,state.stage)
                 }
             }
         }
     }
     private suspend fun showWelcome(hasAccess: Boolean) {
         val welcome = RemoteEmptyView(activity, hasAccess) {
-            if (allowed) addPhone("گوشی ۱")
+            if (allowed) withVehicleKey { addPhone("گوشی ۱") }
         }
         welcome.loadArtwork()
         RemoteMotion.replace(root,welcome)
@@ -153,8 +160,7 @@ class RemotePage(private val activity: ComponentActivity, private val root: Line
                     submit.isEnabled=false
                     job?.cancel();job=activity.lifecycleScope.launch {
                         try {
-                            if(value!=device.getString("name") && allowed) request(JSONObject().put("action","rename").put("id",device.getString("id")).put("name",value))
-                            if(allowed) request(JSONObject().put("action","wake-numbers").put("id",device.getString("id")).put("wakeNumbers",numbers))
+                            if(allowed) request(JSONObject().put("action","edit").put("id",device.getString("id")).put("name",value).put("wakeNumbers",numbers))
                             refresh()
                         } catch(e:CancellationException) { throw e }
                         catch(e:Exception) { error(e);submit.isEnabled=true }
@@ -229,7 +235,17 @@ class RemotePage(private val activity: ComponentActivity, private val root: Line
         page.place(page.label(name),380f,477f,950f,55f,40f)
         page.place(page.button("تمام") { open() },563f,583f,584f,95f,44f)
     }
+    private fun withVehicleKey(action:()->Unit) {
+        activity.lifecycleScope.launch {
+            try {
+                request(JSONObject().put("action","management-check"))
+                if(visible && allowed) action()
+            } catch(e:CancellationException) {throw e}
+            catch(e:Exception) {error(e)}
+        }
+    }
     private fun connectionError(e:Exception,cancel:()->Unit={},retry:()->Unit) {
+        if(e is RemoteKeyRequiredException) {qrDialog=RemoteKeyRequiredView.show(activity);return}
         com.abrar.voyahiran.core.logging.AppLog.error("Remote","Remote operation failed",e)
         val page=RemoteFlowView(activity,"ریموت کنترل")
         qrDialog=page.modal("ارتباط برقرار نشد","ارتباط با تی‌باکس برقرار نشد. دوباره تلاش کنید.","⚠","تلاش دوباره",onCancel=cancel,onConfirm=retry)
@@ -260,5 +276,5 @@ class RemotePage(private val activity: ComponentActivity, private val root: Line
             }
         })
     }
-    private fun error(e: Exception) { com.abrar.voyahiran.core.logging.AppLog.error("Remote","Remote operation failed",e); Toast.makeText(activity,"ارتباط با خودرو برقرار نشد؛ دوباره تلاش کنید.",Toast.LENGTH_LONG).show() }
+    private fun error(e: Exception) { if(e is RemoteKeyRequiredException) {qrDialog=RemoteKeyRequiredView.show(activity);return}; com.abrar.voyahiran.core.logging.AppLog.error("Remote","Remote operation failed",e); Toast.makeText(activity,"ارتباط با خودرو برقرار نشد؛ دوباره تلاش کنید.",Toast.LENGTH_LONG).show() }
 }
