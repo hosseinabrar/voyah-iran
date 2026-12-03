@@ -1,0 +1,109 @@
+{
+  "package": {
+    "file": "H97C3630812BP_2.2.2_12345.bin",
+    "size": 162314713,
+    "sha256": "544c44d7a13040613b058558a41e9f32cebf55d47e4bdb76d11989b615d28338",
+    "designation": "Official C 2.2.2 \u2014 user supplied; authenticity not independently verified",
+    "received": "2026-11-28"
+  },
+  "mcu": [
+    {
+      "file": "UartBT-10000000.bin",
+      "address": "0x10000000",
+      "size": 9269,
+      "sha256": "759b0c101a4544585541b91e8c76377853ffc99721c4f99ca93e28fad3f891e3"
+    },
+    {
+      "file": "App-10020000.bin",
+      "address": "0x10020000",
+      "size": 356562,
+      "sha256": "824f05a186339a1956430dd7ec6786ff9386fa540316d78b72ab0c72112c46cf"
+    }
+  ],
+  "mpu": [
+    {
+      "partition": "hsm_os",
+      "file": "hsm_os.img",
+      "size": 114064,
+      "sha256": "5de1315acf0dfa6ef1478629fbb8d9469646cbc9fa656a549d89e66997d52bad"
+    },
+    {
+      "partition": "bl2",
+      "file": "bl2.img",
+      "size": 281200,
+      "sha256": "ebdcca0ead53bca352e2f10a1ea6886c853ed77417bf2a87263572b475a987e1"
+    },
+    {
+      "partition": "tee",
+      "file": "tee.img",
+      "size": 464554,
+      "sha256": "4dd19b428a011cfe52fb1064bcbb081f377082bbaf880ebd59d7ceb675cf3799"
+    },
+    {
+      "partition": "bl33",
+      "file": "bl33.img",
+      "size": 300562,
+      "sha256": "86c0c5dbfa0d3befd22f0c41b3b6cfe5b391cde6aeb69e1b1ae15a7a26a8d3fe"
+    },
+    {
+      "partition": "spm",
+      "file": "spmfw.img",
+      "size": 11062,
+      "sha256": "0fa461c2d43ab67f1773e4c8d669feb8712ab0d1201630323b18d90ec69dc70e"
+    },
+    {
+      "partition": "mcupm",
+      "file": "mcupm.img",
+      "size": 399600,
+      "sha256": "4293e9b49bd064d148d34efe0782eed6efbab664526df696ff5ff8453a2da3e9"
+    },
+    {
+      "partition": "sspm",
+      "file": "sspm.img",
+      "size": 382944,
+      "sha256": "25edfbeeb5bb3670968b979290324960db9d02beda0be9ba0e732a4ec7994548"
+    },
+    {
+      "partition": "dpm",
+      "file": "dpm.img",
+      "size": 141826,
+      "sha256": "aca4a80304a5a1ef9aa803a6a408aec181f8a39cd2214bdfbfc6fa94a2327c0f"
+    },
+    {
+      "partition": "md1img",
+      "file": "md1img.img",
+      "size": 34627584,
+      "sha256": "07b79cd97b4d079f06e75481041f04a6473a36e8abfb718c6da5537af2f4e1e1"
+    },
+    {
+      "partition": "md1dsp",
+      "file": "md1dsp.img",
+      "size": 5951488,
+      "sha256": "964beaedf469568dacd98ed4eebff8c57c07a285f76cee2c2db9fca6fc26c098"
+    },
+    {
+      "partition": "medmcu",
+      "file": "medmcu.img",
+      "size": 123202,
+      "sha256": "82e7818d79b92f17c0dbbf1bed9d0625c61ef9263601749e8076e93c940821d0"
+    },
+    {
+      "partition": "boot",
+      "file": "boot.img",
+      "size": 13258302,
+      "sha256": "16d8fdf56fea6fd8a51940df54882a9ac5ffe8a64ae6aa7d4d4ba86c22e565c3"
+    },
+    {
+      "partition": "system",
+      "file": "system.img",
+      "size": 55836672,
+      "sha256": "d0f453a7e31ba5f70ba7779707b2c2ff80d898b6e2b3821b8d6da43683725035"
+    },
+    {
+      "partition": "appfwk",
+      "file": "appfwk.ubi",
+      "size": 80216064,
+      "sha256": "248cd92354898644ba9d2004083f9b42ae86f8a86a54472b0486afd1898f029a"
+    }
+  ]
+}

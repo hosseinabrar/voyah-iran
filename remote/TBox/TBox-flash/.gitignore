@@ -1,0 +1,12 @@
+firmware/*.bin
+firmware/images/
+tools/
+runs/
+backups/
+.cache/
+__pycache__/
+*.pyc
+
+# Operator-entered VIN folders contain private vehicle identity and logs.
+/?????????????????/
+/release/
