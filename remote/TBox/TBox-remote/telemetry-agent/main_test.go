@@ -57,6 +57,7 @@ func TestPairHandshakeAndHeadunitManagement(test *testing.T) {
 	s, _ := t.Load(filepath.Join(test.TempDir(), "state.json"))
 	svc := service{store: s, headunit: "172.16.104.40", relay: "https://remote.voyah-iran.ir"}
 	writeManagementKey(test, &svc, true, time.Now())
+	signing := pairingFixture(test, &svc)
 	local := func(body string, host string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest("POST", "/local", strings.NewReader(body))
 		req.RemoteAddr = host + ":1234"
@@ -83,7 +84,7 @@ func TestPairHandshakeAndHeadunitManagement(test *testing.T) {
 	phone, _ := t.GenerateKey()
 	key, _ := t.Encoding.DecodeString(qr.Secret)
 	envelope := t.Envelope{Vehicle: qr.Vehicle, Device: qr.Invitation, ID: t.Random()}
-	request, _ := t.Seal(key, envelope, "request", map[string]any{"id": envelope.ID, "sentAt": time.Now().UnixMilli(), "public": t.Encoding.EncodeToString(phone.PublicKey().Bytes())})
+	request, _ := t.Seal(key, envelope, "request", map[string]any{"id": envelope.ID, "sentAt": time.Now().UnixMilli(), "public": t.Encoding.EncodeToString(phone.PublicKey().Bytes()), "grant": testPairGrant(test, &svc, signing, s.State.Invitations[0], t.Encoding.EncodeToString(phone.PublicKey().Bytes()))})
 	reply, err := svc.handle(request)
 	if err != nil {
 		test.Fatal(err)

@@ -41,16 +41,18 @@ type Presence struct {
 	Suspended      bool   `json:"suspended,omitempty"`
 }
 type State struct {
-	Presence     Presence         `json:"presence"`
-	RelayToken   string           `json:"relayToken"`
-	Vehicle      string           `json:"vehicle"`
-	Private      string           `json:"private"`
-	Public       string           `json:"public"`
-	RemoteAccess bool             `json:"remoteAccess"`
-	Expires      int64            `json:"expires"`
-	Devices      []Device         `json:"devices"`
-	Invitations  []Invitation     `json:"invitations"`
-	Seen         map[string]int64 `json:"seen"`
+	VIN               string           `json:"vin,omitempty"`
+	SubscriptionToken string           `json:"subscriptionToken,omitempty"`
+	Presence          Presence         `json:"presence"`
+	RelayToken        string           `json:"relayToken"`
+	Vehicle           string           `json:"vehicle"`
+	Private           string           `json:"private"`
+	Public            string           `json:"public"`
+	RemoteAccess      bool             `json:"remoteAccess"`
+	Expires           int64            `json:"expires"`
+	Devices           []Device         `json:"devices"`
+	Invitations       []Invitation     `json:"invitations"`
+	Seen              map[string]int64 `json:"seen"`
 }
 type Store struct {
 	seal  cipher.AEAD

@@ -178,7 +178,8 @@ class SubscriptionManager(private val app: VoyahIranApplication) {
         try {
             withContext(Dispatchers.IO) {
                 com.abrar.voyahiran.feature.remote.RemoteApi.call(org.json.JSONObject()
-                    .put("action","entitlement").put("remoteAccess",value.first).put("expires",value.second))
+                    .put("action","entitlement").put("remoteAccess",value.first).put("expires",value.second)
+                    .put("subscriptionToken",if(value.first) repository.remotePairingToken() else ""))
             }
         } catch(e: CancellationException) { throw e }
         catch(e: Exception) { AppLog.info("Remote","Entitlement sync pending: ${e.javaClass.simpleName}") }

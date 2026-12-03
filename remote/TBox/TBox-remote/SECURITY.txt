@@ -2016,3 +2016,16 @@ frames between changed samples; unchanged samples do not restart animation or
 request layout. Animator is cancelled on detach. Server remains authoritative
 for visibility duration/closure. Centered drain and baked artwork unchanged.
 Native notice render/symmetry tests pass.
+
+Vehicle pairing password (2026-12-03, release 1.0.13/code 14)
+New pairing requires a server-signed VI-PAIR-GRANT1 proof, verified in the agent
+before the existing atomic invitation consumption. The proof binds VIN, route,
+invitation, TBox public key, phone public key and original invitation deadline.
+No flag/environment fallback disables proof verification. The server persists
+per-VIN failed-attempt cooldowns; Argon2id verification concurrency is bounded.
+RSA-OAEP recovery ciphertext is stored alongside an independent Argon2id hash.
+Only the owner recovery PUBLIC key is deployed; private recovery material is
+outside the repository and must never enter APK, USB payload, server or logs.
+Existing paired devices are not revoked by this change. Subscription credentials
+and pairing proof do not establish hardware attestation against a root attacker;
+this protects normal pairing access, not an attacker who patches the agent itself.

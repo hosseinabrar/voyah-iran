@@ -92,6 +92,7 @@ func TestAmbiguousSMSNumberAndRevocation(test *testing.T) {
 }
 func TestPairingExceptionIsOneMinuteAndNotDeviceAccess(test *testing.T) {
 	s := sessionFixture(test)
+	signing := pairingFixture(test, s)
 	writeManagementKey(test, s, true, time.Now())
 	inv, e := s.store.InviteWithNumbers("three", []string{"09121234569"}, time.Now())
 	if e != nil {
@@ -106,7 +107,7 @@ func TestPairingExceptionIsOneMinuteAndNotDeviceAccess(test *testing.T) {
 	phone, _ := t.GenerateKey()
 	key, _ := t.Encoding.DecodeString(inv.Secret)
 	q := t.Envelope{Vehicle: s.store.State.Vehicle, Device: inv.ID, ID: t.Random()}
-	q, _ = t.Seal(key, q, "request", map[string]any{"id": q.ID, "sentAt": time.Now().UnixMilli(), "public": t.Encoding.EncodeToString(phone.PublicKey().Bytes())})
+	q, _ = t.Seal(key, q, "request", map[string]any{"id": q.ID, "sentAt": time.Now().UnixMilli(), "public": t.Encoding.EncodeToString(phone.PublicKey().Bytes()), "grant": testPairGrant(test, s, signing, inv, t.Encoding.EncodeToString(phone.PublicKey().Bytes()))})
 	if _, e := s.handle(q); e != nil {
 		test.Fatal(e)
 	}

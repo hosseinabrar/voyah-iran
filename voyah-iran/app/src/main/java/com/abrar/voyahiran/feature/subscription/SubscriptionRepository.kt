@@ -23,6 +23,7 @@ class SubscriptionRepository(private val context: Context) {
     fun cached(vin: String): SubscriptionGrant? = runCatching {
         verifier.verify(prefs.getString("token", null) ?: return null, vin)
     }.getOrNull()
+    fun remotePairingToken(): String = prefs.getString("token", "") ?: ""
     fun blocked() = prefs.getBoolean("blocked", false)
     fun now(): Long = SubscriptionClock.now(prefs.getLong("issued",0),prefs.getLong("wall",0),prefs.getLong("elapsed",0),prefs.getInt("boot",-2),prefs.getLong("floor",0),System.currentTimeMillis(),SystemClock.elapsedRealtime(),boot())
     fun checkpoint() { if(prefs.contains("token")) prefs.edit().putLong("floor", now()).apply() }

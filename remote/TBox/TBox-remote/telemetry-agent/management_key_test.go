@@ -53,6 +53,7 @@ func TestManagementWithoutKeyTelemetry(test *testing.T) {
 }
 func TestPairingWithoutKeyPresenceTelemetry(test *testing.T) {
 	s := sessionFixture(test)
+	signing := pairingFixture(test, s)
 	now := time.Now()
 	inv, err := s.store.InviteWithNumbers("three", []string{"09121111111"}, now)
 	if err != nil {
@@ -62,7 +63,7 @@ func TestPairingWithoutKeyPresenceTelemetry(test *testing.T) {
 	key, _ := t.Encoding.DecodeString(inv.Secret)
 	pair := func() string {
 		q := t.Envelope{Vehicle: s.store.State.Vehicle, Device: inv.ID, ID: t.Random()}
-		q, _ = t.Seal(key, q, "request", map[string]any{"id": q.ID, "sentAt": time.Now().UnixMilli(), "public": t.Encoding.EncodeToString(phone.PublicKey().Bytes())})
+		q, _ = t.Seal(key, q, "request", map[string]any{"id": q.ID, "sentAt": time.Now().UnixMilli(), "public": t.Encoding.EncodeToString(phone.PublicKey().Bytes()), "grant": testPairGrant(test, s, signing, inv, t.Encoding.EncodeToString(phone.PublicKey().Bytes()))})
 		out, err := s.handle(q)
 		if err != nil {
 			test.Fatal(err)

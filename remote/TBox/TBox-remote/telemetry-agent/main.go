@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/rsa"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -18,12 +19,14 @@ import (
 	"syscall"
 	"time"
 	"voyah/remote/internal/hardening"
+	"voyah/remote/internal/pairing"
 	"voyah/remote/internal/release"
 	"voyah/remote/internal/sms"
 	t "voyah/remote/internal/telemetry"
 )
 
 type service struct {
+	pairingAuthority              *rsa.PublicKey
 	localChannel                  *localChannel
 	presenceGuard                 bool
 	integrityGuard                bool
@@ -78,6 +81,7 @@ func (s *service) handle(q t.Envelope) (t.Envelope, error) {
 			var req struct {
 				ID       string `json:"id"`
 				Public   string `json:"public"`
+				Grant    string `json:"grant"`
 				Platform string `json:"platform"`
 				SentAt   int64  `json:"sentAt"`
 			}
@@ -86,6 +90,9 @@ func (s *service) handle(q t.Envelope) (t.Envelope, error) {
 			}
 			if req.ID != q.ID || abs(now.UnixMilli()-req.SentAt) > 15000 {
 				return q, fmt.Errorf("expired")
+			}
+			if e := pairing.Verify(s.pairAuthority(), req.Grant, "VI-PAIR-GRANT1", pairing.Claims{VIN: st.VIN, Vehicle: st.Vehicle, Invitation: i.ID, TBoxPublic: st.Public, PhonePublic: req.Public, Expires: i.Expires}, now); e != nil {
+				return t.Seal(key, q, "reply", map[string]string{"status": "pairing_authorization_required", "id": q.ID})
 			}
 			d, e := s.store.PairWithPlatform(i.ID, i.Secret, req.Public, req.Platform, now)
 			if e != nil {
@@ -190,18 +197,19 @@ func (s *service) local(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Action         string   `json:"action"`
-		Name           string   `json:"name"`
-		ID             string   `json:"id"`
-		Challenge      string   `json:"challenge"`
-		Digest         string   `json:"digest"`
-		PublicKey      string   `json:"publicKey"`
-		Signature      string   `json:"signature"`
-		Visible        bool     `json:"visible"`
-		WakeNumbers    []string `json:"wakeNumbers"`
-		RemoteAccess   bool     `json:"remoteAccess"`
-		Expires        int64    `json:"expires"`
-		MinimumVersion int      `json:"minimumVersion"`
+		Action            string   `json:"action"`
+		SubscriptionToken string   `json:"subscriptionToken"`
+		Name              string   `json:"name"`
+		ID                string   `json:"id"`
+		Challenge         string   `json:"challenge"`
+		Digest            string   `json:"digest"`
+		PublicKey         string   `json:"publicKey"`
+		Signature         string   `json:"signature"`
+		Visible           bool     `json:"visible"`
+		WakeNumbers       []string `json:"wakeNumbers"`
+		RemoteAccess      bool     `json:"remoteAccess"`
+		Expires           int64    `json:"expires"`
+		MinimumVersion    int      `json:"minimumVersion"`
 	}
 	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&req) != nil {
 		http.Error(w, "bad request", 400)
@@ -249,6 +257,16 @@ func (s *service) local(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Action == "entitlement" {
+		if req.SubscriptionToken != "" {
+			vin, e := pairing.Subscription(s.pairAuthority(), req.SubscriptionToken, time.Now())
+			if e != nil || (st.VIN != "" && st.VIN != vin) {
+				http.Error(w, "vehicle_identity_mismatch", 403)
+				return
+			}
+			st.VIN = vin
+			st.SubscriptionToken = req.SubscriptionToken
+		}
+
 		st.RemoteAccess = req.RemoteAccess
 		if !req.RemoteAccess {
 			s.security.revoke("")
@@ -353,7 +371,13 @@ func (s *service) local(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, e.Error(), 409)
 			return
 		}
-		json.NewEncoder(w).Encode(map[string]any{"v": 2, "vehicle": st.Vehicle, "invitation": i.ID, "secret": i.Secret, "public": st.Public, "expires": i.Expires, "validForSeconds": 60, "relay": s.relay})
+		_, err := s.pairingTicket(i)
+		if err != nil {
+			_ = s.store.CancelInvite(i.ID)
+			http.Error(w, "pairing_authority_unavailable", 503)
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]any{"v": 3, "vin": st.VIN, "vehicle": st.Vehicle, "invitation": i.ID, "secret": i.Secret, "public": st.Public, "expires": i.Expires, "validForSeconds": 60, "relay": s.relay})
 	case "cancel-invite":
 		if err := s.store.CancelInvite(req.ID); err != nil {
 			http.Error(w, "save failed", 500)
