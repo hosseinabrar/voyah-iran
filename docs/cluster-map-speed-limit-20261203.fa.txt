@@ -1,0 +1,131 @@
+بررسی محدودیت سرعت نقشه در کلاستر ـ ۲۰۲۶-۱۲-۰۳
+دامنه: فقط تحلیل آفلاین؛ هیچ تغییری در محصول/رام/خودرو اعمال نشد.
+
+منابع:
+../Car Versions/voyah h97x: Android11 / H97x build659
+../Car Versions/voyah h97c: Android11 / H97c OTA7.2_0430 build35
+../Car Versions/voyah h97a: Android9 / H97a OTA_1010 build9
+«ای» در درخواست با آرشیو H97A تطبیق داده شد؛ آرشیو مجزای H97E یافت نشد.
+هش ورودی‌ها و خروجی تحلیل: ../work/cluster-speed-limit-20261203/sources.json و زیرپوشه‌های x/c/a.
+این نتیجه مخصوص همین آرشیوهاست؛ نام C به معنی رام رسمی MPU تی‌باکس 2.2.2 نیست.
+
+نشان:
+در نسخهٔ تحلیل‌شدهٔ 70794، smali_classes4/es0/j0$i.smali فیلد serialized
+speedLimitKmH دارد. m01/y مدل SpeedLimitEntity(index,speedLimitKmH) است؛ b() مقدار
+کیلومتر بر ساعت را می‌دهد. i71/f مدل SpeedLimitState(speedLimit,state) است؛ a()
+مقدار و b() وضعیت را می‌دهد؛ g71/a.b(float,Integer) آن را از محدودیت و سرعت
+می‌سازد و f71/c مصرف‌کنندهٔ UI آن است. این مسیر OCR نیست و سرعت فعلی GPS
+نباید جای محدودیت جاده استفاده شود. این‌ها selectorهای نسخه70794 هستند، نه
+قرارداد عمومی همهٔ نسخه‌های نشان. برای محصول در تنظیمات امضاشدهٔ هم‌نسخه/APK
+قرار گیرند و missing/stale/unknown با پاک‌کردن نمایش مدیریت شود. فعلاً hook
+محصولی اضافه نشده و رفتار بدون مسیریابی فعال تأیید نشده است.
+
+مسیرهای بررسی‌شده در X و C:
+1) com.qinggan.canbus.CanBusManager.setVehicleState(VehicleState,int)
+ -> ICanBusService -> CanBusService$7.setVehicleState (WRITE_CANBUS enforcement)
+ -> DongfengH97CCanBusComponentImpl.setVehicleState.
+فهرست عمومی VehicleState دارای NAVI_SPEED_LIMIT (0x3e2)، TYPE (0x3e3)،
+KM(0x10d)، MILE(0x10c) و HUM_NAVI_SPEEDLIMIT_STATUS است؛ اما وجود enum اثبات
+قابلیت H97 نیست. پیاده‌سازی H97 در هر دو رام هیچ شاخهٔ NAVI_SPEED_LIMIT ندارد
+و به setVehicleState والد هم dispatch نمی‌کند. هش متن متد در دو رام یکسان:
+6f53a99addd8f26e068fb1f60a9f9c0185acc02244290099c84093a9f701f26a
+کاربردهای واقعی این enumها در همین بسته بیشتر در dongfeng_h56/h56b و BAIC
+هستند؛ نمی‌توان آن‌ها را به H97 نسبت داد.
+
+2) com.qinggan.turnbyturn.TurnByTurnInfo.updateTurnByTurnInfo(String)
+ -> bind android.intent.action.START_TURNBYTURN_SERVICE در com.qinggan.systemservice
+ -> TurnByTurnInfoService.parseTurnByTurnInfo -> notify callbacks.
+INFO_SPEEDLIMIT=2 و جدول نام speedlimit وجود دارد، ولی parser واقعی ورودی
+speedlimit را مصرف نمی‌کند. parser در X/C یکسان است:
+82ca889612ffc557ef528e18cfb94b92e610fad9b9025c24b35150a85f659832
+بنابراین فرستادن JSON با این فیلد به‌تنهایی مسیر تأییدشدهٔ تابلو نیست.
+
+3) ClusterManager/InstrumentClusterService.updateNaviInfo
+ -> VoyahInstrumentClusterInfoSync و Processor.handleNaviMsg.
+مدل TBTInfo شامل guideState/iconId/nextDistance/unit/currentRoadName/turnRoadName
+است، نه مقدار محدودیت سرعت. OVER_SPEED_VALUE تنظیم هشدار سرعت است و نباید با
+محدودیت جاده اشتباه شود. TSR_* نیز داده/تنظیم تشخیص تابلوست، نه مدرک تزریق نقشه.
+
+4) CanBusManager.setCanRawData در H97 اجازهٔ CAN دلخواه نمی‌دهد؛ فقط نگاشت‌های
+0x5f6 ->0x4d (smart energy), 0x5e5->0x1f, 0x5e6->0x24,
+0x552->0x78 و0x553->0x79 (ChargingStationInfo), 0x335->0x7a (ADCU Set)
+در متد دیده شد. ارسال مقادیر حدسی به این شناسه‌ها راه نمایش تابلو نیست.
+
+A:
+SDK و CanBusService عمومی enumهای مشابه دارند، اما آرشیو A قدیمی‌تر است،
+InstrumentClusterService هم‌نام X/C ندارد و شاخه dongfeng_h97c در CanBusService
+آن وجود ندارد. مسیر کامل اختصاصی H97A برای نوشتن تابلوی محدودیت هنوز مشخص نشده؛
+استفاده از شاخه H56/BAIC به‌صرف اسم enum مجاز نیست.
+
+جمع‌بندی فنی:
+استخراج محدودیت نشان سرنخ مشخص دارد؛ ارسال به محل تابلوی فابریک کلاستر هنوز
+در هیچ‌یک از سه آرشیو end-to-end ثابت نشده است. عدم یافتن مسیر در این APIها
+به معنی ناممکن‌بودن نیست؛ ممکن است پیاده‌سازی روسی از رندر اختصاصی کلاستر،
+پچ سرویس، یا مسیر سطح پایین دیگری استفاده کند. بدون نمونه/بسته همان قابلیت
+نباید یکی از این فرضیه‌ها را واقعی اعلام کرد.
+نمایش نشان محدودیت در محتوای تصویری خودمان روی کلاستر مسیر جداگانه‌ای است؛
+زیرساخت موجود voyah-cluster-test و بخش کلاستر محصول نقطه شروع آن است. این را
+نباید معادل تغییر تابلوی کارخانه یا پشتیبانی یکسان تمام مدل‌ها دانست.
+قدم بعد برای محل کارخانه: نمونهٔ تصویری/نام دقیق قابلیت روسی و در صورت دسترسی
+APK آن؛ سپس تطبیق producer با پروتکل کلاستر. هنگام اتصال خودرو، ابتدا تست
+نمایش ثابت/پاک‌شدن/عدم تأثیر بر cruise و ADAS، نه ارسال تصادفی CAN.
+
+تکمیل بررسی خود نقشهٔ کارخانهٔ C:
+نقشهٔ واقعی داخل system/priv-app/dueros/Dueros-h97c-signed.apk با پکیج
+com.baidu.naviauto است. خروجی decode در work/cluster-speed-limit-20261203/c-dueros.
+
+CanBusManagerController$4.run مقدار RGAssistGuideModel.getLinkOverSpeed و
+getOverSpeed را در NAVI_SPEED_LIMIT و NAVI_SPEED_LIMIT_TYPE می‌گذارد.
+اما ارسال bundle در خطوط حدود 865–1252 پشت شرط vehicleTypeId==0x8f است.
+VoyahCarFactory صریحاً 0x8f را H56BVoyahCar و 0x86 را H97CVoyahCar می‌سازد.
+شاخهٔ H97C از حدود خط1318، IVI_NAVI_MODE_STATUS، IVI_NAVI_REM_TIME،
+IVI_NAVI_REM_DISTANCE، IVI_NAVI_TRAFFIC_FLOW را ارسال می‌کند؛ مقدار محدودیت
+در این خروجی‌های شاخهٔ C دیده نشد. بنابراین این producer شاهد فعال‌بودن
+NAVI_SPEED_LIMIT در C نیست، هرچند APK مشترک کد آن را همراه دارد.
+حتی ارسال دستی bundle در سرویس H97 به ModeSettingTask و setVehicleState
+می‌رسد و مشکل نبودن شاخهٔ NAVI_SPEED_LIMIT را حل نمی‌کند.
+
+مسیر تصویری کارخانه واقعاً وجود دارد:
+FlavorCustomIntegrationManager.startInstrumentClusterActivity
+ -> InstrumentClusterManager.startActivity(Intent با
+ com.baidu.naviauto.instrument.InstrumentClusterActivity)
+ -> InstrumentViewManager -> BMAMapView2 و لایه‌های اندرویدی کلاستر.
+InstrumentClusterActivity جداگانه updateNaviInfo را نیز برای اطلاعات TBT می‌فرستد.
+این معماری از نظر داشتن محتوای اندرویدی قابل‌رندر، با مسیر تصویری موسیقی
+قابل قیاس است؛ به معنی دسترسی به تمام پیکسل‌های کلاستر یا تابلوی مستقل نیست.
+
+ClusterSpeedView و callback onGuideSpeedLimitChange(int,boolean) در APK موجودند.
+ClusterSpeedView$1 مقدار را در TextView می‌گذارد؛ منابع داده ClusterNaviDataProvider
+و ClusterCuriserDataProvider هستند. ولی با aapt dump xmltree چیدمان‌های واقعی
+cluster_layout_main، cluster_layout_navi و cluster_layout_curiser بررسی شدند:
+ClusterSpeedView در این چیدمان‌های فعال وجود ندارد. صرف وجود کلاس اثبات نمایش نیست.
+main شامل BMAMapView2 و لایه‌های container، navi شامل TBT و road name، و
+cruise شامل road name است. نمایش احتمالی علائم در رندر native خود نقشه خارج
+از نتیجهٔ این بررسی Java/XML است.
+
+نتیجهٔ دقیق: مسیر اختصاصی نمایش نقشه در کلاستر C پیدا شد؛ مسیر فعال کارخانه
+برای نوشتن محدودیت در تابلوی مستقل کلاستر از نقشهٔ C هنوز ثابت نشده است.
+منبع آن تابلو ممکن است واحد تشخیص تابلو/ADAS باشد؛ این فرضیه است و از وجود
+تابلو نمی‌توان نتیجه گرفت داده حتماً از نقشهٔ هدیونیت آمده است.
+هیچ دستور خودرو، پچ یا تغییر محصولی در این بررسی اجرا نشد.
+
+برنامهٔ توافق‌شده برای نوبت اتصال به خودرو ـ ۲۰۲۶-۱۲-۰۳:
+کاربر دریافت محدودیت از ADAS را تأیید کرد و انتظار دارد نقشه منبع دائمی و
+ADAS پشتیبان باشد. ترتیب اولویت این دو منبع در رام C هنوز از کد تأیید نشده؛
+در تست ثبت شود و به‌عنوان نتیجهٔ قطعی معماری فرض نشود.
+
+۱) ابتدا روی رام C و خودروی ثابت، مسیرهای شناسایی‌شده را جداگانه با محدودیت
+نمایشی ثابت ۵۰ کیلومتر بر ساعت بررسی کنیم. قبل از هر ارسال، مسیر و پارامتر
+باید محدودیت نمایشی نقشه باشد، نه تنظیم کروز، هشدار سرعت یا کنترل ADAS.
+ارسال تصادفی CAN جزو این برنامه نیست.
+۲) وضعیت پایه و محل نمایش را ثبت کنیم: تابلوی مستقل فابریک یا لایهٔ تصویری
+نقشه/موسیقی. پاسخ موفق API به‌تنهایی موفقیت نیست؛ عدد باید روی کلاستر دیده شود.
+۳) ابتدا مسیر دادهٔ NAVI_SPEED_LIMIT/TYPE و رفتار واقعی آن روی نسخهٔ موجود
+را بررسی کنیم؛ نبودن شاخهٔ اجرایی در آرشیو فعلی ثبت شده و دورزدن آن با فرمان
+ناشناخته مجاز نیست. مسیر تصویری کارخانه/پنل موجود جداگانه ارزیابی شود.
+۴) همراه هر تست، پاک‌کردن مقدار و برگشت به وضعیت قبلی بررسی شود. ماندگاری،
+جایگزینی احتمالی توسط ADAS و وابستگی به بازبودن نقشه/مسیریابی ثبت شوند.
+۵) تنها پس از تأیید نمایش واقعی عدد ثابت، همان مسیر موفق به دادهٔ محدودیت
+سرعت نشان متصل شود؛ مقدار، واحد، تغییر جاده و حالت ناموجود/قدیمی تطبیق داده
+شود. دادهٔ نامعتبر باید نمایش را پاک کند، نه اینکه عدد قبلی باقی بماند.
+در این مرحله فقط برنامهٔ تست ثبت شد؛ هیچ فرمان یا پچی روی خودرو اجرا نشد.
