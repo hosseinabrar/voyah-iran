@@ -12,15 +12,27 @@ try {
  foreach(var invalid in new[]{"", "abc", "L123456789012345I", "L123456789012345O", "L123456789012345Q", "L123456789012345;"}) Check(Vin.Normalize(invalid)==null,"Reject invalid VIN");
  using var key=RSA.Create(2048);
  var keyPath=Path.Combine(directory,"key.pem");File.WriteAllText(keyPath,key.ExportPkcs8PrivateKeyPem());
- var options=new SubscriptionOptions{ConnectionString=Environment.GetEnvironmentVariable("TEST_DATABASE")??"",PrivateKeyPath=keyPath};options.Validate();
+ using var recovery=RSA.Create(3072);
+ var recoveryPath=Path.Combine(directory,"recovery-public.pem");File.WriteAllText(recoveryPath,recovery.ExportSubjectPublicKeyInfoPem());
+ var options=new SubscriptionOptions{PairingRecoveryPublicKeyPath=recoveryPath,ConnectionString=Environment.GetEnvironmentVariable("TEST_DATABASE")??"",PrivateKeyPath=keyPath};options.Validate();
  var now=DateTimeOffset.Parse("2026-09-15T12:00:00Z");
  var first=RenewalPolicy.Decide(vin,null,now.ToUnixTimeSeconds(),options);
  Check(first.ExpiresAt==now.AddDays(30).ToUnixTimeSeconds(),"Policy: registration");
  Check(RenewalPolicy.Decide(vin,first.ExpiresAt,now.AddDays(27).ToUnixTimeSeconds(),options).Status=="unchanged","Policy: exactly 3 days");
  Check(RenewalPolicy.Decide(vin,first.ExpiresAt,now.AddDays(27).AddSeconds(1).ToUnixTimeSeconds(),options).ExpiresAt==first.ExpiresAt+30*86400,"Policy: below 3 days");
  Check(RenewalPolicy.Decide(vin,first.ExpiresAt,now.AddDays(90).ToUnixTimeSeconds(),options).ExpiresAt==now.AddDays(120).ToUnixTimeSeconds(),"Policy: expired");
+ using(var passwords=new PairingPasswords(recoveryPath)) {
+  var secret=passwords.Create(vin);var second=passwords.Create(vin);
+  var plain=recovery.Decrypt(Convert.FromBase64String(secret.Recovery[6..]),RSAEncryptionPadding.OaepSHA256);
+  using var record=JsonDocument.Parse(plain);var password=record.RootElement.GetProperty("password").GetString()!;
+  Check(record.RootElement.GetProperty("vin").GetString()==vin,"Recovery binds VIN");
+  Check(PairingPasswords.Verify(password,secret.Hash),"Argon2 verifies recovered password");
+  Check(!PairingPasswords.Verify("WRONG",secret.Hash),"Wrong password rejected");
+  Check(secret.Recovery!=second.Recovery&&secret.Hash!=second.Hash,"Independent random passwords");
+ }
  if(!string.IsNullOrEmpty(options.ConnectionString)) {
- MigrationTests.Run(options.ConnectionString,Check);
+ MigrationTests.Run(options.ConnectionString,recoveryPath,Check);
+ PairingDatabaseTests.Run(options.ConnectionString,recoveryPath,recovery,Check);
  var store=new SubscriptionStore(options);
  var dbFirst=store.RegisterOrRenew(vin,now);
  Check(dbFirst.Status=="registered"&&dbFirst.ExpiresAt==now.AddDays(30).ToUnixTimeSeconds(),"Initial 30 days");

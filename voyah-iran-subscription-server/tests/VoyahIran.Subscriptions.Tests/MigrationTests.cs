@@ -1,12 +1,12 @@
 using Npgsql;
 using VoyahIran.Subscriptions;
 internal static class MigrationTests {
- public static void Run(string connectionString,Action<bool,string> check) {
+ public static void Run(string connectionString,string recoveryPath,Action<bool,string> check) {
   var schema="migration_"+Guid.NewGuid().ToString("N");
   using var admin=new NpgsqlConnection(connectionString);admin.Open();
   using var setup=admin.CreateCommand();setup.CommandText=$"CREATE SCHEMA {schema}";setup.ExecuteNonQuery();
   try {
-   var options=new SubscriptionOptions {ConnectionString=new NpgsqlConnectionStringBuilder(connectionString){SearchPath=schema,Timezone="Asia/Tehran"}.ToString()};
+   var options=new SubscriptionOptions {PairingRecoveryPublicKeyPath=recoveryPath,ConnectionString=new NpgsqlConnectionStringBuilder(connectionString){SearchPath=schema,Timezone="Asia/Tehran"}.ToString()};
    using var c=new NpgsqlConnection(options.ConnectionString);c.Open();
    using var q=c.CreateCommand();
    q.CommandText="""
@@ -23,7 +23,9 @@ internal static class MigrationTests {
     """;
    q.ExecuteNonQuery();
    var store=new SubscriptionStore(options);
-   q.CommandText="SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=@schema AND data_type='timestamp with time zone'";
+   q.CommandText="SELECT pairing_password_hash IS NOT NULL AND pairing_password_recovery LIKE 'VI-R1.%' FROM subscriptions LIMIT 1";
+   check((bool)q.ExecuteScalar()!,"Migration: existing vehicle gets recoverable encrypted password");
+   q.CommandText="SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=@schema AND data_type='timestamp with time zone' AND table_name IN ('subscriptions','renewal_events','subscription_blocks','block_events')";
    q.Parameters.AddWithValue("schema",schema);
    check((long)q.ExecuteScalar()! ==8,"Migration: all eight date columns are timestamptz");
    q.CommandText="SELECT remote_access FROM subscriptions LIMIT 1";

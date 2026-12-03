@@ -7,7 +7,7 @@ using System.Text;
 
 var builder=WebApplication.CreateBuilder(args);
 builder.Logging.AddFilter("Microsoft.AspNetCore",LogLevel.Warning);
-builder.WebHost.ConfigureKestrel(o=>o.Limits.MaxRequestBodySize=2048);
+builder.WebHost.ConfigureKestrel(o=>o.Limits.MaxRequestBodySize=8192);
 var options=builder.Configuration.GetSection("Subscription").Get<SubscriptionOptions>()??new();
 options.Validate();
 builder.Services.AddSingleton(options);
@@ -18,6 +18,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddProblemDetails();
 builder.Services.AddRateLimiter(o=>{
  o.RejectionStatusCode=429;
+ o.AddConcurrencyLimiter("pairing",p=>{p.PermitLimit=2;p.QueueLimit=0;});
  // Bounded global limiter also works behind a proxy without trusting client-supplied IP headers.
  o.AddFixedWindowLimiter("subscription",p=>{p.PermitLimit=120;p.Window=TimeSpan.FromMinutes(1);p.QueueLimit=0;p.AutoReplenishment=true;});
  o.OnRejected=(ctx,_)=>{ctx.HttpContext.Response.Headers.RetryAfter="60";return ValueTask.CompletedTask;};
@@ -28,6 +29,7 @@ _=app.Services.GetRequiredService<AdminAccess>();
 _=app.Services.GetRequiredService<SubscriptionStore>();
 app.UseExceptionHandler();
 app.UseRateLimiter();
+app.MapPairing();
 app.MapGet("/health",()=>Results.Ok(new {status="ok"}));
 app.MapPost("/registerOrRenewSubscription",(RegistrationRequest request,SubscriptionStore store,TokenSigner signer,TimeProvider clock,HttpContext http,ILogger<Program> log)=>{
  http.Response.Headers.CacheControl="no-store";
