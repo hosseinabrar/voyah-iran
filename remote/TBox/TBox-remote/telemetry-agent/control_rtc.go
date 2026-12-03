@@ -11,7 +11,9 @@ import (
 	"voyah/remote/internal/oem"
 )
 
-// OEM libhcommon set_rtc(sii)->(bs); pm_set_rtc receives relative seconds.
+// OEM set_rtc(sii)->(bs) takes absolute Unix seconds on both X and C.
+// X RTCManager compares the argument with time(NULL); C is also verified live.
+// See docs/tbox-rtc-contract-20261202.txt for binary offsets and provenance.
 // One app-owned named alarm wakes Linux before the earliest pending command.
 // Never touch any other factory RTC item.
 func (s *service) armControlRTC() error {
@@ -27,9 +29,9 @@ func (s *service) armControlRTC() error {
 	if due == 0 {
 		args = append(args, "cancel_rtc", "s", "vi-remote-controls")
 	} else {
-		seconds := (due - time.Now().UnixMilli() - 20000 + 999) / 1000
-		if seconds < 1 {
-			seconds = 1
+		seconds := (due - 20000 + 999) / 1000
+		if seconds <= time.Now().Unix() {
+			seconds = time.Now().Unix() + 1
 		}
 		args = append(args, "set_rtc", "sii", "vi-remote-controls", strconv.Itoa(os.Getpid()), strconv.FormatInt(seconds, 10))
 	}

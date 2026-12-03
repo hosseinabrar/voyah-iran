@@ -26,6 +26,15 @@ class ClimateTests(unittest.TestCase):
   for g,seat,kind in [(1,'Dr','Heat'),(2,'Dr','Vent'),(3,'Pass','Heat'),(4,'Pass','Vent')]:
    for level in [1,2,3]:
     names=self.names(g*10+level);self.assertEqual(names[-1],seat+'Seat'+kind+'_lv'+str(level));self.assertEqual(names[-2],seat+'Seat'+('Heat' if kind=='Vent' else 'Vent')+('_close4' if seat=='Pass' and kind=='Heat' else '_close'))
+ def test_one_touch_transitions_skip_already_target_state(self):
+  for code,params in [(1,{'temperature':24}),(1,{'temperature':28}),(4,{}),(5,{}),(6,{}),(9,{})]:
+   recipe=command(self.p,'900:'+str(code),params)
+   if code in (1,4):self.assertNotIn('ac_ctrl',[s['name'] for s in recipe['steps']])
+   for step in recipe['steps']:
+    name=step['name']
+    if name in ('cool_stop','heat_stop','cool_start','heat_start'):
+     self.assertEqual(step['only_if_signal'],'AC_OneTouch'+('Cool' if 'cool' in name else 'Heat')+'Sts')
+     self.assertEqual(step['only_if_value'],0 if name.endswith('start') else 1)
  def test_one_touch_cooling(self):
   self.assertEqual(self.names(6),['power_on','cool_start'])
   self.assertEqual(self.names(5),['cool_stop'])
@@ -33,7 +42,7 @@ class ClimateTests(unittest.TestCase):
   for temp,mode in [(24,'cool_start'),(24.5,'heat_start')]:
    params=dict(temperature=temp,driverHeat=3,driverVent=0,passengerHeat=0,passengerVent=2)
    c=command(self.p,'900:1',params);names=[s['name'] for s in c['steps']]
-   self.assertIn(mode,names);self.assertIn('ac_ctrl',names);self.assertIn('DrSeatHeat_lv3',names);self.assertIn('PassSeatVent_lv2',names)
+   self.assertLess(names.index('heat_stop' if temp<=24 else 'cool_stop'),names.index('power_on'));self.assertLess(names.index('power_on'),names.index(mode));self.assertIn(mode,names);self.assertNotIn('ac_ctrl',names);self.assertIn('DrSeatHeat_lv3',names);self.assertIn('PassSeatVent_lv2',names)
    self.assertTrue(c['climate_parameters'])
  def test_defrost_starts_without_cooling_and_timer_stops_all(self):
   names=self.names(4,dict(temperature=24,driverHeat=0,driverVent=0,passengerHeat=0,passengerVent=0))

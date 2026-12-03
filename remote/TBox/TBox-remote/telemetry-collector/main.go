@@ -57,6 +57,7 @@ type mapping struct {
 }
 
 var mappings = map[string]mapping{
+	"AC_OneTouchHeatSts":        {"hvacHeat", 0, 1, 1, true},
 	"AC_OneTouchCoolSts":        {"hvacCool", 0, 1, 1, true},
 	"ac_systemOnOffSts":         {"hvacOn", 0, 1, 1, true},
 	"AC_RemTemp_Sts":            {"hvacTemperature", 17.5, 32.5, 1, false},

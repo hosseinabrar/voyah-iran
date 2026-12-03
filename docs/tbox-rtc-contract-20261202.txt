@@ -1,0 +1,44 @@
+TBox RTC contract — X2.0.7 and C, 2026-12-02
+
+Both profiles use absolute Unix seconds through:
+ gdbus.hcommon.powermanager /gdbus/hcommon/powermanager
+ gdbus.hcommon.powermanager.set_rtc(sii)->(bs)
+ arguments: alarm ID, process ID, absolute epoch seconds.
+ get_rtc(s)->(bi) returns that absolute epoch. cancel_rtc(s)->b.
+Do not confuse this DBus contract with a downstream hardware timer's relative delay.
+
+X source provenance:
+ parent work/tbox-c-port-20261110/audit.py extracts X from the owner's original
+ live-backup/mtd39-appfwk_b.bin, not the quarantined supplied-MPU reference.
+ extracted powermgrd SHA256:
+ ae5f5ef3449664f10a78ed0c16338318fb7db0228889daa86aa1133adc5fb146
+ Binary evidence (AArch64 virtual addresses):
+ - libhframework PowerManagerProxy::setRTC at0x6566c passes the time unchanged
+   as w3 to gdbus_hcommon_powermanager_call_set_rtc_sync at0x65748.
+ - daemon handle-set-rtc registration0x3aea0 loads callback via relocation
+   0x94b08 ->0x3a888. Callback sign-extends the DBus int32 time at0x3a898,
+   stores it0x3a8c0, and forwards its address as x4 to RTCManager virtual slot+0x10.
+ - RTCManager vtable slot relocation0x92490 ->0x3ebe0 (setRTC implementation).
+   This function retains x4 in x25, calls time()0x3ec24, loads requested timestamp
+   from[x25]0x3ec28, compares it to current time0x3ec30 and branches if less at
+   0x3ec3c to0x3ef94, returning false. Successful registration returns true0x3ef5c.
+   The same function logs setRTC/type/id/time/processID at0x3eee4.
+ Thus120 or600 (relative durations) are past epochs and rejected on X too.
+ Raw annotated disassembly and extraction scripts: parent work/rtc-x-audit-20261202/.
+
+C live evidence:
+ set_rtc with120/600 returned false; with now+120 returned true, and get_rtc
+ returned the same epoch. Accelerated live background scheduler then woke CAN,
+ started cooling, began a one-minute countdown on fresh observed HVAC activity,
+ and stopped HVAC; schedule empty afterward. UI duration remains10..60 minutes.
+
+Implementation:
+ Shared armControlRTC registers ceil((dueMs-20000)/1000), clamped to now+1 for
+ imminent jobs. No profile-specific relative-time fallback. X vehicle wake kind2
+ and C kind3 remain independent, unchanged. Waiting/claimed jobs excluded and
+ earliest remaining due selected. Unit tests cover close,10min,24h,7day deadlines
+ plus ignoring earlier waiting/claimed entries and selecting earliest live job.
+ The former relative-seconds description in SECURITY.txt is superseded.
+ X physical RTC wake/start/stop test remains for the next vehicle session; this
+ audit establishes the software contract, not physical wake reliability.
+ No firmware, vehicle settings, deployment or device installation in this audit.

@@ -63,7 +63,7 @@ func Climate(p *Profile, id string, params map[string]any) *Command {
 		if n("temperature") <= 24 {
 			stop, start = "heat_stop", "cool_start"
 		}
-		names = []string{"powerstate_check", "power_on", stop, start, "ac_ctrl"}
+		names = []string{"powerstate_check", stop, "power_on", start}
 	case 5:
 		names = []string{"cool_stop"}
 	case 6:
@@ -79,10 +79,7 @@ func Climate(p *Profile, id string, params map[string]any) *Command {
 	case 3:
 		names = []string{"windshield_close_nocheck", "windshield_close_result"}
 	case 4:
-		names = []string{"powerstate_check", "power_on", "cool_stop", "ac_start_appointment", "ac_start_check", "empty_800ms", "windshield_open_nocheck", "windshield_open_result"}
-		if _, ok := params["temperature"]; ok {
-			names = append(names, "ac_ctrl")
-		}
+		names = []string{"powerstate_check", "cool_stop", "power_on", "ac_start_appointment", "ac_start_check", "empty_800ms", "windshield_open_nocheck", "windshield_open_result"}
 	case 8, 9:
 		names = []string{"DrSeatHeat_close", "DrSeatVent_close", "PassSeatHeat_close", "PassSeatVent_close4"}
 		if code == 9 {
@@ -169,13 +166,38 @@ func Climate(p *Profile, id string, params map[string]any) *Command {
 	} else if code != 2 && len(params) > 0 {
 		return nil
 	}
+	if code == 1 {
+		start := "heat_start"
+		if n("temperature") <= 24 {
+			start = "cool_start"
+		}
+		ordered := make([]string, 0, len(names)+1)
+		for _, name := range names {
+			if name != start {
+				ordered = append(ordered, name)
+			}
+		}
+		names = append(ordered, "power_on", start)
+	}
 	c := &Command{ID: id, Climate: true}
 	for _, name := range names {
 		a, ok := p.Atoms[name]
 		if !ok || a.Unsupported != "" {
 			return nil
 		}
-		c.Steps = append(c.Steps, Step{Name: name, OnlyHVACOff: code == 4 && (name == "cool_stop" || name == "ac_start_appointment" || name == "ac_start_check")})
+		s := Step{Name: name, OnlyHVACOff: code == 4 && (name == "cool_stop" || name == "ac_start_appointment" || name == "ac_start_check")}
+		if name == "cool_stop" || name == "heat_stop" || name == "cool_start" || name == "heat_start" {
+			mode := "Heat"
+			if strings.Contains(name, "cool") {
+				mode = "Cool"
+			}
+			s.OnlySignal = "AC_OneTouch" + mode + "Sts"
+			s.OnlyValue = 1
+			if strings.HasSuffix(name, "start") {
+				s.OnlyValue = 0
+			}
+		}
+		c.Steps = append(c.Steps, s)
 	}
 	return c
 }

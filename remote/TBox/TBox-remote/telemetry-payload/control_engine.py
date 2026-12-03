@@ -106,7 +106,7 @@ def execute(send,transport_deadline=None,snapshot_reader=None):
  end=time.time()+min(170,(deadline-time.time()*1000)/1000)
  if transport_deadline is not None:transport_deadline(end)
  cleanup=[];sent=[];unverified=[];current=''
- wait=time.time()+4
+ wait=min(end,time.time()+30)
  while True:
   try:
    initial_snapshot=read_snapshot()

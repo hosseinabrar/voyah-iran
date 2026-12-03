@@ -251,11 +251,15 @@ func (e *Engine) Execute(p *Profile, q Request) (Object, error) {
 		activation = activation || Activation(s.Name, params)
 	}
 	var initial *Snapshot
-	wait := e.Now().Add(4 * time.Second)
+	// Wait for CAN after wake before sending anything; never replay a recipe.
+	wait := e.Now().Add(30 * time.Second)
+	if end.Before(wait) {
+		wait = end
+	}
 	for {
 		initial, err = e.Read()
 		if err == nil && activation && value(initial, "bms_SOC", 0) == nil {
-			err = fail("data_unavailable")
+			err = &Failure{Status: "data_unavailable", Code: "battery_not_fresh", Reason: "data_unavailable"}
 		}
 		if err == nil {
 			break

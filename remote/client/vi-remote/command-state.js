@@ -19,7 +19,7 @@ export function commandPatch(m,v={}){
  if(n===50||n===51)return {hvacCool:n===50,hvacHeat:n===51};
  if(n===0)return {hvacOn:false};
  const settings=Object.fromEntries(['driverHeat','driverVent','passengerHeat','passengerVent'].filter(k=>Number.isFinite(p[k])).map(k=>[k,p[k]]));
- if(n===1)return {hvacOn:true,...(Number.isFinite(p.heat)?{hvacHeat:p.heat===1,hvacCool:p.heat===0}:{hvacTemperature:p.temperature,hvacCool:p.temperature<=24}),...(Number.isFinite(p.defrost)?{hvacDefrost:p.defrost===1}:{}),...settings};
+ if(n===1)return {hvacOn:true,...(Number.isFinite(p.heat)?{hvacHeat:p.heat===1,hvacCool:p.heat===0}:{hvacTemperature:p.temperature,hvacCool:p.temperature<=24,hvacHeat:p.temperature>24}),...(Number.isFinite(p.defrost)?{hvacDefrost:p.defrost===1}:{}),...settings};
  if(n===2)return {hvacTemperature:p.temperature};
  if(n===3||n===4)return {hvacDefrost:n===4,...(Number.isFinite(p.temperature)?{hvacTemperature:p.temperature}:{}),...(n===4&&!v.hvacOn?{hvacOn:true,hvacCool:false}:{}),...settings};
  if(n===5||n===6)return {hvacCool:n===6};

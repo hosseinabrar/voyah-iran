@@ -150,3 +150,27 @@ func TestEngineNeverSendsInReadyOrLowBattery(t *testing.T) {
 		})
 	}
 }
+
+func TestColdWakeWaitsBeforeFirstSend(t *testing.T) {
+	for _, delay := range []time.Duration{8 * time.Second, 40 * time.Second} {
+		clock := time.Now()
+		start := clock
+		sends := 0
+		p := Profile{Name: "Official-C-2.2.2", Commands: []Command{{ID: "fixture", Steps: []Step{{Name: "heat_start"}}}}, Atoms: map[string]Atom{"heat_start": {Timeout: 1000}}}
+		engine := Engine{Now: func() time.Time { return clock }, Sleep: func(d time.Duration) { clock = clock.Add(d) }, Send: func([]Frame, bool) error { sends++; return nil }, Read: func() (*Snapshot, error) {
+			if clock.Sub(start) < delay {
+				return nil, fail("data_unavailable")
+			}
+			// Once fresh, low SOC must still block the actuator.
+			return &Snapshot{Raw: map[string]float64{"vcu_ready": 0, "vcu_gear": 0, "bms_SOC": 19}, RawTimes: map[string]int64{"vcu_ready": nowMS(), "vcu_gear": nowMS(), "bms_SOC": nowMS()}}, nil
+		}}
+		_, err := engine.Execute(&p, Request{Command: "fixture", Deadline: start.Add(time.Minute).UnixMilli()})
+		want := "battery_low"
+		if delay > 30*time.Second {
+			want = "data_unavailable"
+		}
+		if err == nil || failure(err)["reason"] != want || sends != 0 || clock.Sub(start) > 30*time.Second {
+			t.Fatal(err, sends, clock.Sub(start))
+		}
+	}
+}

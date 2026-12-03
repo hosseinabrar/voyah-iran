@@ -11,15 +11,14 @@ def command(profile, ident, params):
  if code==0:names=['ac_stop_nocheck','ac_stop_result']
  elif code==1:
   if 'temperature' not in params:return None
-  names=['powerstate_check','power_on', 'heat_stop' if params['temperature']<=24 else 'cool_stop', 'cool_start' if params['temperature']<=24 else 'heat_start','ac_ctrl']
+  names=['powerstate_check', 'heat_stop' if params['temperature']<=24 else 'cool_stop', 'power_on', 'cool_start' if params['temperature']<=24 else 'heat_start']
  elif code==5:names=['cool_stop']
  elif code==6:names=['power_on','cool_start']
  elif code==2:
   if set(params)!=set(['temperature']):return None
   names=['ac_ctrl']
  elif code in (3,4):
-  names=['powerstate_check','power_on','cool_stop','ac_start_appointment','ac_start_check','empty_800ms','windshield_open_nocheck','windshield_open_result'] if code==4 else ['windshield_close_nocheck','windshield_close_result']
-  if code==4 and 'temperature' in params:names.append('ac_ctrl')
+  names=['powerstate_check','cool_stop','power_on','ac_start_appointment','ac_start_check','empty_800ms','windshield_open_nocheck','windshield_open_result'] if code==4 else ['windshield_close_nocheck','windshield_close_result']
  elif code in (8,9):
   names=['DrSeatHeat_close','DrSeatVent_close','PassSeatHeat_close','PassSeatVent_close4']
   if code==9:names+=['windshield_close_nocheck','windshield_close_result','cool_stop','heat_stop','ac_stop_nocheck','ac_stop_result']
@@ -47,8 +46,22 @@ def command(profile, ident, params):
     if level and feature=='Heat':names.append('win_close_check')
     names.append(seat+'Seat'+feature+('_lv'+str(int(level)) if level else '_close4' if seat=='Pass' and feature=='Vent' else '_close'))
  elif code!=2 and params:return None
+ if code==1:
+  # Applying glass/seat settings can clear one-touch mode on C.
+  # Finish with the requested mode, after rechecking OEM remote power.
+  start='cool_start' if params['temperature']<=24 else 'heat_start'
+  names.remove(start)
+  names+=['power_on',start]
  if any(n not in profile['atoms'] or profile['atoms'][n]['unsupported'] for n in names):return None
- return {'climate_parameters':True,'id':ident,'unsupported':'','steps':[dict(name=n,only_if_hvac_off=True) if code==4 and n in ('cool_stop','ac_start_appointment','ac_start_check') else {'name':n} for n in names]}
+ steps=[dict(name=n,only_if_hvac_off=True) if code==4 and n in ('cool_stop','ac_start_appointment','ac_start_check') else {'name':n} for n in names]
+ # OEM start/stop atoms only accept a transition. Preserve their guards, but
+ # skip an unnecessary transition when its fresh signal is already at target.
+ for step in steps:
+  n=step['name']
+  if n in ('cool_stop','heat_stop','cool_start','heat_start'):
+   step['only_if_signal']='AC_OneTouch'+('Cool' if 'cool' in n else 'Heat')+'Sts'
+   step['only_if_value']=0 if n.endswith('start') else 1
+ return {'climate_parameters':True,'id':ident,'unsupported':'','steps':steps}
 
 
 def activation_atom(name, params):

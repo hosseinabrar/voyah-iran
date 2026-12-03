@@ -44,6 +44,26 @@ func (s *service) climateControl(owner string, req t.Request) (string, map[strin
 		_ = s.armControlRTC()
 		return "ok", timers()
 	}
+	// Updating a durable plan sends no CAN command and must not require awake telemetry.
+	plan := -1
+	for i, v := range c.scheduled {
+		if v.Owner == owner && v.Request.Command == "900:1" && !v.Claimed {
+			plan = i
+			break
+		}
+	}
+	if req.Action == "climate-draft" {
+		if plan < 0 || !validClimatePlan(req.Parameters) {
+			return "invalid", nil
+		}
+		old := c.scheduled[plan].Request.Parameters
+		c.scheduled[plan].Request.Parameters = req.Parameters
+		if s.saveSchedules() != nil {
+			c.scheduled[plan].Request.Parameters = old
+			return "failed", nil
+		}
+		return "ok", timers()
+	}
 	snap := s.snapshot()
 	now := time.Now()
 	if snap == nil || now.UnixMilli()-snap.LastCANAt >= 5000 {
@@ -85,25 +105,19 @@ func (s *service) climateControl(owner string, req t.Request) (string, map[strin
 			}
 		}
 		c.climateQueue = kept
-		s.enqueueClimate(owner, t.Request{ID: req.ID + "-suspend", Command: "900:8", Action: "start"}, now)
-		return "ok", timers()
-	}
-	plan := -1
-	for i, v := range c.scheduled {
-		if v.Owner == owner && v.Request.Command == "900:1" && !v.Claimed {
-			plan = i
-			break
+		// Already-off seats need no vehicle command. A redundant suspend can
+		// fail after CAN goes to sleep and incorrectly discard a valid plan.
+		needsSuspend := false
+		for _, k := range climateSeatKeys {
+			level, ok := snap.Values[k].(float64)
+			at := snap.FieldTimes[k]
+			if !ok || level != 0 || at <= 0 || now.UnixMilli()-at >= 5000 || at > now.UnixMilli()+1000 {
+				needsSuspend = true
+				break
+			}
 		}
-	}
-	if req.Action == "climate-draft" {
-		if plan < 0 || !validClimatePlan(req.Parameters) {
-			return "invalid", nil
-		}
-		old := c.scheduled[plan].Request.Parameters
-		c.scheduled[plan].Request.Parameters = req.Parameters
-		if s.saveSchedules() != nil {
-			c.scheduled[plan].Request.Parameters = old
-			return "failed", nil
+		if needsSuspend {
+			s.enqueueClimate(owner, t.Request{ID: req.ID + "-suspend", Command: "900:8", Action: "start"}, now)
 		}
 		return "ok", timers()
 	}

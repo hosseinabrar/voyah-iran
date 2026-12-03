@@ -215,3 +215,27 @@ func TestClimatePlanOptionalDefrost(tst *testing.T) {
 		tst.Fatal("X windshield plan accepted")
 	}
 }
+
+func TestScheduledDraftPersistsWithoutLiveCAN(tst *testing.T) {
+	s := service{snapshotPath: filepath.Join(tst.TempDir(), "snapshot.json")}
+	plan := map[string]float64{"heat": 1, "driverHeat": 0, "driverVent": 0, "passengerHeat": 0, "passengerVent": 0}
+	due := time.Now().Add(time.Minute).UnixMilli()
+	s.controls.scheduled = []scheduledControl{{Owner: "a", Due: due, Request: t.Request{Command: "900:1"}}}
+	if status, _ := s.climateControl("b", t.Request{Action: "climate-draft", Command: "900:1", Parameters: plan}); status != "invalid" {
+		tst.Fatal(status)
+	}
+	if status, _ := s.climateControl("a", t.Request{Action: "climate-draft", Command: "900:1", Parameters: plan}); status != "ok" {
+		tst.Fatal(status)
+	}
+	var restored []scheduledControl
+	b, err := os.ReadFile(s.schedulePath())
+	if err != nil {
+		tst.Fatal(err)
+	}
+	if json.Unmarshal(b, &restored) != nil || len(restored) != 1 || restored[0].Request.Parameters["heat"] != 1 || restored[0].Due != due {
+		tst.Fatal("draft not persisted")
+	}
+	if len(s.controls.climateQueue) != 0 {
+		tst.Fatal("saving a draft sent a vehicle command")
+	}
+}

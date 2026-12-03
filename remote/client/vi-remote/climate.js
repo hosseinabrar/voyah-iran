@@ -5,16 +5,17 @@ import {createShortcut} from './home-shortcuts.js';
 import {numberWheel} from './number-wheel.js';
 import {setImage,setText} from './motion.js';
 import {climateArtwork} from './climate-artwork.js';
+export function remoteClimateMode(v){if(v.hvacOn!==true)return null;return v.hvacHeat===true&&v.hvacCool===false?1:v.hvacCool===true&&v.hvacHeat===false?0:null}
 export const climateCommands={hvacCool:v=>`900:${v?6:5}`,hvacOn:v=>`900:${v?1:0}`,hvacTemperature:()=> '900:2',hvacDefrost:v=>`900:${v?4:3}`,driverHeat:v=>`900:${10+v}`,driverVent:v=>`900:${20+v}`,passengerHeat:v=>`900:${30+v}`,passengerVent:v=>`900:${40+v}`};
 export function setupClimate({getSnapshot,send,isConnected,onExpired=()=>{},onReply=()=>{}}){
  const $=id=>document.getElementById(id),pending=new Map(),art=climateArtwork($('climateDashboard'),$('climateSeats'));
  const shortcuts=Array.from({length:4},(_,i)=>createShortcut(()=>shortcut(i)));
- const drafts=new Map();let draftTimer=0,shortcutBusy=false,shortcutJob=null,shortcutIndex=-1;
+ const drafts=new Map();let draftTimer=0,draftRevision=0,draftSaving=false,draftAgain=false,shortcutBusy=false,shortcutJob=null,shortcutIndex=-1;
  const seatKeys=['driverHeat','driverVent','passengerHeat','passengerVent'];
  const isX=()=>getSnapshot()?.values?.climateMode==='one-touch-x';
  const scheduled=()=>timers.startAt>Date.now();
  let xHeat=null;
- const selectedMode=()=>{const v=values();if(scheduled())return xHeat??timers.settings?.heat??(timers.settings?.temperature>24?1:0);if(v.hvacOn!==true)return null;return isX()?(v.hvacHeat?1:v.hvacCool?0:null):(v.hvacCool===true?0:1)};
+ const selectedMode=()=>{const v=values();if(scheduled())return xHeat??timers.settings?.heat??(timers.settings?.temperature>24?1:0);return remoteClimateMode(v)};
  const plan=()=>{const v=values();return {...(isX()?{heat:xHeat??timers.settings?.heat??(v.hvacHeat?1:0)}:{temperature:(xHeat??selectedMode()??0)===1?28:24,defrost:(xHeat??selectedMode()??0)===1&&v.hvacDefrost?1:0}),...Object.fromEntries(seatKeys.map(k=>[k,isX()&&k.endsWith('Vent')?0:v[k]]))}};
  $('climateShortcuts').replaceChildren(...shortcuts.map(item=>item.button));
  for(const id of ['climateScheduleBadge']){$(id).innerHTML=$('driverSeatSchedule').innerHTML;setText($(id).querySelector('b'),'زمان‌بندی شده')}
@@ -32,7 +33,7 @@ export function setupClimate({getSnapshot,send,isConnected,onExpired=()=>{},onRe
   $('climateScheduleBadge').hidden=!scheduled();
   $('climateDefrost').hidden=x||mode!==1;$('climateDefrost').setAttribute('aria-pressed',String(v.hvacDefrost===true));setImage($('climateDefrost').querySelector('img'),`assets/climate/defrost-${v.hvacDefrost?'on':'off'}.webp`);
   for(const [id,heat] of [['climateHeatX',1],['climateCoolX',0]]){$(id).setAttribute('aria-pressed',String(mode===heat));setImage($(id).querySelector('img'),`assets/climate/mode-${heat?'heat':'cool'}${mode===heat?'-on':''}.svg`)}
-  art.update(scheduled()?{...v,hvacOn:false,...Object.fromEntries(seatKeys.map(k=>[k,0]))}:{...v,hvacHeat:mode===1});
+  art.update(scheduled()?{...v,hvacOn:false,...Object.fromEntries(seatKeys.map(k=>[k,0]))}:{...v,hvacOn:mode!==null,hvacHeat:mode===1});
   for(const side of ['driver','passenger']){const label=$(side+'SeatSchedule'),waiting=scheduled()&&(v[side+'Heat']>0||v[side+'Vent']>0);label.hidden=!waiting;if(waiting)setText(label.querySelector('b'),'زمان‌بندی شده')}
   shortcutStates(snap?.values||{}).forEach(([asset,label],i)=>shortcuts[i].update(asset,label,shortcutBusy||shortcutJob?.status==='running',i===shortcutIndex&&(shortcutBusy||shortcutJob?.status==='running')));
   for(const b of document.querySelectorAll('[data-seat]')){const key=b.dataset.seat; b.hidden=x&&key.endsWith('Vent'); const side=key.startsWith('driver')?'left':'right',kind=key.endsWith('Heat')?'heat':'vent',level=v[key]??0;setImage(b.querySelector('img'),`assets/climate/seat_${side}_${kind}_${level}_normal.webp`);b.setAttribute('aria-pressed',String(level>0));b.setAttribute('aria-busy',String(pending.has(key)));b.setAttribute('aria-valuetext',v[key]==null?'دریافت نشده':String(level));b.classList.toggle('blocked',x&&key.endsWith('Vent'));b.setAttribute('aria-disabled',String(x&&key.endsWith('Vent')))}
@@ -70,9 +71,18 @@ export function setupClimate({getSnapshot,send,isConnected,onExpired=()=>{},onRe
   finally{for(const [k,q] of owned)if(pending.get(k)===q)pending.delete(k);render()}
  }
  async function saveDraft(){
-  const settings=plan(),entries=[...pending].filter(([,p])=>!p.sent),version=++timerVersion;
-  try{const r=await send({kind:'vehicle-command',action:'climate-draft',command:'900:1',parameters:settings});onReply();if(r.status==='subscription_expired'){onExpired();return}if(r.status!=='ok'){show(r.status);return}if(version===timerVersion)timers=r.control||timers}
-  catch{show('unconfirmed')}finally{xHeat=null;for(const [k,p] of entries)if(pending.get(k)===p)pending.delete(k);render()}
+  // Persist scheduled intent immediately; the four-second actuator debounce is
+  // only for live changes. Serialize saves so an older response cannot win.
+  draftRevision++;draftAgain=true;
+  if(draftSaving)return;
+  draftSaving=true;timerPending++;
+  try{while(draftAgain){
+   draftAgain=false;
+   const revision=draftRevision,settings=plan(),entries=[...pending].filter(([,p])=>!p.sent),version=++timerVersion;
+   try{const r=await send({kind:'vehicle-command',action:'climate-draft',command:'900:1',parameters:settings});onReply();if(r.status==='subscription_expired'){onExpired();return}if(r.status!=='ok'){show(r.status);continue}if(version===timerVersion)timers=r.control||timers}
+   catch{show('unconfirmed')}
+   finally{if(revision===draftRevision)xHeat=null;for(const [k,p] of entries)if(pending.get(k)===p)pending.delete(k);render()}
+  }}finally{draftSaving=false;timerPending--;render()}
  }
  function activationBlocked(key,value){
   if(key==='hvacTemperature'||!value)return false;
@@ -87,19 +97,19 @@ export function setupClimate({getSnapshot,send,isConnected,onExpired=()=>{},onRe
   if(seat&&value>0){const opposite=key.replace(/Heat|Vent$/,key.endsWith('Heat')?'Vent':'Heat');pending.delete(opposite);stage(opposite,0)}
   clearTimeout(drafts.get(group));
   render();
-  if(scheduled()){clearTimeout(draftTimer);draftTimer=setTimeout(saveDraft,4000);return}
+  if(scheduled()){clearTimeout(draftTimer);void saveDraft();return}
   drafts.set(group,setTimeout(()=>{drafts.delete(group);if(seat){const opposite=key.replace(/Heat|Vent$/,key.endsWith('Heat')?'Vent':'Heat');const o=pending.get(opposite);if(o){o.sent=true;o.at=Date.now()}}submit(key,p,key==='hvacTemperature'?{temperature:value}:{})},4000));
  }
  async function oneTouch(heat){
   if(!isConnected()){show('offline');return}
   if(!fresh('hvacOn')&&!scheduled()){show('data_unavailable');return}
-  if(scheduled()){xHeat=heat;render();clearTimeout(draftTimer);draftTimer=setTimeout(saveDraft,4000);return}
+  if(scheduled()){xHeat=heat;render();clearTimeout(draftTimer);void saveDraft();return}
   const on=selectedMode()!==heat;
   if(activationBlocked('hvacOn',on))return;
   xHeat=heat;const settings=plan();
   if(on&&!Object.values(settings).every(Number.isFinite)){xHeat=null;show('data_unavailable');return}
   const p=stage('hvacOn',on);
-  if(on){stage('hvacCool',heat===0);if(isX())stage('hvacHeat',heat===1)}
+  if(on){stage('hvacCool',heat===0);stage('hvacHeat',heat===1)}
   await submit('hvacOn',p,on?settings:{});xHeat=null;render();
  }
  $('climateDefrost').onclick=async()=>{if(isX()||selectedMode()!==1)return;if(!isConnected()){show('offline');return}if(!scheduled()&&!fresh('hvacDefrost')){show('data_unavailable');return}const value=!values().hvacDefrost;if(!scheduled()&&activationBlocked('hvacDefrost',value))return;const p=stage('hvacDefrost',value);render();if(scheduled()){clearTimeout(draftTimer);await saveDraft()}else await submit('hvacDefrost',p,value?plan():{})};

@@ -182,3 +182,12 @@ func TestBMSConnectorPrecedence(t *testing.T) {
 		}
 	}
 }
+
+func TestRemoteClimateHasIndependentHeatAndCool(t *testing.T) {
+	for signal, key := range map[string]string{"AC_OneTouchHeatSts": "hvacHeat", "AC_OneTouchCoolSts": "hvacCool"} {
+		m, ok := mappings[signal]
+		if !ok || m.Key != key || !m.Bool || m.Min != 0 || m.Max != 1 {
+			t.Fatalf("missing explicit remote mode: %s", signal)
+		}
+	}
+}
