@@ -14,6 +14,7 @@ import (
 )
 
 const radioBase = Base + "/radio"
+const radioWork = "/mnt/ota/vi-remote-radio"
 
 func copyFile(src, dst string, mode os.FileMode) error {
 	f, e := os.Open(src)
@@ -167,7 +168,26 @@ func applyRadio(stage, version string) (bool, error) {
 	if e := os.MkdirAll(radioBase, 0700); e != nil {
 		return false, e
 	}
-	unpack := radioBase + "/prepared"
+	// NAND userdata is too small for modem images plus a rollback copy.
+	// Keep only small completion markers there; OTA is the OEM large-file volume.
+	if e := run("mountpoint", "-q", "/mnt/ota"); e != nil {
+		return false, fail("I314")
+	}
+	if e := os.MkdirAll(radioWork, 0700); e != nil {
+		return false, e
+	}
+	if e := os.RemoveAll(radioBase + "/prepared"); e != nil {
+		return false, e
+	}
+	var free syscall.Statfs_t
+	if e := syscall.Statfs(radioWork, &free); e != nil {
+		return false, e
+	}
+	if int64(free.Bavail)*int64(free.Bsize) < 256<<20 {
+		return false, fail("I314")
+	}
+	unpack := radioWork + "/prepared"
+	defer os.RemoveAll(unpack)
 	if e := os.RemoveAll(unpack); e != nil {
 		return false, e
 	}
@@ -251,12 +271,12 @@ func applyRadio(stage, version string) (bool, error) {
 		images[v.Partition] = v
 	}
 	var disk syscall.Statfs_t
-	if e = syscall.Statfs(radioBase, &disk); e != nil {
+	if e = syscall.Statfs(radioWork, &disk); e != nil {
 		return false, e
 	}
 	required := int64(42 << 20)
 	for _, s := range slots {
-		if !exists(radioBase + "/" + s.Actual + ".old") {
+		if !exists(radioBackup(s.Actual)) {
 			required += s.Capacity
 		}
 	}
@@ -279,7 +299,7 @@ func applyRadio(stage, version string) (bool, error) {
 		if e != nil || se != nil || hash != image.Hash || st.Size() != image.Size {
 			return false, fail("I102")
 		}
-		current := radioBase + "/" + slot.Actual + ".read"
+		current := radioWork + "/" + slot.Actual + ".read"
 		if e = run("mtdimg", "-n", strconv.FormatInt(image.Size, 10), "--read", slot.Actual, current); e != nil {
 			return false, e
 		}
@@ -293,7 +313,7 @@ func applyRadio(stage, version string) (bool, error) {
 		if h == image.Hash {
 			continue
 		}
-		backup := radioBase + "/" + slot.Actual + ".old"
+		backup := radioBackup(slot.Actual)
 		if !exists(backup) {
 			if e = run("mtdimg", "-n", strconv.FormatInt(slot.Capacity, 10), "--read", slot.Actual, backup+".new"); e != nil {
 				return false, e
@@ -327,7 +347,7 @@ func applyRadio(stage, version string) (bool, error) {
 			if e := run("mtdimg", "--flash", p.actual, p.src, "-s", "1"); e != nil {
 				return e
 			}
-			check := radioBase + "/" + p.actual + ".read"
+			check := radioWork + "/" + p.actual + ".read"
 			if e := run("mtdimg", "-n", strconv.FormatInt(p.image.Size, 10), "--read", p.actual, check); e != nil {
 				return e
 			}
@@ -351,7 +371,7 @@ func applyRadio(stage, version string) (bool, error) {
 			if e != nil {
 				return false, fail("I317")
 			}
-			check := radioBase + "/" + p.actual + ".restore-check"
+			check := radioWork + "/" + p.actual + ".restore-check"
 			if e = run("mtdimg", "-n", fmt.Sprint(st.Size()), "--read", p.actual, check); e != nil {
 				return false, fail("I317")
 			}
@@ -377,4 +397,13 @@ func applyRadio(stage, version string) (bool, error) {
 		return false, e
 	}
 	return len(pending) > 0, run("sync")
+}
+
+// Retain an existing original backup across an installer update.
+func radioBackup(partition string) string {
+	legacy := radioBase + "/" + partition + ".old"
+	if exists(legacy) {
+		return legacy
+	}
+	return radioWork + "/" + partition + ".old"
 }

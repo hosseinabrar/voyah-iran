@@ -5,7 +5,14 @@ cd "${VI_INSTALL_STAGE:-/tmp/vi-remote-install}"
 sha256sum -c SHA256SUMS >/dev/null
 . ./install-files.sh
 mkdir /run/vi-remote-install.lock 2>/dev/null || { echo 'ERROR: I105'; exit 1; }
-trap 'rmdir /run/vi-remote-install.lock' EXIT
+cleanup_install() {
+ result=$?
+ trap - EXIT
+ /bin/sh ./install-guard.sh stop || { echo 'ERROR: I107'; result=1; }
+ rmdir /run/vi-remote-install.lock
+ exit "$result"
+}
+trap cleanup_install EXIT
 vi_checkpoint I110 5
 [ "$(id -u)" = 0 ] || { echo 'ERROR: Root required'; exit 1; }
 [ "$(uname -m)" = aarch64 ] || { echo 'ERROR: Unsupported CPU'; exit 1; }
@@ -20,6 +27,8 @@ case "$version" in
   2.0.7|2.2.2) ;;
   *) echo 'ERROR: I103'; exit 1 ;;
 esac
+/bin/sh ./install-guard.sh start || { echo 'ERROR: I106'; exit 1; }
+vi_checkpoint I111 6
 # SMS uses a verified reversible OEM process overlay; no modem/MCU flash or subscription changes.
 cd "${VI_INSTALL_STAGE:-/tmp/vi-remote-install}"
 sha256sum -c SHA256SUMS >/dev/null
@@ -67,7 +76,7 @@ Before=vi-remote-agent.service
 Type=oneshot
 ExecStart=/data/vi-remote/bin/run-service sms
 RemainAfterExit=yes
-TimeoutStartSec=60
+TimeoutStartSec=300
 UMask=0077
 LimitCORE=0
 NoNewPrivileges=yes

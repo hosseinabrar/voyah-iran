@@ -89,6 +89,29 @@ func Verify(root string, raw, signature []byte, public ed25519.PublicKey) (*Mani
 	}
 	return m, nil
 }
+
+// VerifyPreparation authenticates only the bounded, temporary reboot guard before
+// transferring the rest of the bundle. Full Verify remains mandatory for install.
+func VerifyPreparation(root string, raw, signature []byte, public ed25519.PublicKey) error {
+	m, err := Metadata(raw, signature, public)
+	if err != nil {
+		return err
+	}
+	for _, name := range []string{"vi-setup", "install-guard.sh"} {
+		found := false
+		for _, f := range m.Files {
+			if f.Name == name {
+				found = matches(filepath.Join(root, name), f)
+				break
+			}
+		}
+		if !found {
+			return ErrPackage
+		}
+	}
+	return nil
+}
+
 func matches(p string, f File) bool {
 	s, e := os.Lstat(p)
 	if e != nil || !s.Mode().IsRegular() || s.Size() != f.Size {

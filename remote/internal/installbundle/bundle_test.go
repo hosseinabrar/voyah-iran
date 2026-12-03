@@ -107,3 +107,33 @@ func TestInstalledRejectsChangedHelpersAndBytecode(t *testing.T) {
 		t.Fatal("changed helper accepted")
 	}
 }
+
+func TestPreparationAuthenticatesGuardWithoutRemainingPayload(t *testing.T) {
+	pub, key, _ := ed25519.GenerateKey(rand.Reader)
+	root := t.TempDir()
+	m := Manifest{VersionCode: 1, VersionName: "1", Format: 1, Release: "test", Versions: []string{"2.0.7", "2.2.2"}}
+	for _, name := range []string{"vi-setup", "install-guard.sh", "install.sh"} {
+		data := []byte("signed-" + name)
+		sum := sha256.Sum256(data)
+		m.Files = append(m.Files, File{name, hex.EncodeToString(sum[:]), int64(len(data))})
+		if name != "install.sh" {
+			os.WriteFile(filepath.Join(root, name), data, 0600)
+		}
+	}
+	raw, _ := json.Marshal(m)
+	sig := ed25519.Sign(key, append([]byte("VI-INSTALL-1\n"), raw...))
+	if err := VerifyPreparation(root, raw, sig, pub); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Verify(root, raw, sig, pub); err == nil {
+		t.Fatal("partial bundle accepted for installation")
+	}
+	os.WriteFile(filepath.Join(root, "install-guard.sh"), []byte("altered"), 0600)
+	if VerifyPreparation(root, raw, sig, pub) == nil {
+		t.Fatal("altered guard accepted")
+	}
+	sig[0] ^= 1
+	if VerifyPreparation(root, raw, sig, pub) == nil {
+		t.Fatal("altered signature accepted")
+	}
+}

@@ -137,6 +137,15 @@ func main() {
 	if s, e := run("-s", serial, "shell", "mkdir -p /tmp/vi-remote-install"); e != nil {
 		fail(s)
 	}
+	// The same early guard is used by macOS, Windows and headunit installation.
+	for _, name := range []string{"vi-setup", "install-guard.sh", "manifest.json", "manifest.sig"} {
+		if _, e := run("-s", serial, "push", filepath.Join(*root, "telemetry-payload", name), "/tmp/vi-remote-install/"+name); e != nil {
+			fail("I104")
+		}
+	}
+	if out, e := run("-s", serial, "shell", "chmod 700 /tmp/vi-remote-install/vi-setup && /tmp/vi-remote-install/vi-setup --prepare /tmp/vi-remote-install"); e != nil || !strings.Contains(out, "VI_INSTALL_PREPARED") {
+		fail("I106")
+	}
 	for _, f := range manifest.Files {
 		if _, e := run("-s", serial, "push", filepath.Join(*root, "telemetry-payload", f.Name), "/tmp/vi-remote-install/"+f.Name); e != nil {
 			fail("I104")

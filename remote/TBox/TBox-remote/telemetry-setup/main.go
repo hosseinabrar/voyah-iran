@@ -18,6 +18,14 @@ var installAuthority string
 
 func main() {
 	hardening.Process()
+	if len(os.Args) == 3 && os.Args[1] == "--guard-check" {
+		guardCheck(os.Args[2])
+		return
+	}
+	prepare := len(os.Args) == 3 && os.Args[1] == "--prepare"
+	if prepare {
+		os.Args = []string{os.Args[0], os.Args[2]}
+	}
 	if len(os.Args) != 2 {
 		fail("I100")
 	}
@@ -36,6 +44,19 @@ func main() {
 	sig, e := os.ReadFile(filepath.Join(root, "manifest.sig"))
 	if e != nil {
 		fail("I102")
+	}
+	if prepare {
+		if installbundle.VerifyPreparation(root, raw, sig, ed25519.PublicKey(key)) != nil {
+			fail("I102")
+		}
+		command := exec.Command("/bin/sh", filepath.Join(root, "install-guard.sh"), "start")
+		command.Stdout = os.Stdout
+		command.Stderr = os.Stderr
+		if command.Run() != nil {
+			fail("I106")
+		}
+		fmt.Println("VI_INSTALL_PREPARED")
+		return
 	}
 	m, e := installbundle.Verify(root, raw, sig, ed25519.PublicKey(key))
 	if e != nil {
