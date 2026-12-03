@@ -1495,7 +1495,8 @@ space or an incomplete partition read aborts before writes. Retrying keeps .old.
 
 Headunit transport uses OEM SSH at 172.16.104.20:22 with root. Optional bootstrap
 credentials are app-private tbox-bootstrap.key or tbox-bootstrap.password; absent
-credentials make an empty-password attempt only. No default password is assumed.
+credentials now use the owner-selected 12345 default (2026-12-01), replacing the
+previous empty-password attempt. An explicitly empty override remains respected.
 Both archived X and C system images enable SSH root/password login but contain
 nonempty root password hashes. Prior supplied/default candidate passwords did not
 match. No usable headunit bootstrap credential was recovered from the inspected
@@ -1689,3 +1690,329 @@ creation, existing safe file permissions/symlink rejection, state recovery throu
 actual generated release root, and no secret output. Run normal/race and garble
 telemetry/agent tests. Release builder signs/verifies inventory and audits raw-root
 absence. Physical device validation is outside this change.
+
+2026-12-01 — Headunit SSH bootstrap default research
+Default changed to owner-selected 12345 (superseding the initial 1234 choice); no password spraying/fallback list added.
+Private password/key overrides and bounded I301 failure behavior are retained.
+Russian primary project documentation explicitly lists root / 12345 for its
+modified H97C3630812AP-1.6.9p image, NOT official C 2.2.2 or X 2.0.7:
+https://github.com/XBaX01/voyah-free-check-firmware/blob/main/README.md
+Acceptance of 12345 on official C has not been verified on the vehicle. This change is
+a configured default, not evidence that a virgin vehicle accepts that login.
+USB installers use ADB, so their authentication is unaffected. No vehicle login,
+firmware flash or installation was performed for this change.
+
+2026-12-02 — Physical vehicle key required for phone-access management
+The TBox authorizes invite creation, completed pairing, renew, rename, wake-number
+changes, atomic edit, deletion and notice renew/revoke only with boolean keyInCar
+true and a positive per-field timestamp less than 5000ms old and not in the future.
+No fallback to READY, engine state, headunit presence, SMS permission or a previous
+successful check. Missing/invalid/stale data fails closed. Source signal is the
+existing OEM bcm_pepsKeyInCarInd mapping (C collector and X shared-state adapter).
+Read/list, notice display/acknowledgement and cancellation of an invitation remain
+available without the key. Existing paired-phone remote operations are unaffected.
+Headunit checks before opening add/edit/delete UI; every write is independently
+checked in the TBox, including the encrypted pairing completion from the phone.
+A new edit action validates and persists name/numbers together, restoring the old
+record on save failure; existing mutation endpoints retain the same key gate.
+Authenticated local error body vehicle_key_required maps to a typed headunit error.
+Shared native popup: سوییچ خودرو شناسایی نشد / فهمیدم. The renewal accessibility
+overlay uses the same content, consumes Back to close the error first, and removes
+it together with the notice when camera visibility requires hiding the overlay.
+Tests: agent + telemetry race tests (missing/false/invalid/stale/future key, every
+management route denied without mutation, atomic edit, removal between actions,
+pair completion and renewal), Android compile, authenticated error/tamper tests,
+notice policy/window tests and native popup rendering passed. Render artifact:
+../work/key-management-render-20261202/tbox-key-required.png (parent Voyah).
+This is source/local verification; no release payload/APK packaging, installation
+or vehicle test in this change. Check physical key-in/key-out indication on both
+X and C during vehicle validation; no claim of root-resistant key attestation.
+
+2026-12-02 — Phone PWA entry verification
+The production index boots entry-lock.js before importing app.js. Platform WebAuthn
+with required user verification gates app content and exchange; hide/pagehide locks
+content and stops the socket. Returning requires a fresh assertion. No persisted
+unlocked session. Native prompt visibility is not treated as a user backgrounding
+event; pagehide always invalidates pending results. Existing pairing and SMS windows
+remain independent. Local public-key verification is an app entry lock, not server
+authorization or protection against modified client code/storage. OS passcode fallback
+is permitted; real phone Face ID UX is to be checked by the owner. Production browser
+test covers enrollment, assertion, reopen, cancellation and content lock.
+
+2026-12-02 — Connected C climate start repair
+Connected installed profile resolves VT-C. Actual phone log: 900:1 blocked at
+cool_stop while both one-touch flags were0. C recipe now conditionally performs
+cool/heat transitions using fresh AC_OneTouch*Sts, preserving OEM atom guards.
+Order opposite stop before power_on: live cool_stop also returned remote power
+from2 to1 and the former power_on-before-stop sequence failed heat_start.
+Mirrored Python installed-helper and Go native recipes. No X recipe changes.
+28 Python climate tests and Go internal/vehicle parity tests pass.
+Live helper accepted cold cooling (HVAC1, AC1) and heating (HVAC1, AC0).
+Full phone parameter bundle includes explicit seat/defrost state; acceptance is
+not a physical-user confirmation. Do not equate one-touch flag with HVAC state:
+ac_ctrl/full bundle can clear one-touch flags while ac_systemOnOffSts remains1.
+One hot-switch full bundle returned HVAC0 after acceptance; cold-start/full-bundle
+heating subsequently remained HVAC1 for26s. Hot-switch persistence needs follow-up.
+Patched existing /data/vi-remote/bin/climate_commands.py in place; no reboot,
+firmware, key, pairing changes. New native source requires next release rebuild.
+
+Follow-up in same session: owner confirmed temperature controls were intentionally
+removed, so C900:1 and900:4 no longer invoke ac_ctrl or send temperature frames.
+The existing temperature parameter is retained solely as the old protocol's mode
+discriminator (<=24 cool, >24 heat); it is NOT applied to vehicle temperature.
+All seat/glass actions run before final remote-power check and requested one-touch
+start. Full-bundle live cool->heat and heat->cool now read HVAC on and matching
+AC state. This supersedes the earlier intermediate hot-switch uncertainty above.
+Python/Go recipes remain equivalent. Installed helper is updated; web UI unchanged.
+
+2026-12-02 — Live C scheduling RTC contract correction
+DBus set_rtc(sii) requires ABSOLUTE UNIX SECONDS on connected VT-C. Previous
+relative-seconds documentation above was wrong: set_rtc(...,120/600) returned
+false; set_rtc(...,now+120) returned true and get_rtc returned the same epoch.
+Corrected armControlRTC to register due-20 seconds as an absolute epoch, clamped
+to now+1 for close deadlines. Factory alarms untouched; only vi-remote-controls.
+This fixes start-plan rollback and waiting duration activation rollback on RTC
+registration failure. Unit test now asserts actual busctl argument epoch, not just
+mock success. Current source agent suite passes. Installed device was f5e2b28
+(not current protected agent); built minimal RTC fix on that exact source base
+in parent work/climate-timer-20261202/build to preserve installed protocol/state.
+No upgrade of pairing/security/storage formats and no firmware reboot.
+Live scheduler validation: encrypted relay requests accepted a10-minute waiting
+runtime and future start. Intermittent mobile relay504s interrupted polling;
+local inspection found redundant900:8 suspension failed after CAN slept, correctly
+cancelling the start. Skip suspension only if all four seats are freshly confirmed0;
+otherwise retain original suspension/rollback. This fix is also on the installed
+minimal build and current source. Both agent test suites pass.
+A separate accelerated local scheduler test used a35s future start and1-minute
+runtime (internal fixture only; UI remains10..60). With no active CAN initially,
+early wake restored CAN; scheduled900:1 ran; fresh HVAC activity changed Waiting
+into a persisted due time60s later. This exercises the real background scheduler,
+not mocked time or a direct replacement vehicle command.
+Accelerated test completed: stop job claimed at expiry; live telemetry HVAC=false,
+AC=false by elapsed127s; durable schedule empty at138s. No test schedules remain.
+No claim of a full10-minute or overnight physical test. HVAC left off.
+
+2026-12-02 — X RTC binary audit completed
+See docs/tbox-rtc-contract-20261202.txt. Original-owner X2.0.7 powermgrd setRTC
+compares supplied time against time(NULL), rejects past epochs, and receives the
+DBus argument unchanged. X therefore uses absolute Unix seconds like live C.
+Shared RTC fix applies to both; no speculative X-specific fallback needed.
+Wake kind remains X2/C3. Extended deadline/earliest-pending regression coverage.
+No device operations in this audit; physical X scheduler test deferred by owner.
+
+2026-12-02 — Complete release versus installed legacy patch
+The connected device still ran the f5e2b28-based minimal RTC repair, NOT the
+current protected SMS-gated release. This explains why page polling/random SMS
+could still lead to relay access. Owner elected to test installation through the
+headunit instead of another USB install; no device mutation in this follow-up.
+Build 1.0.5/code6 contains the current independent180s device grants,60s QR
+exception, protected runtime/storage, presence, key-in-car management and climate
+fixes. The old device uses plaintext state.json; current storage is .d4/.b6 and
+has no automatic legacy import. Re-pair through the current headunit as needed;
+never fabricate presence approval or bypass the SMS guard to preserve old state.
+
+Observed failed scheduled900:1 at19:50:06 device log: data_unavailable, no atom.
+The initial pre-send CAN/BMS wait was only4s. Both engine implementations now wait
+up to30s, bounded by the request deadline, before any actuator transmission.
+No replay after a partial command and no relaxation of freshness/SOC/OEM guards.
+Native regression confirms delayed availability and bounded failure with no sends
+on low battery. Actual cold-car timing remains part of the upcoming owner test.
+
+Scheduled settings in the PWA were delayed4s and could be lost on background/lock.
+Drafts are now saved immediately and serialized/coalesced, independently of live
+actuator debounce. Backend draft persistence is owner-scoped and does not require
+awake CAN; live execution keeps all guards. Browser test covers C/X immediate
+save, reopening and rapid mode changes. Agent test covers durable draft without
+telemetry and rejects another owner's changes. Agent/telemetry race suites pass;
+28 Python recipe tests pass. Web delta (2files) published in2.5s.
+Full protected TBox1.0.5 signed ZIP and headunit payload rebuilt. Headunit release
+R8 rules now suppress only unused JSch desktop agent/Kerberos/logging adapter
+optional dependencies; SSH algorithm retention remains enabled.
+Protected signed headunit APK built successfully; signature consistency, ZIP,
+root dependency boundaries and asset protection checks passed. Artifact:
+<Voyah>/work/remote-complete-20261202/protected/raha-protected.apk.
+No headunit/TBox hardware installation performed in this follow-up.
+
+2026-12-02 — First headunit installation on official C: I190 at I120
+Read over SSH through the connected Android headunit (ADB shell -T nc).
+result.log reached I12040 then native-check failed. native-probe.log was actually
+VI_RESULT {"abi":"archive","status":"ready"}; VNS probe itself succeeded.
+Old Python-oriented grep required a literal space after status colon; Go JSON
+is compact. native-check now anchors the VI_RESULT record and tolerates JSON
+whitespace while requiring exact ready status and successful helper exit.
+Actual device output passes corrected predicate without mutating its installed
+signed files. Six shell regression cases cover compact/legacy success, failed,
+ready-ish, successful-looking nonzero helper and unrelated diagnostics.
+Shared USB/headunit payload corrected; release1.0.6/code7 rebuilt and signed.
+The failed partial install remains for owner-driven retry, not manual bypass.
+Protected APK with embedded1.0.6 installed on connected headunit266b6ae1 using
+adb install -r: Success. No rerun or mutation of TBox setup after diagnosis;
+owner will retry through the headunit UI. APK artifact:
+<Voyah>/work/remote-install-fix-20261202/protected/raha-protected.apk.
+
+2026-12-02 — Headunit retry I140/I314: radio working storage exhausted
+Services started, then radio preparation returned I314. hirain_data is only93MiB
+on this unit and reached100%; OTA has3.6GiB free. No mtdimg process/flash was
+started by this failed attempt. Removed only radio/prepared after confirming the
+install lock was absent; application volume returned to38MiB free.
+Native radio installer now requires mounted /mnt/ota, checks256MiB before unpack,
+and keeps large prepared images/readback/one .old per partition under
+/mnt/ota/vi-remote-radio. Small ready/reboot markers remain in app state. Existing
+legacy .old backups are reused instead of replacing their originals. Prepared
+extraction is removed on return. Both USB/headunit use the same signed native
+runtime; release1.0.7/code8. Android now prefers specific ERROR:Ixxx over the
+outer I190 wrapper. Go vehicle tests pass. No modem write during diagnosis.
+Actual OTA extraction of the same39MiB archive succeeded and temporary test files
+were removed; no raw partition operation. Protected signed APK carrying1.0.7
+installed on the connected headunit with adb install -r (Success). Owner retries
+installation from Remote Control; no manual continuation of modem setup.
+
+2026-12-02 — Scoped no-network reboot inhibitor and remote-page loading
+Prior live evidence: work/tbox-radio-repair-20261114/STATUS.txt records OEM
+modemanager NoNetReboot after15min without network and a verified temporary
+XML override enable_no_net_reboot=0. Factory C PlatformManager at0xb798 reads
+this setting (default1), NoNetReboot at0xb94c checks counter>14. X reference
+also contains this setting and the same15min log. Separate300s MCU missing-
+heartbeat fault is documented in docs/tbox-experimental-heartbeat-fix-20261110.txt;
+this installation change does NOT disable that watchdog or stop vnsd/procmond.
+Signed shared install-guard.sh runs after platform/version validation and before
+application copies, SMS patches or radio writes. Package upload/signature checks
+precede it. Uses only transient /run XML bind over the OEM template, restarts
+modemanager through its OEM monitor, and requires a fresh PID's disabled flag before continuing. The read-only
+vi-setup --guard-check resolves the OEM ELF singleton under ASLR and validates
+the initializer's two field stores before reading /proc/PID/mem; no memory writes. I106 stops installation on failure. Exit/error restores
+the original mount and reloads the service; I107 reports restoration failure.
+Independent30min lease restores after installer loss. No boot hook/persistent
+watchdog disable, no firmware patch or backup accumulation. Both USB platforms
+and HU execute this same signed installation script.
+Three isolated shell tests cover successful lease expiry, rejected configuration
+and mount failure, including restoration and unchanged original contents.
+Headunit reappeared during the investigation. Live C boot changed after923s;
+new uptime31s confirmed a real reboot. The OEM no-network flag was1. Guard
+activation read back0 in the restarted OEM process; stop restored original XML
+and flag1, with the same boot ID. No modem/firmware write or MCU watchdog change.
+Official C omits the required HLog messages: state verification is read-only
+native inspection instead of parsing those absent logs. X initializer uses the
+same validated strb field pair at0x9c (Platform namespace instead of ModeManager).
+X hardware guard test and a full install remain separate; not all reboot causes
+are inhibited by this narrowly scoped guard.
+RemotePage now displays the existing LauncherLoadingView throughout installation
+and device-list lookup; same map assets, theme and1200ms rotation. Actual Android
+render under work/remote-loading-20261202/tbox-loading.png, render test passes.
+Final read-only live check after restore confirmed OEM flag1, original XML and
+unchanged boot ID. Temporary probe files removed. Release1.0.8/code9 signed with
+shared USB/HU guard and protected setup checker; protected signed APK artifact:
+<Voyah>/work/remote-loading-20261202-apk/protected/raha-protected.apk.
+
+2026-12-02 — Post-radio-reboot installation stuck at96%
+Live C boot b3f1d488-18fd-47d5-9789-8b497bfd2099: agent+collector active,
+vi-remote-sms exited1 during boot; install-status correctly returned I205.
+Manual invocation of the same installed run-service sms succeeded, followed by
+systemctl restart vi-remote-sms and complete I299. No radio write/reflash.
+Exact first helper error was lost because old unit had no retained output;
+startup timing is supported by successful retry, not a proven specific syscall.
+Shared run-service now waits boundedly for OEM SMS D-Bus readiness, refreshes
+OEM environment and allows three initialization attempts. One sms-init.log is
+truncated per service start. Unit budget300s covers cold initialization.
+Three shell tests: delayed bus+transient helper, permanently absent bus, persistent
+helper failure. All pass, retries remain bounded. macOS/Windows/HU share payload.
+HU reconnect no longer swallows terminal failed-service status into15min wait:
+info carries checkpoint code and serviceFailed; reconnect has6min bound and
+reports last concrete checkpoint. Installation success still requires all probes.
+Release1.0.9/code10. Live current installation recovered to I299; full next cold
+boot with the new retry wrapper is not implied by this recovery observation.
+Applied1.0.9/code10 through the identical signed vi-setup payload over HU SSH
+bridge. Result reached I199100 and {complete:true,versionCode:10}; all three
+services active. Radio check returned VI_RADIO_READY, boot ID unchanged: no
+additional modem reflash/reboot occurred. Protected signed APK installed on
+headunit266b6ae1 (adb install -r Success). Cold-boot retry behavior remains to be
+observed on a subsequent normal boot; current signed installation is complete.
+
+2026-12-02 — Headunit installation phase labels
+TBoxInstallStage maps actual signed installer checkpoints and transport transitions,
+not timers, into user-facing phase labels. The popup shows the current phase above
+its progress bar; a fixed-width three-dot span animates1/2/3/0 every450ms without
+text/layout movement. Callback removed when detached. Running popup grows30 design
+pixels to accommodate the label; confirmation/success/error geometry unchanged.
+Pre-reboot progress caps95, waiting96, final confirmed100 (no99->96 regression).
+Actual Android renders and four-frame animation test under
+<Voyah>/work/remote-install-stages-20261202; visible dot counts and stable bounds
+asserted. This is headunit-only; TBox release remains1.0.9/code10.
+2026-12-02 — Owner RTL correction: reveal ellipsis from its rightmost dot,
+then middle, then left, then clear. Transparent span now hides the left prefix
+of the isolated LTR dot run; fixed geometry and1/2/3/0 cycle remain unchanged.
+Render assertions check both dot count and which side is hidden. Animation:
+<Voyah>/work/remote-install-rtl-20261202/reboot-dots-rtl.gif.
+2026-12-02 — Actual HU popup clipping correction
+Owner's1920x720 screenshot showed running popup bottom clipped at application
+window edge. RemotePage used width-only sizing; RemoteInstallView ignored the
+height MeasureSpec. Dialog now bounds uniform scale by actual visible activity
+width AND height (84% height budget), sets explicit matching window dimensions,
+and removes decor padding. Content measurement honors EXACTLY/AT_MOST heights
+and scales/centers all elements together. Constraint test550px and actual renders
+pass. Evidence: <Voyah>/work/remote-install-fit-20261202/{before,tbox-reboot}.png.
+Current vehicle installation independently confirmed complete I299, all3services
+active, installer idle before replacing headunit APK. No new TBox installation.
+
+2026-12-02 — Live C 2.2.2 management-key false rejection investigation
+The headunit Add Phone path calls authenticated TBox management-check. The TBox
+also gates each roster mutation and pairing completion; no headunit-local key
+presence decision was found. Live snapshot was fresh, keyInCar=false, raw
+bcm_pepsKeyInCarInd=0 and BCM_ShieldKeyDetection=0. Owner then removed the physical
+key from the cabin and returned it with a driver-door open/close cycle: both raw
+signals remained zero, with fresh CAN data and bcm_pepsPowerMode=2. Raw 0x2c1
+outside/returned: 02 48 00 00 53 24 80 51. Thus the current signal has NOT been
+validated as an authorization-grade physical key presence indicator. The earlier
+source-only mapping must not be described as physically verified. No polarity
+inversion, READY fallback, authorization bypass, vehicle command, firmware change
+or deployment was made during this diagnostic. Need distinguish an OEM key scan
+from a passive warning/status indication before replacing this gate.
+
+2026-12-02 — Owner removes unverified physical-key authorization condition
+Owner confirms the vehicle only scans/rejects a missing key when the brake is
+pressed. Passive keyInCar is not reliable proof in the management flow. Per owner
+instruction, removed the physical-key prerequisite from all local roster writes
+and encrypted pairing completion. management-check retains authenticated local
+transport and subscription authorization; it no longer reads keyInCar. Headunit
+continues to request TBox authorization, with no local physical-key decision.
+Presence, subscription, invitation expiry, encrypted pairing, per-phone expiry,
+SMS windows and replay/revocation controls are unchanged. Regression coverage
+accepts absent/false key telemetry and still denies expired subscription.
+Validation: telemetry-agent suite passed. Signed/protected release 1.0.10 code11
+built for shared USB/headunit payloads and installed through the connected
+headunit SSH bridge. Installer reached I199 100; install-status complete I299;
+agent, collector and SMS services active. Installed manifest verified code11,
+versionName1.0.10. Existing headunit management-check remains compatible; no APK
+change needed for this removal. Physical Add Phone retry is left to owner.
+
+2026-12-02 — Actual wake rejection: notice visibility false negative
+1.0.11 live log identifies owner_notice, not subscription/presence/integrity.
+TBox snapshot reports fresh READY. Android WindowManager shows the notice visible,
+focused and unobscured. RahaOverlayService.isUnobscured rejected any enabled
+accessibility service other than itself, including our LauncherDrawerService and
+NeshanDrivingService and installed Voyah Tweaks. This made successful notice
+receipt impossible regardless of actual display visibility. Remove the blanket
+service-registration veto; retain actual accessibility window layer/bounds,
+full-visibility, focus, draw freshness, interactive/unlocked display and camera
+checks. Android's omission of noninteractive overlays remains a known limitation;
+this is not root-resistant compositor attestation. Do not equate another enabled
+service with a covering window. Owner notification and TBox receipt remain active.
+Owner also observed a day-theme notice over night UI and a frozen progress bar.
+Service context retained the wrong uiMode: notice/renewal panels now use an
+explicit themed configuration resolved from the shared LauncherTheme vehicle
+source. NoticeBar fill remains centered as width decreases, draining equally from
+both ends toward the midpoint using the existing baked launcher bar assets.
+Five-second server visibility receipt still drives progress and closure. Native
+render and bar symmetry tests passed; dark render generated under parent
+work/notice-visibility-20261202/render/notice-dark-3.png.
+Protected APK built and installed successfully on attached headunit. App launched;
+after 10 seconds WindowManager no longer listed the access notice window. This
+alone is not proof of an accepted receipt; requested fresh owner SMS to verify
+end-to-end relay access and visual countdown on the physical display.
+2026-12-02 — Owner verified SMS connection and notice display after APK fix.
+Follow-up: countdown jumped because a 250ms server sample was assigned directly
+to width in the 32ms owner loop. NoticeBar now uses linear ValueAnimator display
+frames between changed samples; unchanged samples do not restart animation or
+request layout. Animator is cancelled on detach. Server remains authoritative
+for visibility duration/closure. Centered drain and baked artwork unchanged.
+Native notice render/symmetry tests pass.

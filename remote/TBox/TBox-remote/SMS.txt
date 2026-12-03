@@ -344,3 +344,17 @@ phone requires its own SMS. Relay/wake uses the latest valid grant deadline;
 request/reply checks use only the requesting phone's deadline. Example: phone1
 at minute0, phone2 at minute2: both allowed until3, only phone2 until5.
 Revocation/expiry prunes only that device; QR exception remains60seconds.
+
+2026-12-02 — Post-pair wake rejection investigation
+Live 1.0.10 log recorded recognized/authorized wake SMS rejected by remoteAllowed
+at 21:45:04 and 21:45:53 device local time, using an overly generic entitlement
+message. Found roster-change logic revoking notice approval even with fresh
+non-READY state, where the headunit cannot display/acknowledge a READY notice.
+Preserve existing approval for roster edits with fresh on/sleep telemetry only;
+READY, unknown/stale telemetry and an already-pending receipt stay fail-closed.
+Split rejection logs into integrity, subscription, headunit_presence, owner_notice
+without identifiers/secrets. Agent regression suite passes including post-pair
+non-READY access, new READY revocation, and pending-receipt preservation.
+Signed/protected 1.0.11 code12 installed through headunit bridge; I199 100 and
+complete I299 verified. Existing pairing preserved. Awaiting owner's fresh wake
+SMS to distinguish any remaining presence/subscription failure from notice gate.

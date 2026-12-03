@@ -827,3 +827,18 @@ connection() همان وضعیت پاسخ خودرو با مهلت10ثانیه �
 اصلی و کشوی SMS بیرون این محدوده‌اند و فعال می‌مانند. با پاسخ تازه inert و
 کلاس قطع ارتباط برداشته می‌شوند، بدون تغییر disabledهای شرطی خود کنترل‌ها.
 تست مرورگر قطع/وصل/قطع در هر پنج تب پاس شد؛ فرمانی به خودرو ارسال نشد.
+
+2026-12-02 — Climate tab displays explicit remote bundle state, not manual HVAC.
+Removed C fallback hvacOn && !hvacCool => heat. Both X and C now require explicit
+exclusive hvacHeat/hvacCool flags with hvacOn; unknown/conflicting modes remain
+unselected and no cabin-air animation. Vehicle page keeps actual hvacOn warning.
+C collector now maps AC_OneTouchHeatSts (official C 0x2f1 bit34, length1) in addition
+to AC_OneTouchCoolSts bit33. X already maps both; no temperature inference is used
+for received state. Scheduled intent and optimistic own-command selection remain
+supported, with both mode booleans set for C/X. Collector/agent tests and browser
+mode matrix passed (manual HVAC at30C, missing flag, cool, heat, conflicting flags,
+HVAC off, C/X command overlays). Web delta published:3files/16530bytes/2.6seconds.
+
+اصلاح حرکت متن وب‌اپ ـ ۲۰۲۶-۱۲-۰۳:
+تغییر متن و عدد، برچسب‌های خودرو، ردیف پیام و متن اعلان فرمان بدون کراس‌فید
+یا حرکت مستقل انجام می‌شود. حرکت پنجره/کشو، تصاویر و انیمیشن شارژ حفظ می‌شود.
