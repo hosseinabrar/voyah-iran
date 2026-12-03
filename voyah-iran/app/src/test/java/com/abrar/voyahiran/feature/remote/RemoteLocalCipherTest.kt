@@ -13,12 +13,18 @@ import javax.crypto.spec.SecretKeySpec
 @RunWith(RobolectricTestRunner::class)
 class RemoteLocalCipherTest {
     private val hex="12".repeat(32)
-    private fun reply(id:String):JSONObject {
+    private fun reply(id:String,status:Int=200,body:String="[]"):JSONObject {
         val nonce=ByteArray(12){3}
         val c=Cipher.getInstance("AES/GCM/NoPadding")
         c.init(Cipher.ENCRYPT_MODE,SecretKeySpec(ByteArray(32){0x12},"AES"),GCMParameterSpec(128,nonce))
         c.updateAAD("VI-HU1|reply|$id".toByteArray())
-        return JSONObject().put("id",id).put("data",Base64.getUrlEncoder().withoutPadding().encodeToString(nonce+c.doFinal("{\"status\":200,\"body\":\"[]\"}".toByteArray())))
+        return JSONObject().put("id",id).put("data",Base64.getUrlEncoder().withoutPadding().encodeToString(nonce+c.doFinal(JSONObject().put("status",status).put("body",body).toString().toByteArray())))
+    }
+    @Test fun recognizesAuthenticatedKeyRejection() {
+        val cipher=RemoteLocalCipher(hex);val id="ab".repeat(32)
+        val error=runCatching {cipher.response(reply(id,409,"vehicle_key_required\n"),id)}.exceptionOrNull()
+        assertTrue(error is RemoteKeyRequiredException)
+        assertFalse(runCatching {cipher.response(reply(id,409,"other error"),id)}.exceptionOrNull() is RemoteKeyRequiredException)
     }
     @Test fun bindsResponseToFreshRequestAndRejectsTampering() {
         val cipher=RemoteLocalCipher(hex)

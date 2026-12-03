@@ -32,6 +32,7 @@ internal class RemoteLocalCipher(keyHex:String) {
         cipher.init(Cipher.DECRYPT_MODE,key,GCMParameterSpec(128,raw.copyOfRange(0,12)))
         cipher.updateAAD("VI-HU1|reply|$id".toByteArray(Charsets.US_ASCII))
         val result=JSONObject(String(cipher.doFinal(raw.copyOfRange(12,raw.size)),Charsets.UTF_8))
+        if(result.getInt("status")!=200 && result.optString("body").trim()=="vehicle_key_required") throw RemoteKeyRequiredException()
         check(result.getInt("status")==200) {"TBox local request rejected"}
         return result.getString("body")
     }

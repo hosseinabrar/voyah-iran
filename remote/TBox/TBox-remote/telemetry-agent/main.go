@@ -266,6 +266,33 @@ func (s *service) local(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch req.Action {
+	case "management-check":
+		json.NewEncoder(w).Encode(map[string]bool{"ok": true})
+	case "edit":
+		if len([]rune(req.Name)) < 1 || len([]rune(req.Name)) > 40 {
+			http.Error(w, "invalid name", 400)
+			return
+		}
+		numbers, err := t.WakeNumbers(req.WakeNumbers)
+		if err != nil {
+			http.Error(w, "invalid wake numbers", 400)
+			return
+		}
+		for n, device := range st.Devices {
+			if device.ID != req.ID {
+				continue
+			}
+			st.Devices[n].Name = req.Name
+			st.Devices[n].WakeNumbers = numbers
+			if err := s.store.Save(); err != nil {
+				st.Devices[n] = device
+				http.Error(w, "save failed", 500)
+				return
+			}
+			json.NewEncoder(w).Encode(map[string]bool{"ok": true})
+			return
+		}
+		http.Error(w, "not found", 404)
 	case "renew":
 		if err := s.store.RenewDevice(req.ID, time.Now()); err != nil {
 			http.Error(w, "renew failed", 409)

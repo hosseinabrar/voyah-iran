@@ -49,7 +49,7 @@ internal class RemoteNoticeView(context:Context, devices:JSONArray, phone:Bitmap
         add(bar,75f,622f,1060f,10f)
         contentDescription="گوشی‌های دارای دسترسی ریموت"
     }
-    fun progress(fraction:Float) {bar.fraction=fraction}
+    fun progress(fraction:Float) {bar.animateProgress(fraction)}
     override fun onMeasure(ws:Int,hs:Int) {
         val w=MeasureSpec.getSize(ws);val h=MeasureSpec.getSize(hs)
         scale=minOf(w/1208f,h/680f)
@@ -65,12 +65,29 @@ internal class RemoteNoticeView(context:Context, devices:JSONArray, phone:Bitmap
 }
 
 /** Same baked cap/body as LauncherClockStack's battery/fuel bar; only fill width changes. */
-private class NoticeBar(context:Context,cap:Bitmap,body:Bitmap):ViewGroup(context) {
+internal class NoticeBar(context:Context,cap:Bitmap,body:Bitmap):ViewGroup(context) {
     private val left=ImageView(context).apply {setImageBitmap(cap);scaleType=ImageView.ScaleType.FIT_XY}
     private val middle=ImageView(context).apply {setImageBitmap(body);scaleType=ImageView.ScaleType.FIT_XY}
     private val right=ImageView(context).apply {setImageBitmap(cap);scaleType=ImageView.ScaleType.FIT_XY}
     var fraction=1f
-        set(value) {field=value.coerceIn(0f,1f);requestLayout()}
+        set(value) {val next=value.coerceIn(0f,1f);if(field==next)return;field=next;requestLayout()}
+    private var target=1f
+    private var animator:android.animation.ValueAnimator?=null
+    fun animateProgress(value:Float) {
+        val next=value.coerceIn(0f,1f)
+        // The owner loop repeats the same server sample. Never restart animation
+        // for that repeated value; ValueAnimator follows display vsync, not polling.
+        if(next==target)return
+        target=next
+        animator?.cancel()
+        animator=android.animation.ValueAnimator.ofFloat(fraction,next).apply {
+            duration=250L
+            interpolator=android.view.animation.LinearInterpolator()
+            addUpdateListener {fraction=it.animatedValue as Float}
+            start()
+        }
+    }
+    override fun onDetachedFromWindow() {animator?.cancel();animator=null;super.onDetachedFromWindow()}
     init {addView(left);addView(middle);addView(right);importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO}
     override fun onMeasure(ws:Int,hs:Int) {
         val w=MeasureSpec.getSize(ws);val h=MeasureSpec.getSize(hs);setMeasuredDimension(w,h)
@@ -79,7 +96,8 @@ private class NoticeBar(context:Context,cap:Bitmap,body:Bitmap):ViewGroup(contex
     }
     override fun onLayout(c:Boolean,l:Int,t:Int,r:Int,b:Int) {
         val fill=(width*fraction).toInt();val cap=minOf(height,fill)
-        left.layout(0,0,cap,height);middle.layout(cap/2,0,fill-cap/2,height);right.layout(fill-cap,0,fill,height)
+        val start=(width-fill)/2
+        left.layout(start,0,start+cap,height);middle.layout(start+cap/2,0,start+fill-cap/2,height);right.layout(start+fill-cap,0,start+fill,height)
         visibility=if(fill>0) VISIBLE else INVISIBLE
     }
 }

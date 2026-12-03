@@ -16,14 +16,11 @@ class RahaOverlayService : AccessibilityService() {
     /** Fail closed when the system cannot account for our window or any higher
      * window overlaps it. Never read another app's accessibility node tree. */
     fun isUnobscured(view: android.view.View): Boolean = try {
-        // getWindows deliberately omits non-interactive windows. A foreign
-        // accessibility service could put a non-touchable overlay above us;
-        // do not treat an apparently clear window list as proof in that case.
-        val access=getSystemService(android.view.accessibility.AccessibilityManager::class.java)
-        val ownService=android.content.ComponentName(this,RahaOverlayService::class.java)
-        val foreign=access.getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-            .any {android.content.ComponentName.unflattenFromString(it.id)!=ownService}
-        val all=if(foreign) emptyList() else windows
+        // A registered accessibility service is not evidence that it covers us.
+        // Inspect actual visible window layers, including other services of this app.
+        // Android may omit non-interactive overlays; this is visibility evidence,
+        // not an attestation against a rooted/hooked display compositor.
+        val all=windows
         val node=view.createAccessibilityNodeInfo()
         val windowId=node.windowId
         node.recycle()

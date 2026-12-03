@@ -81,7 +81,15 @@ func (s *service) receiveWakeSMS(sender, body, stamp string) bool {
 	}
 	// Recognized control SMS never goes into the inbox, even with expired entitlement.
 	if !s.remoteAllowed(now) {
-		log.Print("SMS wake ignored: entitlement inactive")
+		reason := "owner_notice"
+		if s.integrityGuard && !applicationIntact() {
+			reason = "integrity"
+		} else if !s.store.Allowed(now) {
+			reason = "subscription"
+		} else if !s.presenceAllowed(now) {
+			reason = "headunit_presence"
+		}
+		log.Print("SMS wake ignored: ", reason)
 		return true
 	}
 	w := &s.smsWake

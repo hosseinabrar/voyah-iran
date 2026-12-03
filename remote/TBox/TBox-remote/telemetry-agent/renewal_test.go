@@ -48,6 +48,7 @@ func TestRenewalThresholdAndLatch(tt *testing.T) {
 func TestRenewalLocalActionsRequireVisibleBoundNotice(tt *testing.T) {
 	s, now := noticeFixture(tt)
 	s.headunit = "172.16.104.40"
+	writeManagementKey(tt, s, true, now)
 	s.store.Path = filepath.Join(tt.TempDir(), "state.json")
 	s.store.State.Devices[0].ExpiresAt = now.Add(time.Hour).Unix()
 	if e := s.store.Save(); e != nil {
@@ -122,9 +123,11 @@ func TestExpiredPhoneDeniedRegardlessOfNoticeApproval(tt *testing.T) {
 func TestManagementPageRenewsWithoutReminderOrREADY(tt *testing.T) {
 	s, now := noticeFixture(tt)
 	s.headunit = "172.16.104.40"
+	writeManagementKey(tt, s, true, now)
 	s.store.Path = filepath.Join(tt.TempDir(), "state.json")
 	s.store.State.Devices[0].ExpiresAt = now.Unix() - 1
 	writePower(tt, s, now, "sleep")
+	writeManagementKey(tt, s, true, now)
 	if err := s.store.Save(); err != nil {
 		tt.Fatal(err)
 	}

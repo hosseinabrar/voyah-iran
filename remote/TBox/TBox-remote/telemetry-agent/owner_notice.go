@@ -99,7 +99,11 @@ func (s *service) updateNotice(now time.Time) {
 		n.closed = false
 		n.challenge = t.Random()
 		n.digest = digest
-		n.approved = false
+		// Roster edits outside READY must not create an undisplayable notice gate.
+		// Preserve an existing pending READY gate; a new READY still revokes.
+		if n.ready || newSession || !freshPower {
+			n.approved = false
+		}
 		n.visible = 0
 		n.lastBeat = time.Time{}
 	}

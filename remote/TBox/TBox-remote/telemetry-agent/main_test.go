@@ -56,6 +56,7 @@ func TestAuthorizationReplayAndRevocation(test *testing.T) {
 func TestPairHandshakeAndHeadunitManagement(test *testing.T) {
 	s, _ := t.Load(filepath.Join(test.TempDir(), "state.json"))
 	svc := service{store: s, headunit: "172.16.104.40", relay: "https://remote.voyah-iran.ir"}
+	writeManagementKey(test, &svc, true, time.Now())
 	local := func(body string, host string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest("POST", "/local", strings.NewReader(body))
 		req.RemoteAddr = host + ":1234"

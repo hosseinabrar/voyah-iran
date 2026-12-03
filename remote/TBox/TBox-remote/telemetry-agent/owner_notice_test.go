@@ -176,3 +176,24 @@ func TestNoticeRestartAloneDoesNotBlockRemoteOrSMS(tt *testing.T) {
 		})
 	}
 }
+
+func TestPairingOutsideReadyDoesNotBlockSMS(tt *testing.T) {
+	s, now := noticeFixture(tt)
+	writePower(tt, s, now, "on")
+	if !s.remoteAllowed(now) {
+		tt.Fatal("initial authorization")
+	}
+	s.store.State.Devices = append(s.store.State.Devices, t.Device{ID: "new", Name: "New", ExpiresAt: now.Add(30 * 24 * time.Hour).Unix()})
+	if !s.remoteAllowed(now) {
+		tt.Fatal("pairing outside READY blocked access")
+	}
+	writePower(tt, s, now, "ready")
+	if s.remoteAllowed(now) {
+		tt.Fatal("READY notice gate lost")
+	}
+	writePower(tt, s, now, "on")
+	s.store.State.Devices[0].Name = "Edited"
+	if s.remoteAllowed(now) {
+		tt.Fatal("pending READY receipt bypassed")
+	}
+}

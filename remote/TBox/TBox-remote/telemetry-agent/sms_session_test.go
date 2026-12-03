@@ -92,6 +92,7 @@ func TestAmbiguousSMSNumberAndRevocation(test *testing.T) {
 }
 func TestPairingExceptionIsOneMinuteAndNotDeviceAccess(test *testing.T) {
 	s := sessionFixture(test)
+	writeManagementKey(test, s, true, time.Now())
 	inv, e := s.store.InviteWithNumbers("three", []string{"09121234569"}, time.Now())
 	if e != nil {
 		test.Fatal(e)

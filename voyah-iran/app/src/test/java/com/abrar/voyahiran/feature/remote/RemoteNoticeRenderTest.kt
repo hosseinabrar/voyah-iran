@@ -22,6 +22,18 @@ import java.io.File
 @Config(sdk=[30],application=Application::class,qualifiers="fa-rIR-w1775dp-h670dp-land-night-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class RemoteNoticeRenderTest {
+ @Test fun barDrainsSymmetrically() {
+  val c=RuntimeEnvironment.getApplication()
+  val bitmap=Bitmap.createBitmap(2,2,Bitmap.Config.ARGB_8888)
+  val bar=NoticeBar(c,bitmap,bitmap)
+  for(f in listOf(1f,.75f,.5f,.25f,0f)) {
+   bar.fraction=f
+   bar.measure(View.MeasureSpec.makeMeasureSpec(1000,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(10,View.MeasureSpec.EXACTLY))
+   bar.layout(0,0,1000,10)
+   assertEquals((1000*(1-f)/2).toInt(),bar.getChildAt(0).left)
+   assertEquals(1000,bar.getChildAt(0).left+bar.getChildAt(2).right)
+  }
+ }
  @Test fun threePhones()=render(3,"dark")
  @Test @Config(qualifiers="fa-rIR-w1775dp-h670dp-land-mdpi") fun onePhoneLight()=render(1,"light")
  private fun render(count:Int,theme:String) {

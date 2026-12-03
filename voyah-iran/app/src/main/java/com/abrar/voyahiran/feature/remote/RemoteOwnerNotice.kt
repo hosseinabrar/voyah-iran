@@ -42,6 +42,7 @@ internal class RemoteOwnerNotice(private val context:Context,private val allowed
     private var serverNow=0L
     private val renewed=mutableSetOf<String>()
     private val requests=Mutex()
+    private var keyError:ViewGroup?=null
     private var operationBusy=false
     private var closeRequested=false
     private var serverPending=true
@@ -161,11 +162,18 @@ internal class RemoteOwnerNotice(private val context:Context,private val allowed
             root.alpha=0f;root.animate().alpha(1f).setDuration(160).start()
         } catch(e:Exception) {AppLog.error("RemoteNotice","Overlay attach failed",e)}
     }
-    private fun createPanel(images:List<Bitmap>):ViewGroup = if(reminder) {
-        RemoteRenewalView(context,devices,serverNow,renewed,operationBusy,
+    private fun createPanel(images:List<Bitmap>):ViewGroup {
+        // Service configuration can retain day mode while the vehicle UI is dark.
+        val config=android.content.res.Configuration(context.resources.configuration)
+        config.uiMode=(config.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK.inv()) or
+            (if(com.abrar.voyahiran.feature.launcher.LauncherTheme.isLight()) android.content.res.Configuration.UI_MODE_NIGHT_NO else android.content.res.Configuration.UI_MODE_NIGHT_YES)
+        val themed=android.view.ContextThemeWrapper(context.createConfigurationContext(config),com.abrar.voyahiran.R.style.Theme_VoyahIran)
+        return if(reminder) {
+        RemoteRenewalView(themed,devices,serverNow,renewed,operationBusy,
             {noticeAction("notice-renew",it)},{noticeAction("notice-revoke",it)},{requestClose()})
-    } else RemoteNoticeView(context,devices,images[0],images[1],images[2]) {
+    } else RemoteNoticeView(themed,devices,images[0],images[1],images[2]) {
         if(visibleForReceipt)manageAfterNotice=true
+    }
     }
     private fun applyState(state:JSONObject,forceRebuild:Boolean=false) {
         val nextSession=state.getString("session")
@@ -186,7 +194,7 @@ internal class RemoteOwnerNotice(private val context:Context,private val allowed
         serverRemaining=state.getLong("remainingMs");devicesAt=SystemClock.elapsedRealtime()
         if(rebuild && window!=null && art!=null) {
             val root=window!!;val old=panel!!;val params=old.layoutParams
-            root.removeView(old);panel=createPanel(art!!);root.addView(panel,params)
+            root.removeView(old);panel=createPanel(art!!);root.addView(panel,0,params)
             visibleForReceipt=false;lastDraw=0
         }
     }
@@ -201,12 +209,13 @@ internal class RemoteOwnerNotice(private val context:Context,private val allowed
         withContext(Dispatchers.IO){RemoteApi.call(body)}
     }
     private fun requestClose() {
+        if(keyError!=null) {dismissKeyError();return}
         // Back during entrance animation or a pending row write is not lost.
         // Dispatch once the visible-frame proof and authenticated channel are ready.
         if(reminder)closeRequested=true
     }
     private fun noticeAction(action:String,id:String="") {
-        if(operationBusy || !visibleForReceipt || !reminder)return
+        if(operationBusy || keyError!=null || !visibleForReceipt || !reminder)return
         operationBusy=true
         scope.launch {
             try {
@@ -225,9 +234,21 @@ internal class RemoteOwnerNotice(private val context:Context,private val allowed
             } catch(e:CancellationException){throw e}
             catch(e:Exception){
                 AppLog.error("RemoteNotice","Access management failed",e)
-                android.widget.Toast.makeText(context,"ارتباط با خودرو برقرار نشد؛ دوباره تلاش کنید.",android.widget.Toast.LENGTH_LONG).show()
+                if(e is RemoteKeyRequiredException) showKeyError()
+                else android.widget.Toast.makeText(context,"ارتباط با خودرو برقرار نشد؛ دوباره تلاش کنید.",android.widget.Toast.LENGTH_LONG).show()
             } finally {operationBusy=false}
         }
+    }
+    private fun dismissKeyError() {
+        keyError?.let { window?.removeView(it) };keyError=null
+    }
+    private fun showKeyError() {
+        val root=window ?: return
+        dismissKeyError()
+        val overlay=FrameLayout(context).apply {setBackgroundColor(0x99000000.toInt());isClickable=true;filterTouchesWhenObscured=true}
+        val width=(context.resources.displayMetrics.widthPixels*390f/1161f).toInt()
+        overlay.addView(RemoteKeyRequiredView(context){dismissKeyError()},FrameLayout.LayoutParams(width,(width*228f/390f).toInt(),Gravity.CENTER))
+        keyError=overlay;root.addView(overlay,FrameLayout.LayoutParams(-1,-1))
     }
     private fun openManagement() {
         context.startActivity(Intent(context,MainActivity::class.java)
@@ -235,6 +256,7 @@ internal class RemoteOwnerNotice(private val context:Context,private val allowed
             .putExtra(OPEN_REMOTE,true))
     }
     private fun hide() {
+        dismissKeyError()
         visibleForReceipt=false;lastDraw=0
         val root=window ?: return
         root.animate().cancel()
