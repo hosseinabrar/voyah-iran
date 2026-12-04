@@ -53,6 +53,17 @@ chmod 700 "$BASE"
 for f in r1 r2 r4 r3 r7 native-check.sh uninstall.sh oem-env.sh r5 run-service install-status.sh; do
  vi_replace "$f" "$BASE/bin/$f" 755
 done
+# Retire only known files from the pre-native layout. Unknown entries must
+# still fail signed inventory verification; never weaken that allowlist.
+for legacy in climate_commands.py climate_commands.pyc control-plans.json control_engine.py control_engine.pyc control_parameters.py control_parameters.pyc location-read.py mpu_auth.py mpu_auth.pyc python-runtime sms-pdu.py sms-runtime.py vi-remote-agent vi-remote-collector vns-battery vns-battery.py vns-control vns-control.py x_state.py x_state.pyc; do
+ if [ -f "$BASE/bin/$legacy" ]; then
+  if [ ! -e "$BASE/bin/$legacy.old" ]; then
+   mv "$BASE/bin/$legacy" "$BASE/bin/$legacy.old"
+  else
+   rm "$BASE/bin/$legacy"
+  fi
+ fi
+done
 vi_replace manifest.json "$BASE/package-manifest.json" 600
 vi_replace manifest.sig "$BASE/package-manifest.sig" 600
 vi_checkpoint I120 40
