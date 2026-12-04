@@ -81,10 +81,11 @@ func main() {
 	command := exec.Command("/bin/sh", filepath.Join(root, "install.sh"))
 	command.Dir = root
 	command.Env = append(os.Environ(), "VI_INSTALL_STAGE="+root, "PYTHONDONTWRITEBYTECODE=1")
-	command.Stdout = os.Stdout
-	command.Stderr = os.Stderr
+	output := &installOutput{destination: os.Stdout}
+	command.Stdout = output
+	command.Stderr = output
 	if command.Run() != nil {
-		fail("I190")
+		fail(output.failureCode())
 	}
 	before, _ := os.ReadFile("/data/vi-remote/radio/reboot-from")
 	boot, _ := os.ReadFile("/proc/sys/kernel/random/boot_id")

@@ -14,6 +14,8 @@ internal object TBoxInstallJob {
         if(mutable.value.running)return
         mutable.value=State(running=true)
         val app=context.applicationContext
+        java.io.File(app.filesDir,"tbox-install-device-error.txt").delete()
+        java.io.File(app.filesDir,"tbox-install-last-error.txt").delete()
         scope.launch {
             try {
                 TBoxTransport(app).use {transport ->transport.connect();transport.install {percent,stage ->mutable.value=State(running=true,progress=percent,stage=stage)}}
@@ -26,7 +28,10 @@ internal object TBoxInstallJob {
                         else -> "I190"
                     }
                 // Compact local diagnostics: no commands, keys, payload or personal data.
-                val detail="${mutable.value.stage.name}:${mutable.value.progress}:$code:${e.javaClass.simpleName}"
+                val frames=generateSequence<Throwable>(e){it.cause}.take(4).joinToString("\n") { cause ->
+                    cause.javaClass.simpleName+":"+cause.stackTrace.take(6).joinToString("|") { "${it.className}.${it.methodName}:${it.lineNumber}" }
+                }
+                val detail="${mutable.value.stage.name}:${mutable.value.progress}:$code\n$frames"
                 android.util.Log.e("VIInstall",detail)
                 java.io.File(app.filesDir,"tbox-install-last-error.txt").runCatching {writeText(detail)}
                 mutable.value=State(error=code)

@@ -64,11 +64,15 @@ internal class TBoxTransport(private val context:Context):java.io.Closeable {
         val bridge=adb
         if(bridge!=null)return object:Files {
             private fun quote(path:String)="'"+path.replace("'","'\"'\"'")+"'"
+            private var sync:TBoxAdb.SyncSession?=null
             override fun connect(timeout:Int) {}
-            override fun put(input:java.io.InputStream,path:String)=bridge.put(input,path)
+            override fun put(input:java.io.InputStream,path:String) {
+                val current=sync ?: bridge.openSync().also {sync=it}
+                current.put(input,path)
+            }
             override fun chmod(mode:Int,path:String) {check(bridge.exec("chmod ${mode.toString(8)} ${quote(path)}").first==0){"I304"}}
             override fun rename(from:String,to:String) {check(bridge.exec("mv ${quote(from)} ${quote(to)}").first==0){"I304"}}
-            override fun disconnect() {}
+            override fun disconnect() {sync?.close();sync=null}
         }
         val channel=session!!.openChannel("sftp") as ChannelSftp
         return object:Files {
@@ -120,6 +124,8 @@ internal class TBoxTransport(private val context:Context):java.io.Closeable {
                     archive.getInputStream(entry).use {sftp.put(it,"$stage/$name")}
                 }
             }
+            // Release the preparation stream before running device-side setup.
+            if(adb!=null)sftp.disconnect()
             val prepared=exec("chmod 700 $stage/vi-setup && $stage/vi-setup --prepare $stage",60000)
             check(prepared.first==0 && prepared.second.contains("VI_INSTALL_PREPARED")){Regex("VI_INSTALL_ERROR (I[0-9]{3})").find(prepared.second)?.groupValues?.get(1) ?: "I106"}
             var count=0;var total=0L;val seen=mutableSetOf<String>()
@@ -138,6 +144,7 @@ internal class TBoxTransport(private val context:Context):java.io.Closeable {
                 }
             }
             check(seen.containsAll(listOf("vi-setup","manifest.json","manifest.sig"))){"I102"}
+            if(adb!=null)sftp.disconnect()
             provision()
             progress(40,TBoxInstallStage.VERIFYING)
             check(exec("chmod 700 $stage/vi-setup; nohup $stage/vi-setup $stage >$stage/result.log 2>&1 </dev/null &").first==0){"I304"}
@@ -146,6 +153,11 @@ internal class TBoxTransport(private val context:Context):java.io.Closeable {
                 Thread.sleep(1000)
                 val result=exec("tail -c 8192 $stage/result.log")
                 val log=result.second
+                if(log.contains("VI_INSTALL_ERROR") || log.contains("ERROR:")) {
+                    java.io.File(context.filesDir,"tbox-install-device-error.txt").runCatching {
+                        writeText(TBoxInstallDiagnostics.deviceSummary(log))
+                    }
+                }
                 Regex("VI_INSTALL (I[0-9]+) ([0-9]+)").findAll(log).lastOrNull()?.let {progress(minOf(95,40+it.groupValues[2].toInt()*59/100),TBoxInstallStage.checkpoint(it.groupValues[1]))}
                 check(!log.contains("VI_INSTALL_ERROR") && !log.contains("ERROR:")){Regex("ERROR: (I[0-9]{3})").find(log)?.groupValues?.get(1) ?: Regex("VI_INSTALL_ERROR (I[0-9]{3})").find(log)?.groupValues?.get(1) ?: "I190"}
                 if(log.contains("VI_INSTALL_REBOOT")) {

@@ -37,7 +37,10 @@ BASE=/data/vi-remote
 # volume cannot fit them. Never remount the factory data partition executable.
 mkdir -p /usr/local/lib/vi-remote
 if [ ! -d "$BASE/bin" ] && [ "$(df -k /data | awk 'NR==2 {print $4}')" -lt 51200 ]; then
- [ "$(df -k /mnt/hirain_data | awk 'NR==2 {print $4}')" -ge 51200 ] || { echo 'ERROR: Insufficient application storage'; exit 1; }
+ available=$(df -Pk /mnt/hirain_data | awk 'END {print $4}')
+ case "$available" in ''|*[!0-9]*) echo 'ERROR: I113'; exit 1;; esac
+ printf 'VI_DIAG storage_available_kib=%s storage_required_kib=51200\n' "$available"
+ [ "$available" -ge 51200 ] || { echo 'ERROR: I112'; exit 1; }
  mkdir -p /mnt/hirain_data/vi-remote "$BASE"
  chmod 700 /mnt/hirain_data/vi-remote
  mountpoint -q "$BASE" || mount --bind /mnt/hirain_data/vi-remote "$BASE"
