@@ -24,7 +24,7 @@
 #chargeLimitInput:disabled{filter:grayscale(1);opacity:.5;cursor:default}
 .range-ends{display:flex;justify-content:space-between;font-size:12px}
 #applyChargeLimit{width:100%;margin-top:12px;padding:10px;font-size:17px;background:#168ff2;line-height:1.5}
-#applyChargeLimit:disabled{background:#35435b;color:#aab2bd;opacity:.5;cursor:default}
+#applyChargeLimit:disabled,#applyChargeLimit[aria-disabled=true]{background:#35435b;color:#aab2bd;opacity:.5;cursor:default}
 .control-reason{font-size:9px;color:#aab9c8;line-height:1.6;margin:5px 0 0;text-align:right}.control-reason:empty{display:none}
 .schedule-heading,.schedule-details{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .schedule-heading h2{margin:0;display:flex;align-items:center;gap:8px;font-size:16px}
@@ -149,3 +149,5 @@ dialog::backdrop{background:#0009}dialog h2{font-size:19px}dialog p{font-size:12
 #scheduleDialog .climate-time-colon{font-size:26px}
 #scheduleDialog .climate-timer-actions button{flex:1;width:auto;height:42px;padding:12px 20px}
 #scheduleCancel.climate-action{background:#35435b}
+
+:is(#scheduleToggle,#editSchedule,#scheduleSave)[aria-disabled=true]{opacity:.5;filter:grayscale(1)}

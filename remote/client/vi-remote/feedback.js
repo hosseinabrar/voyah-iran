@@ -1,3 +1,4 @@
+import {showCommandBlocked} from './command-blocked.js';
 // One app-wide notification host, independent of pages and command owners.
 const labels={pending:'اجرای فرمان',success:'انجام شد',error:'خطایی رخ داد'};
 let root,icon,copy,timer,motion,sequence=0;const pending=new Set();let failed=false;
@@ -19,8 +20,8 @@ function draw(state){
 }
 export const commandFeedback={
  begin(){const token=++sequence;if(!pending.size)failed=false;pending.add(token);draw('pending');return token},
- finish(token,success){if(!pending.delete(token))return;failed||=!success;draw(pending.size?'pending':failed?'error':'success')},
+ finish(token,success,reason){if(!pending.delete(token))return;if(!success&&showCommandBlocked(reason)){if(pending.size)draw('pending');else if(root&&!root.hidden){clearTimeout(timer);slide(true)}return}failed||=!success;draw(pending.size?'pending':failed?'error':'success')},
  error(){failed=true;if(!pending.size)draw('error')},
 };
-// Compatibility entry for validation/local failures. Never creates another popup.
-export function showFeedback(){commandFeedback.error()}
+// State/precondition rejection is explained; transport failures retain the banner.
+export function showFeedback(reason){if(!showCommandBlocked(reason))commandFeedback.error()}

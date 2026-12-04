@@ -53,7 +53,7 @@ export function setupHomeShortcuts(container,{getSnapshot=()=>null,isConnected=(
  const confirmation=commandConfirmation();
  let confirming=false;
  let busy=false,job=null,selected=null;
- function show(){showFeedback()}
+ function show(caption,reason){showFeedback(reason)}
  const items=Array.from({length:8},(_,index)=>createShortcut(()=>click(index)));container.replaceChildren(...items.map(x=>x.button));
  function render(){const snapshot=getSnapshot();shortcutStates(snapshot?.values).forEach((state,index)=>{const blocked=shortcutBlock(snapshot,state,isConnected(),busy||job?.status==='running');items[index].update(state[0],state[1],blocked,selected===state[2]&&(busy||job?.status==='running'))})}
  function reply(r){if(r.status==='subscription_expired'){onExpired();return}onReply();job=null}

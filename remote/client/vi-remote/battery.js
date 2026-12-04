@@ -1,3 +1,4 @@
+import {showBlockedMessage} from './command-blocked.js';
 import {openDialog,closeDialog} from './motion.js';
 import {showFeedback} from './feedback.js';
 import {numberWheel} from './number-wheel.js';
@@ -77,16 +78,16 @@ export function setupBattery({getSnapshot,send,refresh,onExpired}){
   if(!dirty&&!pending){const next=String(Number.isFinite(val('chargeLimit'))?val('chargeLimit'):80);if($('chargeLimitInput').value!==next)change($('chargeLimitInput'),()=>$('chargeLimitInput').value=next);text('chargeLimitValue',n(val('chargeLimit'))+'%')}
   $('chargeLimitInput').style.setProperty('--fill',`${Math.max(0,Math.min(100,(Number($('chargeLimitInput').value)-60)/40*100))}%`);
   const policy=batteryPolicy(snapshot,Date.now(),busy());
-  $('chargeLimitInput').disabled=!!policy.limit;$('applyChargeLimit').disabled=!!policy.limit||!dirty;
-  $('scheduleToggle').disabled=!!policy.schedule;$('editSchedule').disabled=!!policy.schedule;
+  $('chargeLimitInput').disabled=!!policy.limit;$('applyChargeLimit').disabled=!policy.limit&&!dirty;$('applyChargeLimit').setAttribute('aria-disabled',String(!!policy.limit||!dirty));
+  $('scheduleToggle').disabled=false;$('editSchedule').disabled=false;for(const id of ['scheduleToggle','editSchedule'])$(id).setAttribute('aria-disabled',String(!!policy.schedule));
   $('scheduleToggle').checked=val('chargeScheduled')===true;
   text('limitReason',policy.limit);text('scheduleReason',policy.schedule);
   text('scheduleTimes',validTime(val('chargeStart'))&&validTime(val('chargeEnd'))?`${val('chargeStart')} — ${val('chargeEnd')}`:'— : —');
-  if($('scheduleDialog').open){$('scheduleSave').disabled=!!policy.schedule;}
+  if($('scheduleDialog').open){$('scheduleSave').disabled=false;$('scheduleSave').setAttribute('aria-disabled',String(!!policy.schedule));}
  };
  async function command(action,parameters){
   const policy=batteryPolicy(getSnapshot(),Date.now(),busy());
-  if(action==='limit'?policy.limit:policy.schedule)return;
+  const blocked=action==='limit'?policy.limit:policy.schedule;if(blocked){showBlockedMessage(blocked);render();return;}
   if($('scheduleDialog').open)closeDialog($('scheduleDialog'));pending=true;cooldownUntil=performance.now()+2500;setTimeout(()=>render(),2500);render();
   try{
    const r=await send({kind:'battery-command',action,...parameters});
@@ -95,15 +96,16 @@ export function setupBattery({getSnapshot,send,refresh,onExpired}){
   }catch{dirty=false}
   finally{pending=false;render();await refresh();render()}
  }
- $('chargeLimitInput').oninput=()=>{dirty=true;$('chargeLimitInput').style.setProperty('--fill',`${(Number($('chargeLimitInput').value)-60)/40*100}%`);$('chargeLimitValue').textContent=$('chargeLimitInput').value+'%';$('applyChargeLimit').disabled=!!batteryPolicy(getSnapshot(),Date.now(),busy()).limit};
+ $('chargeLimitInput').oninput=()=>{dirty=true;$('chargeLimitInput').style.setProperty('--fill',`${(Number($('chargeLimitInput').value)-60)/40*100}%`);$('chargeLimitValue').textContent=$('chargeLimitInput').value+'%';$('applyChargeLimit').disabled=false};
  $('applyChargeLimit').onclick=()=>command('limit',{percent:Number($('chargeLimitInput').value)});
  $('scheduleToggle').onchange=()=>{
+  const blocked=batteryPolicy(getSnapshot(),Date.now(),busy()).schedule;if(blocked){showBlockedMessage(blocked);render();return;}
   const v=getSnapshot()?.values||{};
   if($('scheduleToggle').checked&&(!validTime(v.chargeStart)||!validTime(v.chargeEnd))){openSchedule();render();return}
   command('schedule',{enabled:$('scheduleToggle').checked,start:v.chargeStart,end:v.chargeEnd});
  };
  const scheduleWheels=['StartHour','StartMinute','EndHour','EndMinute'].map(key=>numberWheel($('schedule'+key),{min:0,max:key.endsWith('Hour')?23:59,pad:true}));
- function openSchedule(){if(batteryPolicy(getSnapshot(),Date.now(),busy()).schedule)return;const v=getSnapshot()?.values||{};const times=[validTime(v.chargeStart)?v.chargeStart:'23:00',validTime(v.chargeEnd)?v.chargeEnd:'07:00'];openDialog($('scheduleDialog'));times.flatMap(t=>t.split(':').map(Number)).forEach((n,i)=>scheduleWheels[i].set(n));scheduleWheels[0].focus();render()}
+ function openSchedule(){const blocked=batteryPolicy(getSnapshot(),Date.now(),busy()).schedule;if(blocked){showBlockedMessage(blocked);return;}const v=getSnapshot()?.values||{};const times=[validTime(v.chargeStart)?v.chargeStart:'23:00',validTime(v.chargeEnd)?v.chargeEnd:'07:00'];openDialog($('scheduleDialog'));times.flatMap(t=>t.split(':').map(Number)).forEach((n,i)=>scheduleWheels[i].set(n));scheduleWheels[0].focus();render()}
  const selectedTime=offset=>scheduleWheels.slice(offset,offset+2).map(w=>String(w.value).padStart(2,'0')).join(':');
  $('editSchedule').onclick=openSchedule;$('scheduleCancel').onclick=()=>closeDialog($('scheduleDialog'));
  $('scheduleSave').onclick=()=>{const start=selectedTime(0),end=selectedTime(2);if(!validTime(start)||!validTime(end)||start===end){showFeedback();return}command('schedule',{enabled:true,start,end})};

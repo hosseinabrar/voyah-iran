@@ -51,14 +51,14 @@ export function createCommandState({send,getSnapshot,onChange,notify,onExpired=(
    while(job?.status==='running'&&now()<deadline){await sleep(800);r=await request({kind:'vehicle-command',action:'status',job:job.id});const next=r.control?.job;if(!next||next.id!==job.id)throw Error('Missing command result');job=next}
    let status=job?.status||r.status;
    if(status==='accepted'&&Object.keys(patch).length){
-    while(now()<deadline){if(m.action==='climate-send'||m.action==='climate-start-now'){const state=await request({kind:'vehicle-command',action:'climate-state'});const result=state.control?.result;if(requestId&&result?.id===requestId&&!['running','accepted','confirmed','already'].includes(result.status))throw Error('Climate command failed');if(state.control)r={...r,control:state.control}}const result=await request({kind:'snapshot',page:m.kind==='battery-command'?'battery':String(m.command).startsWith('900:')?'climate':'vehicle'});if(result.snapshot)onSnapshot(result.snapshot);if(matches(patch,at,result.snapshot)){status='confirmed';break}await sleep(800)}
+    while(now()<deadline){if(m.action==='climate-send'||m.action==='climate-start-now'){const state=await request({kind:'vehicle-command',action:'climate-state'});const result=state.control?.result;if(requestId&&result?.id===requestId&&!['running','accepted','confirmed','already'].includes(result.status))throw Object.assign(Error('Climate command failed'),{reason:result.reason||result.status});if(state.control)r={...r,control:state.control}}const result=await request({kind:'snapshot',page:m.kind==='battery-command'?'battery':String(m.command).startsWith('900:')?'climate':'vehicle'});if(result.snapshot)onSnapshot(result.snapshot);if(matches(patch,at,result.snapshot)){status='confirmed';break}await sleep(800)}
    }
    // A receipt for a stateful command is not proof of execution.
-   if(!['ok','confirmed','already','scheduled','cancelled'].includes(status)&&!(status==='accepted'&&!Object.keys(patch).length))throw Object.assign(Error('Command failed'),{response:r});
+   if(!['ok','confirmed','already','scheduled','cancelled'].includes(status)&&!(status==='accepted'&&!Object.keys(patch).length))throw Object.assign(Error('Command failed'),{response:r,reason:job?.reason||r.reason||status});
    for(const key of Object.keys(patch))latestSuccess.set(key,Math.max(id,latestSuccess.get(key)||0));
    overlays.set(id,{patch,at,done:true,confirmedAt:now()});notify.finish(token,true);onChange();
    return {...r,...(r.status==='accepted'&&status==='confirmed'?{status:'confirmed'}:{})};
-  }catch(e){overlays.delete(id);notify.finish(token,false);onChange();throw e}
+  }catch(e){overlays.delete(id);notify.finish(token,false,e.reason);onChange();throw e}
  }
  return {snapshot,execute};
 }
