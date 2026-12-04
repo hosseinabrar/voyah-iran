@@ -106,6 +106,15 @@ for name in ('power_on','power_off','cool_start','heat_start'):
  atom=copy.deepcopy(x['atoms'][name])
  for phase in ('pre','execute','result'):atom[phase]=copy.deepcopy(c['atoms'][name][phase])
  x['atoms']['x_climate_'+name]=atom
+# X remote HVAC produces power=2/remoteMode=2 (verified live), although
+# legacy body preconditions expect power 1/3. Reuse exactly C's remote-power
+# acceptance branch, not additional gear/READY requirements of our own.
+for name in ('door_unlock','door_lock','hazard_on','search_start_horn','search_start_lamp'):
+ assert x['atoms'][name]['frames']==c['atoms'][name]['frames'],name
+ assert x['atoms'][name]['auth']==c['atoms'][name]['auth'],name
+ branch=next(b for b in c['atoms'][name]['pre'] if b['value']=='pass' and
+             any(i['signal']=='bcm_remoteMode' and i['relation']=='equal' and i['value']=='2' for i in b['items']))
+ x['atoms'][name]['pre'].insert(0,copy.deepcopy(branch))
 # Official C omits front ventilation levels 1/3 present in Voyah Tweaks.
 # Reuse only those audited atoms after matching the complete CAN schema and
 # each seat's existing level-2/off contracts; never extend unknown firmware.

@@ -2170,3 +2170,22 @@ remains in place. This handles commands issued through our app/timer, not an
 unimplemented background watcher for arbitrary in-car control transitions.
 No standalone power button, binary build, installation or physical test in this
 change. Native guard/engine tests and agent scheduler tests cover software paths.
+
+2026-12-05 X home controls during remote climate (source)
+Legacy X body preconditions reject power2 for unlock/hazard/search, while the
+verified climate route produces power2/remoteMode2. Compile the exact C OEM
+remote-power acceptance branch into X lock/unlock, hazard_on and search horn/lamp
+only after identical request-frame/authentication checks. Horn retains locked-door
+requirement. Original branches, target/result checks and BCM authentication stay.
+Owner requested removal of our invented general P/non-READY restriction for these
+controls. Direct XML inspection confirms no universal P/READY gate for these
+commands: C accepts power2/remoteMode2 directly. Its separate non-remote lock/unlock
+branch includes READY; X lock has its own driveReady branch. Those OEM branches
+remain unchanged. Availability and execution now omit our blanket stationary gate
+only for these four command IDs on audited X/VT-C/Official-C profiles. Climate,
+vehicle power, windows, trunk and other commands are outside this change.
+Tests cover remote climate, no added gear/READY dependency, stale remote mode,
+non-remote restrictions, locked-door requirement and unchanged unrelated guards.
+This X compatibility branch is a deliberate C-derived adaptation, not claimed
+as original X XML. Physical BCM acceptance still needs a vehicle test. No build,
+installation or deployment performed. Today's device failure code was not read.

@@ -74,6 +74,10 @@ def stationary(s):
  if gear!=0:raise Failure('state_blocked',reason='park_required')
  if ready!=0:raise Failure('state_blocked',reason='ready_off_required')
 
+def command_stationary(p,ident,s):
+ if p['name'] in ('Original-X','VT-C','Official-C-2.2.2') and ident in ('10:0','10:1','5:1','1:2'):return
+ stationary(s)
+
 def execute(send,transport_deadline=None,snapshot_reader=None):
  read_snapshot=snapshot_reader or snapshot
  lock=open(BASE+'/vehicle-command.lock','a')
@@ -133,7 +137,7 @@ def execute(send,transport_deadline=None,snapshot_reader=None):
    if feedback:
     a=dict(a,timeout=10000,result=[dict(value='pass',items=[dict(signal=feedback[0],relation='equal',value=str(feedback[1]))])])
   if time.time()+a['timeout']/1000.0>=end:raise Failure('unconfirmed',name)
-  s=read_snapshot();stationary(s)
+  s=read_snapshot();command_stationary(p,q.get('command'),s)
   if activation_atom(name,params):battery_guard(s)
   check(a['pre'],s,name,'pre')
   if not check(a['execute'],s,name,'execute'):return False
@@ -153,7 +157,7 @@ def execute(send,transport_deadline=None,snapshot_reader=None):
   limit=min(end,time.time()+a['timeout']/1000.0)
   while time.time()<limit:
    time.sleep(.15)
-   s=read_snapshot();stationary(s)
+   s=read_snapshot();command_stationary(p,q.get('command'),s)
    if not a['result']:continue
    for c in a['result']:
     if c['value']=='pass' and match(c,s,since) is True:return bool(payload)
@@ -212,7 +216,7 @@ def availability(p,s):
    if not c:raise Failure('profile_unavailable')
    if c['unsupported']:raise Failure(c['unsupported'])
    if not 0<=time.time()*1000-s.get('lastCANAt',0)<3000:raise Failure('data_unavailable')
-   stationary(s);changed=False
+   command_stationary(p,cid,s);changed=False
    for step in c['steps']:
     a=p['atoms'][step['name']]
     if a['unsupported']:raise Failure(a['unsupported'])

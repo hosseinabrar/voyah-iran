@@ -105,6 +105,19 @@ func stationary(s *Snapshot) error {
 	}
 	return nil
 }
+
+// These body commands use the audited OEM preconditions directly. A blanket
+// P/non-READY gate would reject states explicitly accepted by the factory.
+func commandStationary(p *Profile, id string, s *Snapshot) error {
+	if p.Name == "Original-X" || p.Name == "VT-C" || p.Name == "Official-C-2.2.2" {
+		switch id {
+		case "10:0", "10:1", "5:1", "1:2":
+			return nil
+		}
+	}
+	return stationary(s)
+}
+
 func Availability(p *Profile, s *Snapshot) Object {
 	out := Object{}
 	for _, id := range []string{"5:1", "1:2", "10:0", "10:1", "11:1", "11:0", "8:2", "8:0", "9:2", "9:0", "56:0"} {
@@ -138,7 +151,7 @@ func available(p *Profile, s *Snapshot, id string) (bool, error) {
 	if age < 0 || age >= 3000 {
 		return false, fail("data_unavailable")
 	}
-	if e := stationary(s); e != nil {
+	if e := commandStationary(p, id, s); e != nil {
 		return false, e
 	}
 	changed := false
@@ -334,7 +347,7 @@ func (e *Engine) Execute(p *Profile, q Request) (Object, error) {
 		if err != nil {
 			return false, err
 		}
-		if err = stationary(s); err != nil {
+		if err = commandStationary(p, q.Command, s); err != nil {
 			return false, err
 		}
 		if p.Name == "Original-X" && c.Climate && (name == "DrSeatHeat_close" || name == "PassSeatHeat_close") {
@@ -368,7 +381,7 @@ func (e *Engine) Execute(p *Profile, q Request) (Object, error) {
 					if err != nil {
 						return false, err
 					}
-					if err = stationary(s); err != nil {
+					if err = commandStationary(p, q.Command, s); err != nil {
 						return false, err
 					}
 				}
@@ -418,7 +431,7 @@ func (e *Engine) Execute(p *Profile, q Request) (Object, error) {
 			if err != nil {
 				return false, err
 			}
-			if err = stationary(s); err != nil {
+			if err = commandStationary(p, q.Command, s); err != nil {
 				return false, err
 			}
 			for _, cond := range a.Result {
