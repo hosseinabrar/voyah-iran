@@ -1,0 +1,11 @@
+[Unit]
+Description=Recheck TBox mobile data
+After=TBox-antenna.service
+BindsTo=TBox-antenna.service
+PartOf=TBox-antenna.service
+[Timer]
+OnActiveSec=15
+OnUnitInactiveSec=30
+AccuracySec=2
+WakeSystem=false
+Unit=TBox-network.service

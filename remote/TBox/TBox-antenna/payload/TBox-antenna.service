@@ -1,6 +1,7 @@
 [Unit]
 Description=TBox antenna and headunit network
 After=ql-rild.service hirain-boot.service
+Wants=TBox-network.timer
 [Service]
 Type=oneshot
 ExecStart=/bin/sh /usr/local/lib/TBox-antenna/connect.sh

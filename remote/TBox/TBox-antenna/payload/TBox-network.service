@@ -1,0 +1,12 @@
+[Unit]
+Description=TBox mobile data reconciliation
+After=TBox-antenna.service
+BindsTo=TBox-antenna.service
+PartOf=TBox-antenna.service
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /usr/local/lib/TBox-antenna/reconcile.sh
+TimeoutStartSec=60
+TimeoutStopSec=5
+StandardOutput=null
+StandardError=null

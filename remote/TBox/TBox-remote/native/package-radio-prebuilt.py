@@ -14,7 +14,7 @@ BOX=Path(__file__).resolve().parents[1]
 WORK=BOX.parents[2].parent/'work'
 X=BOX.parent/'TBox-antenna/payload'
 NAMES=('install.sh','preflight.sh','bootstrap.sh','connect.sh','rollback.sh',
-       'common.sh','uninstall.sh','TBox-antenna.service','apns.tsv','apn-override',
+       'reconcile.sh','TBox-network.timer','TBox-network.service','common.sh','uninstall.sh','TBox-antenna.service','apns.tsv','apn-override',
        'hrild-signal','libvendor-ril-test.so','SHA256SUMS','after-stop.sh',
        'https-probe','iran-apns-source.json','status.sh','dns-override')
 C={
