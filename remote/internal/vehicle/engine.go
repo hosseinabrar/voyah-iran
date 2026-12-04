@@ -106,14 +106,21 @@ func stationary(s *Snapshot) error {
 	return nil
 }
 
-// These body commands use the audited OEM preconditions directly. A blanket
-// P/non-READY gate would reject states explicitly accepted by the factory.
+// Owner policy: only trunk opening adds a gear requirement to audited OEM
+// conditions. Closing the trunk and all other commands use OEM state gates.
 func commandStationary(p *Profile, id string, s *Snapshot) error {
 	if p.Name == "Original-X" || p.Name == "VT-C" || p.Name == "Official-C-2.2.2" {
-		switch id {
-		case "10:0", "10:1", "5:1", "1:2":
+		if id != "11:1" {
 			return nil
 		}
+		gear := value(s, "vcu_gear", 0)
+		if gear == nil {
+			return fail("data_unavailable")
+		}
+		if *gear != 0 {
+			return &Failure{Status: "state_blocked", Reason: "park_required"}
+		}
+		return nil
 	}
 	return stationary(s)
 }
@@ -285,15 +292,6 @@ func (e *Engine) Execute(p *Profile, q Request) (Object, error) {
 		}
 		e.Sleep(200 * time.Millisecond)
 	}
-	for _, k := range c.RequireZero {
-		v := value(initial, k, 0)
-		if v == nil {
-			return nil, fail("data_unavailable")
-		}
-		if *v != 0 {
-			return nil, &Failure{Status: "state_blocked", Reason: "opposite_seat_mode"}
-		}
-	}
 	battery := func(s *Snapshot) error {
 		reason := BatteryStatus(p.Name, value(s, "bms_SOC", 0))
 		if reason == "" {
@@ -464,9 +462,6 @@ func (e *Engine) Execute(p *Profile, q Request) (Object, error) {
 		if step.OnlyHVACOff && (hvac == nil || (*hvac != 0 && *hvac != 1)) {
 			return nil, fail("data_unavailable")
 		}
-	}
-	if (q.Command == "900:5" || q.Command == "900:6") && (hvac == nil || *hvac != 1) {
-		return nil, &Failure{Status: "state_blocked", Reason: "climate_off"}
 	}
 	for _, step := range c.Steps {
 		if step.OnlySignal != "" {

@@ -18,7 +18,7 @@ func TestXClimatePreparesBeforeFreshBattery(t *testing.T) {
 		{"missing battery rolls back", "Original-X", 0, false, false, 0, []int{1, 3}},
 		{"low after preparation rolls back", "Original-X", 190, true, false, 0, []int{1, 3}},
 		{"known low never powers on", "Original-X", 190, true, true, 0, nil},
-		{"ready never powers on", "Original-X", 613, true, false, 1, nil},
+		{"no invented ready gate in fixture", "Original-X", 613, true, false, 1, []int{1, 2}},
 		{"C retains initial guard", "Official-C-2.2.2", 61, true, false, 0, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

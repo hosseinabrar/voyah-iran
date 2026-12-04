@@ -1,6 +1,9 @@
 package vehicle
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestHomeCommandsDuringRemoteClimate(t *testing.T) {
 	for _, profile := range []string{"Original-X", "Official-C-2.2.2", "VT-C"} {
@@ -67,12 +70,66 @@ func TestHomeCommandsDuringRemoteClimate(t *testing.T) {
 	}
 }
 
-func TestUnauditedCommandsRetainStationaryGuard(t *testing.T) {
-	p, s := powerFixture(t, "Original-X")
-	s.Raw["vcu_ready"] = 1
-	for _, id := range []string{"900:1", "56:0", "11:1", "8:0"} {
-		if commandStationary(p, id, s) == nil {
-			t.Fatal(id)
+func TestAllCommandsOnlyAddParkForTrunkOpening(t *testing.T) {
+	ps, err := Profiles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range ps {
+		if p.Name != "Original-X" && p.Name != "VT-C" && p.Name != "Official-C-2.2.2" {
+			continue
+		}
+		for _, c := range p.Commands {
+			s := &Snapshot{Raw: map[string]float64{}, RawTimes: map[string]int64{}}
+			err := commandStationary(&p, c.ID, s)
+			if c.ID == "11:1" {
+				if err == nil {
+					t.Fatal("missing gear allowed")
+				}
+			} else if err != nil {
+				t.Fatalf("invented gate %s %s: %v", p.Name, c.ID, err)
+			}
+		}
+		for _, gear := range []float64{0, 1, 2, 3} {
+			s := &Snapshot{Raw: map[string]float64{"vcu_gear": gear, "vcu_ready": 1}, RawTimes: map[string]int64{"vcu_gear": nowMS(), "vcu_ready": nowMS()}}
+			if err := commandStationary(&p, "11:1", s); (err == nil) != (gear == 0) {
+				t.Fatalf("open gear=%v: %v", gear, err)
+			}
+			if err := commandStationary(&p, "11:0", s); err != nil {
+				t.Fatal("close gear gate", err)
+			}
+			s.RawTimes["vcu_gear"] = nowMS() - 4000
+			if commandStationary(&p, "11:1", s) == nil {
+				t.Fatal("stale gear allowed")
+			}
+		}
+	}
+}
+
+func TestEngineTrunkParkPolicyAndOEMConditions(t *testing.T) {
+	for _, name := range []string{"Original-X", "Official-C-2.2.2"} {
+		for _, tc := range []struct {
+			id           string
+			gear         float64
+			factoryBlock bool
+			sends        int
+		}{
+			{"11:1", 1, false, 0}, {"11:1", 0, false, 1}, {"11:0", 1, false, 1},
+			{"8:0", 1, false, 1}, {"11:0", 0, true, 0}, {"8:0", 0, true, 0},
+		} {
+			p := &Profile{Name: name, Commands: []Command{{ID: tc.id, Steps: []Step{{Name: "fixture"}}}}, Atoms: map[string]Atom{"fixture": {Pre: []Condition{{Value: "pass", Items: []Item{{Signal: "bcm_pepsPowerMode", Relation: "equal", Value: "1"}}}}, Frames: []Frame{{ID: 88, Data: make([]int, 8), Mask: make([]int, 8)}}}}}
+			power := float64(1)
+			if tc.factoryBlock {
+				power = 2
+			}
+			sends := 0
+			e := Engine{Now: time.Now, Sleep: func(time.Duration) {}, Read: func() (*Snapshot, error) {
+				return &Snapshot{Raw: map[string]float64{"vcu_gear": tc.gear, "vcu_ready": 1, "bcm_pepsPowerMode": power}, RawTimes: map[string]int64{"vcu_gear": nowMS(), "vcu_ready": nowMS(), "bcm_pepsPowerMode": nowMS()}}, nil
+			}, Send: func([]Frame, bool) error { sends++; return nil }}
+			out, err := e.Execute(p, Request{Command: tc.id, Deadline: time.Now().Add(time.Minute).UnixMilli()})
+			if sends != tc.sends {
+				t.Fatalf("%s %+v sends=%d out=%v err=%v", name, tc, sends, out, err)
+			}
 		}
 	}
 }

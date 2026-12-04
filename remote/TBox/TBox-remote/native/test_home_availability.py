@@ -16,7 +16,7 @@ a=availability(bcm_pepsPowerMode=2,bcm_remoteMode=0);assert a['5:1']['reason']==
 assert availability(bcm_pepsPowerMode=2,bcm_remoteMode=2)['5:1']['available']
 for changed in [snapshot(vcu_gear=1),snapshot(vcu_ready=1)]:
  assert e.availability(p,changed)['commands']['5:1']['available']
- assert not e.availability(p,changed)['commands']['8:0']['available']
+ assert e.availability(p,changed)['commands']['8:0']['reason'] not in ('park_required','ready_off_required')
 s=snapshot();s['rawTimes']['vcu_gear']=now-3001;assert e.availability(p,s)['commands']['5:1']['available']
 # Ordered OR branches: a missing remote-mode signal is irrelevant when power is off.
 s=snapshot();del s['raw']['bcm_remoteMode'];assert e.availability(p,s)['commands']['5:1']['available']
@@ -28,6 +28,7 @@ for power in [0,1,2,3]:
    c=next(c for c in p['commands'] if c['id']==cid)
    try:
     changed=False
+    e.command_stationary(p,cid,s)
     for step in c['steps']:
      atom=p['atoms'][step['name']];e.check(atom['pre'],s,step['name'],'pre');changed=e.check(atom['execute'],s,step['name'],'execute') or changed
     expected=changed

@@ -202,7 +202,7 @@ func Climate(p *Profile, id string, params map[string]any) *Command {
 	return c
 }
 func xClimate(p *Profile, id string, code int, params map[string]any) *Command {
-	var names, guards []string
+	var names []string
 	n := func(k string) float64 { v, _ := number(params[k]); return v }
 	switch code {
 	case 0, 8, 9:
@@ -243,7 +243,6 @@ func xClimate(p *Profile, id string, code int, params map[string]any) *Command {
 			}
 			names = append(names, v[0]+"SeatHeat_"+suffix)
 		}
-		guards = []string{"dscu_fsvh_drSeatVentSts", "dscu_fsvh_passSeatVentSts"}
 	default:
 		if len(params) > 0 {
 			return nil
@@ -258,23 +257,22 @@ func xClimate(p *Profile, id string, code int, params map[string]any) *Command {
 		case 53:
 			names = []string{"heat_stop"}
 		case 10, 11, 12, 13, 30, 31, 32, 33:
-			seat, raw := "Dr", "dr"
+			seat := "Dr"
 			if code >= 20 {
-				seat, raw = "Pass", "pass"
+				seat = "Pass"
 			}
 			level := code % 10
 			suffix := "close"
 			if level > 0 {
 				names = append(names, "x_climate_power_on")
 				suffix = "lv" + strconv.Itoa(level)
-				guards = []string{"dscu_fsvh_" + raw + "SeatVentSts"}
 			}
 			names = append(names, seat+"SeatHeat_"+suffix)
 		default:
 			return nil
 		}
 	}
-	c := &Command{ID: id, Climate: true, RequireZero: guards}
+	c := &Command{ID: id, Climate: true}
 	for _, name := range names {
 		if !(code == 0 || code == 8 || code == 9) {
 			a, ok := p.Atoms[name]

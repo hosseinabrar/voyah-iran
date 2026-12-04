@@ -75,7 +75,12 @@ def stationary(s):
  if ready!=0:raise Failure('state_blocked',reason='ready_off_required')
 
 def command_stationary(p,ident,s):
- if p['name'] in ('Original-X','VT-C','Official-C-2.2.2') and ident in ('10:0','10:1','5:1','1:2'):return
+ if p['name'] in ('Original-X','VT-C','Official-C-2.2.2'):
+  if ident=='11:1':
+   gear=value(s,'vcu_gear')
+   if gear is None:raise Failure('data_unavailable')
+   if gear!=0:raise Failure('state_blocked',reason='park_required')
+  return
  stationary(s)
 
 def execute(send,transport_deadline=None,snapshot_reader=None):
@@ -119,10 +124,6 @@ def execute(send,transport_deadline=None,snapshot_reader=None):
   except Failure:
    if time.time()>=wait:raise
    time.sleep(.2)
- for key in command.get('require_zero',[]):
-  actual=value(initial_snapshot,key)
-  if actual is None:raise Failure('data_unavailable')
-  if actual!=0:raise Failure('state_blocked',reason='opposite_seat_mode')
  def battery_guard(s):
   reason=battery_status(battery_percent(p['name'],value(s,'bms_SOC')))
   if reason:raise Failure('state_blocked' if reason=='battery_low' else reason,reason=reason)
@@ -172,7 +173,6 @@ def execute(send,transport_deadline=None,snapshot_reader=None):
  if any(step.get('only_if_hvac_off') for step in steps):
   initial_hvac=value(initial_snapshot,'ac_systemOnOffSts')
   if initial_hvac not in (0,1):raise Failure('data_unavailable')
- if q.get('command') in ('900:5','900:6') and value(initial_snapshot,'ac_systemOnOffSts')!=1:raise Failure('state_blocked',reason='climate_off')
  try:
   for step in steps:
    if step.get('only_if_signal'):

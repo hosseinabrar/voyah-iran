@@ -88,7 +88,7 @@ class XClimateTests(unittest.TestCase):
    self.assertIn('DrSeatHeat_lv3',names)
    self.assertIn('PassSeatHeat_lv1',names)
    self.assertNotIn('ac_ctrl',names)
-   self.assertTrue(c['require_zero'])
+   self.assertFalse(c.get('require_zero'))
   for code in (8,9):
    names=[s['name'] for s in command(self.p,'900:'+str(code),{})['steps']]
    self.assertIn('DrSeatHeat_close',names)
@@ -102,12 +102,12 @@ class XClimateTests(unittest.TestCase):
    self.assertEqual([s['name'] for s in c['steps']],['x_climate_power_on',opposite,'x_climate_'+mode])
    self.assertIsNone(command(self.p,'900:'+str(code),{'temperature':23}))
    self.assertTrue(all(f['id']==0x58 for st in c['steps'] for f in self.p['atoms'][st['name']]['frames']))
- def test_heat_is_independent_and_refuses_unstoppable_opposite_mode(self):
+ def test_heat_is_independent_without_added_opposite_mode_guard(self):
   for base,seat,signal in [(10,'Dr','dr'),(30,'Pass','pass')]:
    for level in range(4):
     c=command(self.p,'900:'+str(base+level),{})
     self.assertEqual(c['steps'],([{'name':'x_climate_power_on'}] if level else [])+[{'name':seat+'SeatHeat_'+('lv'+str(level) if level else 'close')}])
-    self.assertEqual(c['require_zero'],['dscu_fsvh_'+signal+'SeatVentSts'] if level else [])
+    self.assertFalse(c.get('require_zero'))
   for code in [1,2,4,21,41]:self.assertIsNone(command(self.p,'900:'+str(code),{}))
  def test_x_one_touch_stop_never_powers_on_or_activates_seats(self):
   for code,name in [(52,'cool_stop'),(53,'heat_stop')]:

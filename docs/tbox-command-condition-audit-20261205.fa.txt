@@ -1,22 +1,18 @@
 ممیزی شروط فرمان‌های X و C — ۲۰۲۶/۱۲/۰۵
-این ممیزی تطبیق سورس است، نه تست اجرای همهٔ فرمان‌ها روی خودرو.
-شروط عمومی افزودهٔ موتور: P و خارج از READY؛ استثنای اصلاح‌شده: 10:0،10:1،5:1،1:2.
-قاعدهٔ محصول: SOC>=20 برای فعال‌سازی تهویه/صندلی؛ در XML این دو رام نیست. تصمیم مالک در انتظار پاسخ.
-احراز هویت، تازگی داده، محدودیت مهلت و جلوگیری از اجرای هم‌زمان شروط اعتبار و امنیت درخواست‌اند.
-شارژ: شرط AC=3/DC=3/BMS=9 منشأ FragmentChargeBindingImpl دارد؛ حد شارژ به وصل‌بودن گان محدود نشده.
-ترکیب X: require_zero سردکن، محدودیت مسیر مستقل اثبات‌نشده است؛ شرط XML نیست.
-A/C فقط هنگام HVAC روشن: قاعدهٔ رابط قبلی، نه شرط عمومی XML؛ در رابط فعلی دکمهٔ مستقل ندارد.
-خاموشی خودکار برق: P/READY، remoteMode2 و بررسی شیشهٔ C کنترل‌های افزودهٔ ما هستند؛ شرط مصرف‌کننده‌های دیگر از اتم C آمده.
-پیش از حذف شروط افزودهٔ سایر فرمان‌ها، بررسی موردی و تأیید لازم است؛ حذف سراسری انجام نشد.
+سیاست نهایی تأییدشدهٔ مالک: فقط حداقل باتری ۲۰٪ برای فعال‌سازی تهویه و صندلی‌ها و شرط P برای بازکردن صندوق؛ بقیهٔ شروط وضعیت خودرو مطابق قرارداد کارخانه.
+بستن صندوق شرط P افزوده ندارد. شروط عمومی P/READY، منع گرمایش X هنگام سردکن، و HVAC روشن برای A/C حذف شدند. شرط مستقل شیشه برای قطع برق حذف شد؛ شروط مصرف‌کننده‌های اتم کارخانه حفظ شدند.
+احراز هویت، تازگی داده، مهلت اجرا، اعتبار پارامترها و جلوگیری از اجرای هم‌زمان حفظ شدند.
+شارژ: شرط AC=3/DC=3/BMS=9 از FragmentChargeBindingImpl است. حد شارژ به وصل‌بودن گان محدود نشده.
+این گزارش تطبیق سورس و تست نرم‌افزاری است؛ بیلد، نصب و تست خودرو انجام نشده است.
 
 Original-X — 60 فرمان، 73 اتم
 اختلاف‌های دقیق شروط با XML: search_start_horn/pre, search_start_lamp/pre, hazard_on/pre, door_lock/pre, door_unlock/pre, x_climate_power_on: افزوده, x_climate_power_off: افزوده, x_climate_cool_start: افزوده, x_climate_heat_start: افزوده
-فرمان 1:0 | توقف یافتن خودرو | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 1:0 | توقف یافتن خودرو | شروط اختصاصی کارخانه
 اتم‌ها: search_stop
   search_stop/pre/pass: bcm_pepsPowerMode equal 1
   search_stop/pre/pass: bcm_pepsPowerMode equal 3
   search_stop/pre/no_pass: bcm_pepsPowerMode unequal 1 AND bcm_pepsPowerMode unequal 3
-فرمان 1:1 | یافتن خودرو و درخواست عکس | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 1:1 | یافتن خودرو و درخواست عکس | شروط اختصاصی کارخانه
 اتم‌ها: search_start_horn, search_start_lamp, pic_dvr_search
   search_start_horn/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2 AND bcm_doorFLLockSts equal 0
   search_start_horn/pre/pass: bcm_pepsPowerMode equal 1 AND bcm_doorFLLockSts equal 0
@@ -30,7 +26,7 @@ Original-X — 60 فرمان، 73 اتم
   pic_dvr_search/pre/pass: bcm_pepsPowerMode equal 1
   pic_dvr_search/pre/pass: bcm_pepsPowerMode equal 3
   pic_dvr_search/pre/no_pass: bcm_pepsPowerMode unequal 1 AND bcm_pepsPowerMode unequal 3
-فرمان 1:2 | یافتن خودرو | بدون شرط عمومی افزوده P/READY
+فرمان 1:2 | یافتن خودرو | شروط اختصاصی کارخانه
 اتم‌ها: search_start_horn, search_start_lamp
   search_start_horn/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2 AND bcm_doorFLLockSts equal 0
   search_start_horn/pre/pass: bcm_pepsPowerMode equal 1 AND bcm_doorFLLockSts equal 0
@@ -41,10 +37,10 @@ Original-X — 60 فرمان، 73 اتم
   search_start_lamp/pre/pass: bcm_pepsPowerMode equal 1
   search_start_lamp/pre/pass: bcm_pepsPowerMode equal 3
   search_start_lamp/pre/no_pass: bcm_pepsPowerMode unequal 1 AND bcm_pepsPowerMode unequal 3
-فرمان 1:240 | خاموش کردن برای به‌روزرسانی | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 1:240 | خاموش کردن برای به‌روزرسانی | شروط اختصاصی کارخانه
 اتم‌ها: power_off_ota
   power_off_ota/execute/pass: bcm_pepsPowerMode equal 3
-فرمان 1:241 | فعال کردن خودرو | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 1:241 | فعال کردن خودرو | شروط اختصاصی کارخانه
 اتم‌ها: power_on
   power_on/pre/pass: bcm_pepsPowerMode equal 1
   power_on/pre/pass: bcm_pepsPowerMode equal 3
@@ -52,35 +48,35 @@ Original-X — 60 فرمان، 73 اتم
   power_on/execute/pass: bcm_pepsPowerMode unequal 3
   power_on/execute/pass: HV_Network_active unequal 1
   power_on/execute/no_pass: bcm_pepsPowerMode equal 3 AND HV_Network_active equal 1
-فرمان 1:257 | عکس دوربین 1 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 1:257 | عکس دوربین 1 | شروط اختصاصی کارخانه
 اتم‌ها: pic_dvr
   pic_dvr/pre/pass: bcm_pepsPowerMode equal 1
   pic_dvr/pre/pass: bcm_pepsPowerMode equal 3
   pic_dvr/pre/pass: bcm_pepsPowerMode equal 2 AND vcu_driveReady equal 0
   pic_dvr/pre/no_pass: bcm_pepsPowerMode equal 2 AND vcu_driveReady unequal 0
   pic_dvr/pre/no_pass: bcm_pepsPowerMode unequal 1 AND bcm_pepsPowerMode unequal 3 AND vcu_driveReady unequal 0
-فرمان 1:258 | عکس دوربین 2 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 1:258 | عکس دوربین 2 | شروط اختصاصی کارخانه
 اتم‌ها: pic_roa
   pic_roa/pre/pass: bcm_pepsPowerMode equal 1
   pic_roa/pre/pass: bcm_pepsPowerMode equal 3
   pic_roa/pre/pass: bcm_pepsPowerMode equal 2 AND vcu_driveReady equal 0
   pic_roa/pre/no_pass: bcm_pepsPowerMode equal 2 AND vcu_driveReady unequal 0
   pic_roa/pre/no_pass: bcm_pepsPowerMode unequal 1 AND bcm_pepsPowerMode unequal 3 AND vcu_driveReady unequal 0
-فرمان 1:260 | عکس دوربین 3 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 1:260 | عکس دوربین 3 | شروط اختصاصی کارخانه
 اتم‌ها: pic_dms
   pic_dms/pre/pass: bcm_pepsPowerMode equal 1
   pic_dms/pre/pass: bcm_pepsPowerMode equal 3
   pic_dms/pre/pass: bcm_pepsPowerMode equal 2 AND vcu_driveReady equal 0
   pic_dms/pre/no_pass: bcm_pepsPowerMode equal 2 AND vcu_driveReady unequal 0
   pic_dms/pre/no_pass: bcm_pepsPowerMode unequal 1 AND bcm_pepsPowerMode unequal 3 AND vcu_driveReady unequal 0
-فرمان 5:0 | فلاشر خاموش | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 5:0 | فلاشر خاموش | شروط اختصاصی کارخانه
 اتم‌ها: hazard_off
   hazard_off/pre/pass: bcm_pepsPowerMode equal 1
   hazard_off/pre/pass: bcm_pepsPowerMode equal 3
   hazard_off/pre/no_pass: bcm_pepsPowerMode unequal 1 AND bcm_pepsPowerMode unequal 3
   hazard_off/execute/pass: bcm_hazardLightSts equal 1
   hazard_off/execute/no_pass: bcm_hazardLightSts unequal 1
-فرمان 5:1 | فلاشر روشن | بدون شرط عمومی افزوده P/READY
+فرمان 5:1 | فلاشر روشن | شروط اختصاصی کارخانه
 اتم‌ها: hazard_on
   hazard_on/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
   hazard_on/pre/pass: bcm_pepsPowerMode equal 1
@@ -88,7 +84,7 @@ Original-X — 60 فرمان، 73 اتم
   hazard_on/pre/no_pass: bcm_pepsPowerMode unequal 1 AND bcm_pepsPowerMode unequal 3
   hazard_on/execute/pass: bcm_hazardLightSts unequal 1
   hazard_on/execute/no_pass: bcm_hazardLightSts equal 1
-فرمان 8:0 | بستن شیشه‌ها | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 8:0 | بستن شیشه‌ها | شروط اختصاصی کارخانه
 اتم‌ها: win_close
   win_close/pre/pass: bcm_pepsPowerMode equal 1
   win_close/pre/pass: bcm_pepsPowerMode equal 3
@@ -99,7 +95,7 @@ Original-X — 60 فرمان، 73 اتم
   win_close/execute/pass: bcm_windowRFSts unequal 2
   win_close/execute/pass: bcm_windowLRSts unequal 2
   win_close/execute/pass: bcm_windowRRSts unequal 2
-فرمان 8:1 | باز کردن شیشه‌ها | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 8:1 | باز کردن شیشه‌ها | شروط اختصاصی کارخانه
 اتم‌ها: win_open
   win_open/pre/pass: bcm_pepsPowerMode equal 1
   win_open/pre/pass: bcm_pepsPowerMode equal 3
@@ -110,7 +106,7 @@ Original-X — 60 فرمان، 73 اتم
   win_open/execute/pass: bcm_windowRFSts unequal 1
   win_open/execute/pass: bcm_windowLRSts unequal 1
   win_open/execute/pass: bcm_windowRRSts unequal 1
-فرمان 8:2 | تهویه شیشه‌ها | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 8:2 | تهویه شیشه‌ها | شروط اختصاصی کارخانه
 اتم‌ها: win_vent
   win_vent/pre/pass: bcm_pepsPowerMode equal 1
   win_vent/pre/pass: bcm_pepsPowerMode equal 3
@@ -121,7 +117,7 @@ Original-X — 60 فرمان، 73 اتم
   win_vent/execute/pass: BCM_RLWindowHorizontalSts unequal 10
   win_vent/execute/pass: BCM_RRWindowHorizontalSts unequal 10
   win_vent/execute/no_pass: BCM_FLWindowHorizontalSts equal 10 AND BCM_FRWindowHorizontalSts equal 10 AND BCM_RLWindowHorizontalSts equal 10 AND BCM_RRWindowHorizontalSts equal 10
-فرمان 9:0 | بستن سانروف | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 9:0 | بستن سانروف | شروط اختصاصی کارخانه
 اتم‌ها: roof_close
   roof_close/pre/pass: bcm_pepsPowerMode equal 1
   roof_close/pre/pass: bcm_pepsPowerMode equal 3
@@ -129,7 +125,7 @@ Original-X — 60 فرمان، 73 اتم
   roof_close/pre/no_pass: bcm_pepsPowerMode equal 2 AND vcu_driveReady unequal 0
   roof_close/pre/no_pass: bcm_pepsPowerMode unequal 1 AND bcm_pepsPowerMode unequal 3 AND vcu_driveReady unequal 0
   roof_close/execute/pass: bcm_sunroofSts unequal 3
-فرمان 9:1 | باز کردن سانروف | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 9:1 | باز کردن سانروف | شروط اختصاصی کارخانه
 اتم‌ها: roof_open
   roof_open/pre/pass: bcm_pepsPowerMode equal 1
   roof_open/pre/pass: bcm_pepsPowerMode equal 3
@@ -137,7 +133,7 @@ Original-X — 60 فرمان، 73 اتم
   roof_open/pre/no_pass: bcm_pepsPowerMode equal 2 AND vcu_driveReady unequal 0
   roof_open/pre/no_pass: bcm_pepsPowerMode unequal 1 AND bcm_pepsPowerMode unequal 3 AND vcu_driveReady unequal 0
   roof_open/execute/pass: bcm_sunroofSts unequal 6
-فرمان 9:2 | تهویه سانروف | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 9:2 | تهویه سانروف | شروط اختصاصی کارخانه
 اتم‌ها: roof_vent
   roof_vent/pre/pass: bcm_pepsPowerMode equal 1
   roof_vent/pre/pass: bcm_pepsPowerMode equal 3
@@ -145,7 +141,7 @@ Original-X — 60 فرمان، 73 اتم
   roof_vent/pre/no_pass: bcm_pepsPowerMode equal 2 AND vcu_driveReady unequal 0
   roof_vent/pre/no_pass: bcm_pepsPowerMode unequal 1 AND bcm_pepsPowerMode unequal 3 AND vcu_driveReady unequal 0
   roof_vent/execute/pass: bcm_sunroofSts unequal 0
-فرمان 10:1 | قفل درها | بدون شرط عمومی افزوده P/READY
+فرمان 10:1 | قفل درها | شروط اختصاصی کارخانه
 اتم‌ها: door_lock
   door_lock/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
   door_lock/pre/pass: bcm_pepsPowerMode equal 1
@@ -155,7 +151,7 @@ Original-X — 60 فرمان، 73 اتم
   door_lock/pre/no_pass: bcm_pepsPowerMode unequal 1 AND bcm_pepsPowerMode unequal 3 AND vcu_driveReady unequal 0
   door_lock/execute/pass: bcm_doorFLLockSts unequal 0
   door_lock/execute/no_pass: bcm_doorFLLockSts equal 0
-فرمان 10:0 | باز کردن قفل | بدون شرط عمومی افزوده P/READY
+فرمان 10:0 | باز کردن قفل | شروط اختصاصی کارخانه
 اتم‌ها: door_unlock
   door_unlock/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
   door_unlock/pre/pass: bcm_pepsPowerMode equal 1
@@ -164,7 +160,7 @@ Original-X — 60 فرمان، 73 اتم
   door_unlock/pre/no_pass: bcm_pepsPowerMode unequal 1 AND bcm_pepsPowerMode unequal 3
   door_unlock/execute/pass: bcm_doorFLLockSts unequal 1
   door_unlock/execute/no_pass: bcm_doorFLLockSts equal 1
-فرمان 11:0 | بستن صندوق | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 11:0 | بستن صندوق | شروط اختصاصی کارخانه
 اتم‌ها: tailgate_close
   tailgate_close/pre/pass: bcm_pepsPowerMode equal 1
   tailgate_close/pre/pass: bcm_pepsPowerMode equal 3
@@ -173,7 +169,7 @@ Original-X — 60 فرمان، 73 اتم
   tailgate_close/pre/no_pass: bcm_pepsPowerMode unequal 1 AND bcm_pepsPowerMode unequal 3 AND vcu_driveReady unequal 0
   tailgate_close/execute/pass: pot_tailgateOpenSts unequal 1
   tailgate_close/execute/no_pass: pot_tailgateOpenSts equal 1
-فرمان 11:1 | باز کردن صندوق | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 11:1 | باز کردن صندوق | شروط اختصاصی کارخانه + P برای بازکردن صندوق
 اتم‌ها: tailgate_open
   tailgate_open/pre/pass: bcm_pepsPowerMode equal 1
   tailgate_open/pre/pass: bcm_pepsPowerMode equal 3
@@ -182,7 +178,7 @@ Original-X — 60 فرمان، 73 اتم
   tailgate_open/pre/no_pass: bcm_pepsPowerMode unequal 1 AND bcm_pepsPowerMode unequal 3 AND vcu_driveReady unequal 0
   tailgate_open/execute/pass: pot_tailgateOpenSts unequal 0
   tailgate_open/execute/no_pass: pot_tailgateOpenSts equal 0
-فرمان 32:256 | خاموش کردن گرم‌کن راننده | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 32:256 | خاموش کردن گرم‌کن راننده | شروط اختصاصی کارخانه
 اتم‌ها: DrSeatHeat_close, power_off
   power_off/execute/no_pass: bcm_pepsPowerMode equal 1
   power_off/execute/no_pass: ac_systemOnOffSts unequal 0
@@ -192,7 +188,7 @@ Original-X — 60 فرمان، 73 اتم
   power_off/execute/no_pass: AC_OneTouchCoolSts unequal 0
   power_off/execute/no_pass: AC_OneTouchHeatSts unequal 0
   power_off/execute/pass: bcm_pepsPowerMode equal 3
-فرمان 32:257 | گرم‌کن راننده — 1 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 32:257 | گرم‌کن راننده — 1 | شروط اختصاصی کارخانه
 اتم‌ها: win_close_check, power_on, DrSeatHeat_lv1
   win_close_check/pre/no_pass: bcm_windowLFSts unequal 2
   win_close_check/pre/no_pass: bcm_windowRFSts unequal 2
@@ -207,7 +203,7 @@ Original-X — 60 فرمان، 73 اتم
   power_on/execute/no_pass: bcm_pepsPowerMode equal 3 AND HV_Network_active equal 1
   DrSeatHeat_lv1/execute/pass: dscu_fsvh_drSeatHeatSts unequal 1
   DrSeatHeat_lv1/execute/no_pass: dscu_fsvh_drSeatHeatSts equal 1
-فرمان 32:258 | گرم‌کن راننده — 2 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 32:258 | گرم‌کن راننده — 2 | شروط اختصاصی کارخانه
 اتم‌ها: win_close_check, power_on, DrSeatHeat_lv2
   win_close_check/pre/no_pass: bcm_windowLFSts unequal 2
   win_close_check/pre/no_pass: bcm_windowRFSts unequal 2
@@ -220,7 +216,7 @@ Original-X — 60 فرمان، 73 اتم
   power_on/execute/pass: bcm_pepsPowerMode unequal 3
   power_on/execute/pass: HV_Network_active unequal 1
   power_on/execute/no_pass: bcm_pepsPowerMode equal 3 AND HV_Network_active equal 1
-فرمان 32:259 | گرم‌کن راننده — 3 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 32:259 | گرم‌کن راننده — 3 | شروط اختصاصی کارخانه
 اتم‌ها: win_close_check, power_on, DrSeatHeat_lv3
   win_close_check/pre/no_pass: bcm_windowLFSts unequal 2
   win_close_check/pre/no_pass: bcm_windowRFSts unequal 2
@@ -235,7 +231,7 @@ Original-X — 60 فرمان، 73 اتم
   power_on/execute/no_pass: bcm_pepsPowerMode equal 3 AND HV_Network_active equal 1
   DrSeatHeat_lv3/execute/pass: dscu_fsvh_drSeatHeatSts unequal 3
   DrSeatHeat_lv3/execute/no_pass: dscu_fsvh_drSeatHeatSts equal 3
-فرمان 32:4352 | خاموش کردن گرم‌کن راننده | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 32:4352 | خاموش کردن گرم‌کن راننده | شروط اختصاصی کارخانه
 اتم‌ها: DrSeatHeat_close, power_off
   power_off/execute/no_pass: bcm_pepsPowerMode equal 1
   power_off/execute/no_pass: ac_systemOnOffSts unequal 0
@@ -245,7 +241,7 @@ Original-X — 60 فرمان، 73 اتم
   power_off/execute/no_pass: AC_OneTouchCoolSts unequal 0
   power_off/execute/no_pass: AC_OneTouchHeatSts unequal 0
   power_off/execute/pass: bcm_pepsPowerMode equal 3
-فرمان 32:4353 | گرم‌کن راننده — 1 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 32:4353 | گرم‌کن راننده — 1 | شروط اختصاصی کارخانه
 اتم‌ها: win_roof_close_check, power_on, DrSeatHeat_lv1
   win_roof_close_check/pre/no_pass: bcm_windowLFSts unequal 2
   win_roof_close_check/pre/no_pass: bcm_windowRFSts unequal 2
@@ -261,7 +257,7 @@ Original-X — 60 فرمان، 73 اتم
   power_on/execute/no_pass: bcm_pepsPowerMode equal 3 AND HV_Network_active equal 1
   DrSeatHeat_lv1/execute/pass: dscu_fsvh_drSeatHeatSts unequal 1
   DrSeatHeat_lv1/execute/no_pass: dscu_fsvh_drSeatHeatSts equal 1
-فرمان 32:4354 | گرم‌کن راننده — 2 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 32:4354 | گرم‌کن راننده — 2 | شروط اختصاصی کارخانه
 اتم‌ها: win_roof_close_check, power_on, DrSeatHeat_lv2
   win_roof_close_check/pre/no_pass: bcm_windowLFSts unequal 2
   win_roof_close_check/pre/no_pass: bcm_windowRFSts unequal 2
@@ -275,7 +271,7 @@ Original-X — 60 فرمان، 73 اتم
   power_on/execute/pass: bcm_pepsPowerMode unequal 3
   power_on/execute/pass: HV_Network_active unequal 1
   power_on/execute/no_pass: bcm_pepsPowerMode equal 3 AND HV_Network_active equal 1
-فرمان 32:4355 | گرم‌کن راننده — 3 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 32:4355 | گرم‌کن راننده — 3 | شروط اختصاصی کارخانه
 اتم‌ها: win_roof_close_check, power_on, DrSeatHeat_lv3
   win_roof_close_check/pre/no_pass: bcm_windowLFSts unequal 2
   win_roof_close_check/pre/no_pass: bcm_windowRFSts unequal 2
@@ -291,7 +287,7 @@ Original-X — 60 فرمان، 73 اتم
   power_on/execute/no_pass: bcm_pepsPowerMode equal 3 AND HV_Network_active equal 1
   DrSeatHeat_lv3/execute/pass: dscu_fsvh_drSeatHeatSts unequal 3
   DrSeatHeat_lv3/execute/no_pass: dscu_fsvh_drSeatHeatSts equal 3
-فرمان 32:512 | خاموش کردن گرم‌کن سرنشین | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 32:512 | خاموش کردن گرم‌کن سرنشین | شروط اختصاصی کارخانه
 اتم‌ها: PassSeatHeat_close, power_off
   power_off/execute/no_pass: bcm_pepsPowerMode equal 1
   power_off/execute/no_pass: ac_systemOnOffSts unequal 0
@@ -301,7 +297,7 @@ Original-X — 60 فرمان، 73 اتم
   power_off/execute/no_pass: AC_OneTouchCoolSts unequal 0
   power_off/execute/no_pass: AC_OneTouchHeatSts unequal 0
   power_off/execute/pass: bcm_pepsPowerMode equal 3
-فرمان 32:513 | گرم‌کن سرنشین — 1 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 32:513 | گرم‌کن سرنشین — 1 | شروط اختصاصی کارخانه
 اتم‌ها: win_close_check, power_on, PassSeatHeat_lv1
   win_close_check/pre/no_pass: bcm_windowLFSts unequal 2
   win_close_check/pre/no_pass: bcm_windowRFSts unequal 2
@@ -316,7 +312,7 @@ Original-X — 60 فرمان، 73 اتم
   power_on/execute/no_pass: bcm_pepsPowerMode equal 3 AND HV_Network_active equal 1
   PassSeatHeat_lv1/execute/pass: dscu_fsvh_passSeatHeatSts unequal 1
   PassSeatHeat_lv1/execute/no_pass: dscu_fsvh_passSeatHeatSts equal 1
-فرمان 32:514 | گرم‌کن سرنشین — 2 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 32:514 | گرم‌کن سرنشین — 2 | شروط اختصاصی کارخانه
 اتم‌ها: win_close_check, power_on, PassSeatHeat_lv2
   win_close_check/pre/no_pass: bcm_windowLFSts unequal 2
   win_close_check/pre/no_pass: bcm_windowRFSts unequal 2
@@ -329,7 +325,7 @@ Original-X — 60 فرمان، 73 اتم
   power_on/execute/pass: bcm_pepsPowerMode unequal 3
   power_on/execute/pass: HV_Network_active unequal 1
   power_on/execute/no_pass: bcm_pepsPowerMode equal 3 AND HV_Network_active equal 1
-فرمان 32:515 | گرم‌کن سرنشین — 3 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 32:515 | گرم‌کن سرنشین — 3 | شروط اختصاصی کارخانه
 اتم‌ها: win_close_check, power_on, PassSeatHeat_lv3
   win_close_check/pre/no_pass: bcm_windowLFSts unequal 2
   win_close_check/pre/no_pass: bcm_windowRFSts unequal 2
@@ -344,7 +340,7 @@ Original-X — 60 فرمان، 73 اتم
   power_on/execute/no_pass: bcm_pepsPowerMode equal 3 AND HV_Network_active equal 1
   PassSeatHeat_lv3/execute/pass: dscu_fsvh_passSeatHeatSts unequal 3
   PassSeatHeat_lv3/execute/no_pass: dscu_fsvh_passSeatHeatSts equal 3
-فرمان 32:4608 | خاموش کردن گرم‌کن سرنشین | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 32:4608 | خاموش کردن گرم‌کن سرنشین | شروط اختصاصی کارخانه
 اتم‌ها: PassSeatHeat_close, power_off
   power_off/execute/no_pass: bcm_pepsPowerMode equal 1
   power_off/execute/no_pass: ac_systemOnOffSts unequal 0
@@ -354,7 +350,7 @@ Original-X — 60 فرمان، 73 اتم
   power_off/execute/no_pass: AC_OneTouchCoolSts unequal 0
   power_off/execute/no_pass: AC_OneTouchHeatSts unequal 0
   power_off/execute/pass: bcm_pepsPowerMode equal 3
-فرمان 32:4609 | گرم‌کن سرنشین — 1 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 32:4609 | گرم‌کن سرنشین — 1 | شروط اختصاصی کارخانه
 اتم‌ها: win_roof_close_check, power_on, PassSeatHeat_lv1
   win_roof_close_check/pre/no_pass: bcm_windowLFSts unequal 2
   win_roof_close_check/pre/no_pass: bcm_windowRFSts unequal 2
@@ -370,7 +366,7 @@ Original-X — 60 فرمان، 73 اتم
   power_on/execute/no_pass: bcm_pepsPowerMode equal 3 AND HV_Network_active equal 1
   PassSeatHeat_lv1/execute/pass: dscu_fsvh_passSeatHeatSts unequal 1
   PassSeatHeat_lv1/execute/no_pass: dscu_fsvh_passSeatHeatSts equal 1
-فرمان 32:4610 | گرم‌کن سرنشین — 2 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 32:4610 | گرم‌کن سرنشین — 2 | شروط اختصاصی کارخانه
 اتم‌ها: win_roof_close_check, power_on, PassSeatHeat_lv2
   win_roof_close_check/pre/no_pass: bcm_windowLFSts unequal 2
   win_roof_close_check/pre/no_pass: bcm_windowRFSts unequal 2
@@ -384,7 +380,7 @@ Original-X — 60 فرمان، 73 اتم
   power_on/execute/pass: bcm_pepsPowerMode unequal 3
   power_on/execute/pass: HV_Network_active unequal 1
   power_on/execute/no_pass: bcm_pepsPowerMode equal 3 AND HV_Network_active equal 1
-فرمان 32:4611 | گرم‌کن سرنشین — 3 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 32:4611 | گرم‌کن سرنشین — 3 | شروط اختصاصی کارخانه
 اتم‌ها: win_roof_close_check, power_on, PassSeatHeat_lv3
   win_roof_close_check/pre/no_pass: bcm_windowLFSts unequal 2
   win_roof_close_check/pre/no_pass: bcm_windowRFSts unequal 2
@@ -400,7 +396,7 @@ Original-X — 60 فرمان، 73 اتم
   power_on/execute/no_pass: bcm_pepsPowerMode equal 3 AND HV_Network_active equal 1
   PassSeatHeat_lv3/execute/pass: dscu_fsvh_passSeatHeatSts unequal 3
   PassSeatHeat_lv3/execute/no_pass: dscu_fsvh_passSeatHeatSts equal 3
-فرمان 33:0 | تهویه زمان‌بندی‌شده — 0 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 33:0 | تهویه زمان‌بندی‌شده — 0 | شروط اختصاصی کارخانه
 اتم‌ها: powerstate_check, ac_stop, power_off
   powerstate_check/pre/pass: bcm_pepsPowerMode unequal 2
   powerstate_check/pre/no_pass: bcm_pepsPowerMode equal 2
@@ -414,7 +410,7 @@ Original-X — 60 فرمان، 73 اتم
   power_off/execute/no_pass: AC_OneTouchCoolSts unequal 0
   power_off/execute/no_pass: AC_OneTouchHeatSts unequal 0
   power_off/execute/pass: bcm_pepsPowerMode equal 3
-فرمان 33:1 | تهویه زمان‌بندی‌شده — 1 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 33:1 | تهویه زمان‌بندی‌شده — 1 | شروط اختصاصی کارخانه
 اتم‌ها: power_on, win_close_without_check, ac_start
   power_on/pre/pass: bcm_pepsPowerMode equal 1
   power_on/pre/pass: bcm_pepsPowerMode equal 3
@@ -438,7 +434,7 @@ Original-X — 60 فرمان، 73 اتم
   ac_start/pre/pass: bcm_pepsPowerMode equal 3
   ac_start/execute/pass: ac_systemOnOffSts equal 0
   ac_start/execute/pass: AC_RrOnOffSts equal 0
-فرمان 33:4097 | تهویه زمان‌بندی‌شده — 4097 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 33:4097 | تهویه زمان‌بندی‌شده — 4097 | شروط اختصاصی کارخانه
 اتم‌ها: power_on, win_close_without_check, roof_close_without_check, ac_start
   power_on/pre/pass: bcm_pepsPowerMode equal 1
   power_on/pre/pass: bcm_pepsPowerMode equal 3
@@ -468,26 +464,26 @@ Original-X — 60 فرمان، 73 اتم
   ac_start/pre/pass: bcm_pepsPowerMode equal 3
   ac_start/execute/pass: ac_systemOnOffSts equal 0
   ac_start/execute/pass: AC_RrOnOffSts equal 0
-فرمان 35:0 | خاموش کردن خودرو | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 35:0 | خاموش کردن خودرو | شروط اختصاصی کارخانه
 اتم‌ها: power_off_force
   power_off_force/execute/pass: bcm_pepsPowerMode equal 3
-فرمان 35:1 | روشن کردن موتور | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 35:1 | روشن کردن موتور | شروط اختصاصی کارخانه
 اتم‌ها: eng_start
   eng_start/pre/no_pass: bcm_pepsPowerMode unequal 3
   eng_start/pre/no_pass: IPB_vehicleSpeed greater_equal 2
   eng_start/pre/pass: bcm_pepsPowerMode equal 3 AND IPB_vehicleSpeed less 2
-فرمان 35:2 | اجازه روشن شدن موتور | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 35:2 | اجازه روشن شدن موتور | شروط اختصاصی کارخانه
 اتم‌ها: authorized_eng_start
-فرمان 39:0 | اجازه استارت | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 39:0 | اجازه استارت | شروط اختصاصی کارخانه
 اتم‌ها: start_permit
   start_permit/execute/pass: bcm_remoteForbidden unequal 0
-فرمان 39:1 | ممنوع کردن استارت | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 39:1 | ممنوع کردن استارت | شروط اختصاصی کارخانه
 اتم‌ها: start_forbid
   start_forbid/pre/pass: bcm_pepsPowerMode equal 1
   start_forbid/pre/no_pass: bcm_pepsPowerMode unequal 1
   start_forbid/execute/pass: bcm_remoteForbidden unequal 2
   start_forbid/execute/no_pass: bcm_remoteForbidden equal 2
-فرمان 48:0 | سرمایش — 0 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 48:0 | سرمایش — 0 | شروط اختصاصی کارخانه
 اتم‌ها: powerstate_check, cool_stop, DrSeatVent_close, PassSeatVent_close, SencondaryLeftSeatVent_close, SencondaryRightSeatVent_close2, power_off
   powerstate_check/pre/pass: bcm_pepsPowerMode unequal 2
   powerstate_check/pre/no_pass: bcm_pepsPowerMode equal 2
@@ -500,7 +496,7 @@ Original-X — 60 فرمان، 73 اتم
   power_off/execute/no_pass: AC_OneTouchCoolSts unequal 0
   power_off/execute/no_pass: AC_OneTouchHeatSts unequal 0
   power_off/execute/pass: bcm_pepsPowerMode equal 3
-فرمان 48:1 | سرمایش — 1 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 48:1 | سرمایش — 1 | شروط اختصاصی کارخانه
 اتم‌ها: power_on, win_close_without_check, cool_stop, DrSeatVent_close, PassSeatVent_close, SencondaryLeftSeatVent_close, SencondaryRightSeatVent_close
   power_on/pre/pass: bcm_pepsPowerMode equal 1
   power_on/pre/pass: bcm_pepsPowerMode equal 3
@@ -522,16 +518,16 @@ Original-X — 60 فرمان، 73 اتم
   win_close_without_check/execute/pass: BCM_RLWindowHorizontalSts equal 127
   win_close_without_check/execute/pass: BCM_RRWindowHorizontalSts equal 127
   cool_stop/execute/pass: AC_OneTouchCoolSts equal 1
-فرمان 48:2 | سرمایش — 2 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 48:2 | سرمایش — 2 | شروط اختصاصی کارخانه
 اتم‌ها: powerstate_check, cool_stop, DrSeatVent_close, PassSeatVent_close, SencondaryLeftSeatVent_close, SencondaryRightSeatVent_close2
   powerstate_check/pre/pass: bcm_pepsPowerMode unequal 2
   powerstate_check/pre/no_pass: bcm_pepsPowerMode equal 2
   cool_stop/execute/pass: AC_OneTouchCoolSts equal 1
-فرمان 48:4 | سرمایش — 4 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 48:4 | سرمایش — 4 | شروط اختصاصی کارخانه
 اتم‌ها: powerstate_check, DrSeatVent_close, PassSeatVent_close, SencondaryLeftSeatVent_close, SencondaryRightSeatVent_close3
   powerstate_check/pre/pass: bcm_pepsPowerMode unequal 2
   powerstate_check/pre/no_pass: bcm_pepsPowerMode equal 2
-فرمان 48:4096 | سرمایش — 4096 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 48:4096 | سرمایش — 4096 | شروط اختصاصی کارخانه
 اتم‌ها: powerstate_check, cool_stop, DrSeatVent_close, PassSeatVent_close, SencondaryLeftSeatVent_close, SencondaryRightSeatVent_close2, power_off
   powerstate_check/pre/pass: bcm_pepsPowerMode unequal 2
   powerstate_check/pre/no_pass: bcm_pepsPowerMode equal 2
@@ -544,7 +540,7 @@ Original-X — 60 فرمان، 73 اتم
   power_off/execute/no_pass: AC_OneTouchCoolSts unequal 0
   power_off/execute/no_pass: AC_OneTouchHeatSts unequal 0
   power_off/execute/pass: bcm_pepsPowerMode equal 3
-فرمان 48:4097 | سرمایش — 4097 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 48:4097 | سرمایش — 4097 | شروط اختصاصی کارخانه
 اتم‌ها: power_on, win_close_without_check, roof_close_without_check, cool_stop, DrSeatVent_close, PassSeatVent_close, SencondaryLeftSeatVent_close, SencondaryRightSeatVent_close
   power_on/pre/pass: bcm_pepsPowerMode equal 1
   power_on/pre/pass: bcm_pepsPowerMode equal 3
@@ -572,7 +568,7 @@ Original-X — 60 فرمان، 73 اتم
   roof_close_without_check/pre/no_pass: bcm_pepsPowerMode unequal 1 AND bcm_pepsPowerMode unequal 3 AND vcu_driveReady unequal 0
   roof_close_without_check/execute/pass: bcm_sunroofSts unequal 3
   cool_stop/execute/pass: AC_OneTouchCoolSts equal 1
-فرمان 49:0 | گرمایش — 0 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 49:0 | گرمایش — 0 | شروط اختصاصی کارخانه
 اتم‌ها: powerstate_check, heat_stop, SteelWheel_close_nocheck, DrSeatHeat_close, PassSeatHeat_close, SencondaryLeftSeatHeat_close, SencondaryRightSeatHeat_close2, power_off
   powerstate_check/pre/pass: bcm_pepsPowerMode unequal 2
   powerstate_check/pre/no_pass: bcm_pepsPowerMode equal 2
@@ -585,7 +581,7 @@ Original-X — 60 فرمان، 73 اتم
   power_off/execute/no_pass: AC_OneTouchCoolSts unequal 0
   power_off/execute/no_pass: AC_OneTouchHeatSts unequal 0
   power_off/execute/pass: bcm_pepsPowerMode equal 3
-فرمان 49:8192 | گرمایش — 8192 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 49:8192 | گرمایش — 8192 | شروط اختصاصی کارخانه
 اتم‌ها: powerstate_check, SteelWheel_close_nocheck, heat_stop2, power_off
   powerstate_check/pre/pass: bcm_pepsPowerMode unequal 2
   powerstate_check/pre/no_pass: bcm_pepsPowerMode equal 2
@@ -598,7 +594,7 @@ Original-X — 60 فرمان، 73 اتم
   power_off/execute/no_pass: AC_OneTouchCoolSts unequal 0
   power_off/execute/no_pass: AC_OneTouchHeatSts unequal 0
   power_off/execute/pass: bcm_pepsPowerMode equal 3
-فرمان 49:1 | گرمایش — 1 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 49:1 | گرمایش — 1 | شروط اختصاصی کارخانه
 اتم‌ها: power_on, win_close_without_check, SteelWheel_open_nocheck, heat_stop, DrSeatHeat_close, PassSeatHeat_close, SencondaryLeftSeatHeat_close, SencondaryRightSeatHeat_close
   power_on/pre/pass: bcm_pepsPowerMode equal 1
   power_on/pre/pass: bcm_pepsPowerMode equal 3
@@ -620,16 +616,16 @@ Original-X — 60 فرمان، 73 اتم
   win_close_without_check/execute/pass: BCM_RLWindowHorizontalSts equal 127
   win_close_without_check/execute/pass: BCM_RRWindowHorizontalSts equal 127
   heat_stop/execute/pass: AC_OneTouchHeatSts equal 1
-فرمان 49:2 | گرمایش — 2 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 49:2 | گرمایش — 2 | شروط اختصاصی کارخانه
 اتم‌ها: powerstate_check, heat_stop, SteelWheel_close_nocheck, DrSeatHeat_close, PassSeatHeat_close, SencondaryLeftSeatHeat_close, SencondaryRightSeatHeat_close2
   powerstate_check/pre/pass: bcm_pepsPowerMode unequal 2
   powerstate_check/pre/no_pass: bcm_pepsPowerMode equal 2
   heat_stop/execute/pass: AC_OneTouchHeatSts equal 1
-فرمان 49:4 | گرمایش — 4 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 49:4 | گرمایش — 4 | شروط اختصاصی کارخانه
 اتم‌ها: powerstate_check, SteelWheel_close_nocheck, DrSeatHeat_close, PassSeatHeat_close, SencondaryLeftSeatHeat_close, SencondaryRightSeatHeat_close3
   powerstate_check/pre/pass: bcm_pepsPowerMode unequal 2
   powerstate_check/pre/no_pass: bcm_pepsPowerMode equal 2
-فرمان 49:4096 | گرمایش — 4096 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 49:4096 | گرمایش — 4096 | شروط اختصاصی کارخانه
 اتم‌ها: powerstate_check, heat_stop, SteelWheel_close_nocheck, DrSeatHeat_close, PassSeatHeat_close, SencondaryLeftSeatHeat_close, SencondaryRightSeatHeat_close2, power_off
   powerstate_check/pre/pass: bcm_pepsPowerMode unequal 2
   powerstate_check/pre/no_pass: bcm_pepsPowerMode equal 2
@@ -642,7 +638,7 @@ Original-X — 60 فرمان، 73 اتم
   power_off/execute/no_pass: AC_OneTouchCoolSts unequal 0
   power_off/execute/no_pass: AC_OneTouchHeatSts unequal 0
   power_off/execute/pass: bcm_pepsPowerMode equal 3
-فرمان 49:4097 | گرمایش — 4097 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 49:4097 | گرمایش — 4097 | شروط اختصاصی کارخانه
 اتم‌ها: power_on, win_close_without_check, roof_close_without_check, SteelWheel_open_nocheck, heat_stop, DrSeatHeat_close, PassSeatHeat_close, SencondaryLeftSeatHeat_close, SencondaryRightSeatHeat_close
   power_on/pre/pass: bcm_pepsPowerMode equal 1
   power_on/pre/pass: bcm_pepsPowerMode equal 3
@@ -670,7 +666,7 @@ Original-X — 60 فرمان، 73 اتم
   roof_close_without_check/pre/no_pass: bcm_pepsPowerMode unequal 1 AND bcm_pepsPowerMode unequal 3 AND vcu_driveReady unequal 0
   roof_close_without_check/execute/pass: bcm_sunroofSts unequal 3
   heat_stop/execute/pass: AC_OneTouchHeatSts equal 1
-فرمان 49:8193 | گرمایش — 8193 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 49:8193 | گرمایش — 8193 | شروط اختصاصی کارخانه
 اتم‌ها: power_on, win_close_without_check, SteelWheel_open_nocheck, heat_stop2
   power_on/pre/pass: bcm_pepsPowerMode equal 1
   power_on/pre/pass: bcm_pepsPowerMode equal 3
@@ -692,7 +688,7 @@ Original-X — 60 فرمان، 73 اتم
   win_close_without_check/execute/pass: BCM_RLWindowHorizontalSts equal 127
   win_close_without_check/execute/pass: BCM_RRWindowHorizontalSts equal 127
   heat_stop2/execute/pass: AC_OneTouchHeatSts equal 1
-فرمان 49:12288 | گرمایش — 12288 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 49:12288 | گرمایش — 12288 | شروط اختصاصی کارخانه
 اتم‌ها: powerstate_check, SteelWheel_close_nocheck, heat_stop2, power_off
   powerstate_check/pre/pass: bcm_pepsPowerMode unequal 2
   powerstate_check/pre/no_pass: bcm_pepsPowerMode equal 2
@@ -705,7 +701,7 @@ Original-X — 60 فرمان، 73 اتم
   power_off/execute/no_pass: AC_OneTouchCoolSts unequal 0
   power_off/execute/no_pass: AC_OneTouchHeatSts unequal 0
   power_off/execute/pass: bcm_pepsPowerMode equal 3
-فرمان 49:12289 | گرمایش — 12289 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 49:12289 | گرمایش — 12289 | شروط اختصاصی کارخانه
 اتم‌ها: power_on, win_close_without_check, roof_close_without_check, SteelWheel_open_nocheck, heat_stop2
   power_on/pre/pass: bcm_pepsPowerMode equal 1
   power_on/pre/pass: bcm_pepsPowerMode equal 3
@@ -736,12 +732,12 @@ Original-X — 60 فرمان، 73 اتم
 
 Official-C-2.2.2 — 87 فرمان، 101 اتم
 اختلاف‌های دقیق شروط با XML: DrSeatVent_lv1: افزوده, DrSeatVent_lv3: افزوده, PassSeatVent_lv1: افزوده, PassSeatVent_lv3: افزوده
-فرمان 1:0 | توقف یافتن خودرو | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 1:0 | توقف یافتن خودرو | شروط اختصاصی کارخانه
 اتم‌ها: search_stop
   search_stop/pre/pass: bcm_pepsPowerMode equal 1
   search_stop/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
   search_stop/pre/no_pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode unequal 2
-فرمان 1:1 | یافتن خودرو و درخواست عکس | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 1:1 | یافتن خودرو و درخواست عکس | شروط اختصاصی کارخانه
 اتم‌ها: search_start_horn, search_start_lamp, pic_dvr_search
   search_start_horn/pre/pass: bcm_pepsPowerMode equal 1 AND bcm_doorFLLockSts equal 0
   search_start_horn/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2 AND bcm_doorFLLockSts equal 0
@@ -753,7 +749,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   pic_dvr_search/pre/pass: bcm_pepsPowerMode equal 1
   pic_dvr_search/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
   pic_dvr_search/pre/no_pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode unequal 2
-فرمان 1:2 | یافتن خودرو | بدون شرط عمومی افزوده P/READY
+فرمان 1:2 | یافتن خودرو | شروط اختصاصی کارخانه
 اتم‌ها: search_start_horn, search_start_lamp
   search_start_horn/pre/pass: bcm_pepsPowerMode equal 1 AND bcm_doorFLLockSts equal 0
   search_start_horn/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2 AND bcm_doorFLLockSts equal 0
@@ -762,10 +758,10 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   search_start_lamp/pre/pass: bcm_pepsPowerMode equal 1
   search_start_lamp/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
   search_start_lamp/pre/no_pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode unequal 2
-فرمان 1:240 | خاموش کردن برای به‌روزرسانی | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 1:240 | خاموش کردن برای به‌روزرسانی | شروط اختصاصی کارخانه
 اتم‌ها: power_off_ota
   power_off_ota/execute/pass: bcm_pepsPowerMode equal 2
-فرمان 1:241 | فعال کردن خودرو | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 1:241 | فعال کردن خودرو | شروط اختصاصی کارخانه
 اتم‌ها: power_on
   power_on/pre/pass: bcm_pepsPowerMode equal 1
   power_on/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -773,36 +769,36 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_on/execute/pass: bcm_pepsPowerMode unequal 2
   power_on/execute/pass: vcu_hvState unequal 1
   power_on/execute/no_pass: bcm_pepsPowerMode equal 2 AND vcu_hvState equal 1
-فرمان 1:257 | عکس دوربین 1 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 1:257 | عکس دوربین 1 | شروط اختصاصی کارخانه
 اتم‌ها: pic_dvr
   pic_dvr/pre/pass: bcm_pepsPowerMode equal 1
   pic_dvr/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
   pic_dvr/pre/no_pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode unequal 2
-فرمان 1:258 | عکس دوربین 2 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 1:258 | عکس دوربین 2 | شروط اختصاصی کارخانه
 اتم‌ها: pic_roa
   pic_roa/pre/pass: bcm_pepsPowerMode equal 1
   pic_roa/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
   pic_roa/pre/no_pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode unequal 2
-فرمان 1:260 | عکس دوربین 3 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 1:260 | عکس دوربین 3 | شروط اختصاصی کارخانه
 اتم‌ها: pic_dms
   pic_dms/pre/pass: bcm_pepsPowerMode equal 1
   pic_dms/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
   pic_dms/pre/no_pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode unequal 2
-فرمان 5:0 | فلاشر خاموش | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 5:0 | فلاشر خاموش | شروط اختصاصی کارخانه
 اتم‌ها: hazard_off
   hazard_off/pre/pass: bcm_pepsPowerMode equal 1
   hazard_off/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
   hazard_off/pre/no_pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode unequal 2
   hazard_off/execute/pass: bcm_hazardLightSts equal 1
   hazard_off/execute/no_pass: bcm_hazardLightSts unequal 1
-فرمان 5:1 | فلاشر روشن | بدون شرط عمومی افزوده P/READY
+فرمان 5:1 | فلاشر روشن | شروط اختصاصی کارخانه
 اتم‌ها: hazard_on
   hazard_on/pre/pass: bcm_pepsPowerMode equal 1
   hazard_on/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
   hazard_on/pre/no_pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode unequal 2
   hazard_on/execute/pass: bcm_hazardLightSts unequal 1
   hazard_on/execute/no_pass: bcm_hazardLightSts equal 1
-فرمان 8:0 | بستن شیشه‌ها | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 8:0 | بستن شیشه‌ها | شروط اختصاصی کارخانه
 اتم‌ها: win_close
   win_close/pre/pass: bcm_pepsPowerMode equal 1
   win_close/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -813,7 +809,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   win_close/execute/pass: bcm_windowRFSts unequal 2
   win_close/execute/pass: bcm_windowLRSts unequal 2
   win_close/execute/pass: bcm_windowRRSts unequal 2
-فرمان 8:1 | باز کردن شیشه‌ها | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 8:1 | باز کردن شیشه‌ها | شروط اختصاصی کارخانه
 اتم‌ها: win_open
   win_open/pre/pass: bcm_pepsPowerMode equal 1
   win_open/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -824,7 +820,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   win_open/execute/pass: bcm_windowRFSts unequal 1
   win_open/execute/pass: bcm_windowLRSts unequal 1
   win_open/execute/pass: bcm_windowRRSts unequal 1
-فرمان 8:2 | تهویه شیشه‌ها | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 8:2 | تهویه شیشه‌ها | شروط اختصاصی کارخانه
 اتم‌ها: win_vent
   win_vent/pre/pass: bcm_pepsPowerMode equal 1
   win_vent/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -836,7 +832,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   win_vent/execute/pass: BCM_RLWindowHorizontalSts unequal 10
   win_vent/execute/pass: BCM_RRWindowHorizontalSts unequal 10
   win_vent/execute/no_pass: BCM_FLWindowHorizontalSts equal 10 AND BCM_FRWindowHorizontalSts equal 10 AND BCM_RLWindowHorizontalSts equal 10 AND BCM_RRWindowHorizontalSts equal 10
-فرمان 9:0 | بستن سانروف | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 9:0 | بستن سانروف | شروط اختصاصی کارخانه
 اتم‌ها: roof_close
   roof_close/pre/pass: bcm_pepsPowerMode equal 1
   roof_close/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -844,7 +840,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   roof_close/pre/no_pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode unequal 2
   roof_close/pre/no_pass: bcm_pepsPowerMode equal 2 AND vcu_ready equal 1
   roof_close/execute/pass: bcm_sunroofSts unequal 3
-فرمان 9:1 | باز کردن سانروف | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 9:1 | باز کردن سانروف | شروط اختصاصی کارخانه
 اتم‌ها: roof_open
   roof_open/pre/pass: bcm_pepsPowerMode equal 1
   roof_open/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -852,7 +848,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   roof_open/pre/no_pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode unequal 2
   roof_open/pre/no_pass: bcm_pepsPowerMode equal 2 AND vcu_ready equal 1
   roof_open/execute/pass: bcm_sunroofSts unequal 6
-فرمان 9:2 | تهویه سانروف | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 9:2 | تهویه سانروف | شروط اختصاصی کارخانه
 اتم‌ها: roof_vent
   roof_vent/pre/pass: bcm_pepsPowerMode equal 1
   roof_vent/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -860,7 +856,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   roof_vent/pre/no_pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode unequal 2
   roof_vent/pre/no_pass: bcm_pepsPowerMode equal 2 AND vcu_ready equal 1
   roof_vent/execute/pass: bcm_sunroofSts unequal 0
-فرمان 10:1 | قفل درها | بدون شرط عمومی افزوده P/READY
+فرمان 10:1 | قفل درها | شروط اختصاصی کارخانه
 اتم‌ها: door_lock
   door_lock/pre/pass: bcm_pepsPowerMode equal 1
   door_lock/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -869,7 +865,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   door_lock/pre/no_pass: bcm_pepsPowerMode equal 2 AND vcu_ready equal 1
   door_lock/execute/pass: bcm_doorFLLockSts unequal 0
   door_lock/execute/no_pass: bcm_doorFLLockSts equal 0
-فرمان 10:0 | باز کردن قفل | بدون شرط عمومی افزوده P/READY
+فرمان 10:0 | باز کردن قفل | شروط اختصاصی کارخانه
 اتم‌ها: door_unlock
   door_unlock/pre/pass: bcm_pepsPowerMode equal 1
   door_unlock/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -878,7 +874,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   door_unlock/pre/no_pass: bcm_pepsPowerMode equal 2 AND vcu_ready equal 1
   door_unlock/execute/pass: bcm_doorFLLockSts unequal 1
   door_unlock/execute/no_pass: bcm_doorFLLockSts equal 1
-فرمان 11:0 | بستن صندوق | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 11:0 | بستن صندوق | شروط اختصاصی کارخانه
 اتم‌ها: tailgate_close
   tailgate_close/pre/pass: bcm_pepsPowerMode equal 1
   tailgate_close/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -887,7 +883,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   tailgate_close/pre/no_pass: bcm_pepsPowerMode equal 2 AND vcu_ready equal 1
   tailgate_close/execute/pass: pot_tailgateOpenSts unequal 1
   tailgate_close/execute/no_pass: pot_tailgateOpenSts equal 1
-فرمان 11:1 | باز کردن صندوق | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 11:1 | باز کردن صندوق | شروط اختصاصی کارخانه + P برای بازکردن صندوق
 اتم‌ها: tailgate_open
   tailgate_open/pre/pass: bcm_pepsPowerMode equal 1
   tailgate_open/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -896,7 +892,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   tailgate_open/pre/no_pass: bcm_pepsPowerMode equal 2 AND vcu_ready equal 1
   tailgate_open/execute/pass: pot_tailgateOpenSts unequal 0
   tailgate_open/execute/no_pass: pot_tailgateOpenSts equal 0
-فرمان 32:256 | خاموش کردن گرم‌کن راننده | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 32:256 | خاموش کردن گرم‌کن راننده | شروط اختصاصی کارخانه
 اتم‌ها: DrSeatHeat_close, power_off
   power_off/execute/no_pass: ac_systemOnOffSts unequal 0
   power_off/execute/no_pass: dscu_fsvh_drSeatHeatSts unequal 0
@@ -911,7 +907,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_off/execute/pass: bcm_remoteMode equal 2 AND bcm_pepsPowerMode equal 2
   power_off/execute/pass: bcm_pepsPowerMode equal 1
   power_off/execute/no_pass: bcm_remoteMode unequal 2
-فرمان 32:257 | گرم‌کن راننده — 1 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 32:257 | گرم‌کن راننده — 1 | شروط اختصاصی کارخانه
 اتم‌ها: win_close_check, power_on, DrSeatHeat_lv1
   win_close_check/pre/no_pass: bcm_windowLFSts unequal 2
   win_close_check/pre/no_pass: bcm_windowRFSts unequal 2
@@ -926,7 +922,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_on/execute/no_pass: bcm_pepsPowerMode equal 2 AND vcu_hvState equal 1
   DrSeatHeat_lv1/execute/pass: dscu_fsvh_drSeatHeatSts unequal 1
   DrSeatHeat_lv1/execute/no_pass: dscu_fsvh_drSeatHeatSts equal 1
-فرمان 32:258 | گرم‌کن راننده — 2 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 32:258 | گرم‌کن راننده — 2 | شروط اختصاصی کارخانه
 اتم‌ها: win_close_check, power_on, DrSeatHeat_lv2
   win_close_check/pre/no_pass: bcm_windowLFSts unequal 2
   win_close_check/pre/no_pass: bcm_windowRFSts unequal 2
@@ -939,7 +935,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_on/execute/pass: bcm_pepsPowerMode unequal 2
   power_on/execute/pass: vcu_hvState unequal 1
   power_on/execute/no_pass: bcm_pepsPowerMode equal 2 AND vcu_hvState equal 1
-فرمان 32:259 | گرم‌کن راننده — 3 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 32:259 | گرم‌کن راننده — 3 | شروط اختصاصی کارخانه
 اتم‌ها: win_close_check, power_on, DrSeatHeat_lv3
   win_close_check/pre/no_pass: bcm_windowLFSts unequal 2
   win_close_check/pre/no_pass: bcm_windowRFSts unequal 2
@@ -954,7 +950,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_on/execute/no_pass: bcm_pepsPowerMode equal 2 AND vcu_hvState equal 1
   DrSeatHeat_lv3/execute/pass: dscu_fsvh_drSeatHeatSts unequal 3
   DrSeatHeat_lv3/execute/no_pass: dscu_fsvh_drSeatHeatSts equal 3
-فرمان 32:4352 | خاموش کردن گرم‌کن راننده | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 32:4352 | خاموش کردن گرم‌کن راننده | شروط اختصاصی کارخانه
 اتم‌ها: DrSeatHeat_close, power_off
   power_off/execute/no_pass: ac_systemOnOffSts unequal 0
   power_off/execute/no_pass: dscu_fsvh_drSeatHeatSts unequal 0
@@ -969,7 +965,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_off/execute/pass: bcm_remoteMode equal 2 AND bcm_pepsPowerMode equal 2
   power_off/execute/pass: bcm_pepsPowerMode equal 1
   power_off/execute/no_pass: bcm_remoteMode unequal 2
-فرمان 32:4353 | گرم‌کن راننده — 1 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 32:4353 | گرم‌کن راننده — 1 | شروط اختصاصی کارخانه
 اتم‌ها: win_roof_close_check, power_on, DrSeatHeat_lv1
   win_roof_close_check/pre/no_pass: bcm_windowLFSts unequal 2
   win_roof_close_check/pre/no_pass: bcm_windowRFSts unequal 2
@@ -985,7 +981,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_on/execute/no_pass: bcm_pepsPowerMode equal 2 AND vcu_hvState equal 1
   DrSeatHeat_lv1/execute/pass: dscu_fsvh_drSeatHeatSts unequal 1
   DrSeatHeat_lv1/execute/no_pass: dscu_fsvh_drSeatHeatSts equal 1
-فرمان 32:4354 | گرم‌کن راننده — 2 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 32:4354 | گرم‌کن راننده — 2 | شروط اختصاصی کارخانه
 اتم‌ها: win_roof_close_check, power_on, DrSeatHeat_lv2
   win_roof_close_check/pre/no_pass: bcm_windowLFSts unequal 2
   win_roof_close_check/pre/no_pass: bcm_windowRFSts unequal 2
@@ -999,7 +995,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_on/execute/pass: bcm_pepsPowerMode unequal 2
   power_on/execute/pass: vcu_hvState unequal 1
   power_on/execute/no_pass: bcm_pepsPowerMode equal 2 AND vcu_hvState equal 1
-فرمان 32:4355 | گرم‌کن راننده — 3 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 32:4355 | گرم‌کن راننده — 3 | شروط اختصاصی کارخانه
 اتم‌ها: win_roof_close_check, power_on, DrSeatHeat_lv3
   win_roof_close_check/pre/no_pass: bcm_windowLFSts unequal 2
   win_roof_close_check/pre/no_pass: bcm_windowRFSts unequal 2
@@ -1015,7 +1011,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_on/execute/no_pass: bcm_pepsPowerMode equal 2 AND vcu_hvState equal 1
   DrSeatHeat_lv3/execute/pass: dscu_fsvh_drSeatHeatSts unequal 3
   DrSeatHeat_lv3/execute/no_pass: dscu_fsvh_drSeatHeatSts equal 3
-فرمان 32:512 | خاموش کردن گرم‌کن سرنشین | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 32:512 | خاموش کردن گرم‌کن سرنشین | شروط اختصاصی کارخانه
 اتم‌ها: PassSeatHeat_close, power_off
   power_off/execute/no_pass: ac_systemOnOffSts unequal 0
   power_off/execute/no_pass: dscu_fsvh_drSeatHeatSts unequal 0
@@ -1030,7 +1026,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_off/execute/pass: bcm_remoteMode equal 2 AND bcm_pepsPowerMode equal 2
   power_off/execute/pass: bcm_pepsPowerMode equal 1
   power_off/execute/no_pass: bcm_remoteMode unequal 2
-فرمان 32:513 | گرم‌کن سرنشین — 1 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 32:513 | گرم‌کن سرنشین — 1 | شروط اختصاصی کارخانه
 اتم‌ها: win_close_check, power_on, PassSeatHeat_lv1
   win_close_check/pre/no_pass: bcm_windowLFSts unequal 2
   win_close_check/pre/no_pass: bcm_windowRFSts unequal 2
@@ -1045,7 +1041,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_on/execute/no_pass: bcm_pepsPowerMode equal 2 AND vcu_hvState equal 1
   PassSeatHeat_lv1/execute/pass: dscu_fsvh_passSeatHeatSts unequal 1
   PassSeatHeat_lv1/execute/no_pass: dscu_fsvh_passSeatHeatSts equal 1
-فرمان 32:514 | گرم‌کن سرنشین — 2 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 32:514 | گرم‌کن سرنشین — 2 | شروط اختصاصی کارخانه
 اتم‌ها: win_close_check, power_on, PassSeatHeat_lv2
   win_close_check/pre/no_pass: bcm_windowLFSts unequal 2
   win_close_check/pre/no_pass: bcm_windowRFSts unequal 2
@@ -1058,7 +1054,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_on/execute/pass: bcm_pepsPowerMode unequal 2
   power_on/execute/pass: vcu_hvState unequal 1
   power_on/execute/no_pass: bcm_pepsPowerMode equal 2 AND vcu_hvState equal 1
-فرمان 32:515 | گرم‌کن سرنشین — 3 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 32:515 | گرم‌کن سرنشین — 3 | شروط اختصاصی کارخانه
 اتم‌ها: win_close_check, power_on, PassSeatHeat_lv3
   win_close_check/pre/no_pass: bcm_windowLFSts unequal 2
   win_close_check/pre/no_pass: bcm_windowRFSts unequal 2
@@ -1073,7 +1069,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_on/execute/no_pass: bcm_pepsPowerMode equal 2 AND vcu_hvState equal 1
   PassSeatHeat_lv3/execute/pass: dscu_fsvh_passSeatHeatSts unequal 3
   PassSeatHeat_lv3/execute/no_pass: dscu_fsvh_passSeatHeatSts equal 3
-فرمان 32:4608 | خاموش کردن گرم‌کن سرنشین | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 32:4608 | خاموش کردن گرم‌کن سرنشین | شروط اختصاصی کارخانه
 اتم‌ها: PassSeatHeat_close, power_off
   power_off/execute/no_pass: ac_systemOnOffSts unequal 0
   power_off/execute/no_pass: dscu_fsvh_drSeatHeatSts unequal 0
@@ -1088,7 +1084,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_off/execute/pass: bcm_remoteMode equal 2 AND bcm_pepsPowerMode equal 2
   power_off/execute/pass: bcm_pepsPowerMode equal 1
   power_off/execute/no_pass: bcm_remoteMode unequal 2
-فرمان 32:4609 | گرم‌کن سرنشین — 1 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 32:4609 | گرم‌کن سرنشین — 1 | شروط اختصاصی کارخانه
 اتم‌ها: win_roof_close_check, power_on, PassSeatHeat_lv1
   win_roof_close_check/pre/no_pass: bcm_windowLFSts unequal 2
   win_roof_close_check/pre/no_pass: bcm_windowRFSts unequal 2
@@ -1104,7 +1100,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_on/execute/no_pass: bcm_pepsPowerMode equal 2 AND vcu_hvState equal 1
   PassSeatHeat_lv1/execute/pass: dscu_fsvh_passSeatHeatSts unequal 1
   PassSeatHeat_lv1/execute/no_pass: dscu_fsvh_passSeatHeatSts equal 1
-فرمان 32:4610 | گرم‌کن سرنشین — 2 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 32:4610 | گرم‌کن سرنشین — 2 | شروط اختصاصی کارخانه
 اتم‌ها: win_roof_close_check, power_on, PassSeatHeat_lv2
   win_roof_close_check/pre/no_pass: bcm_windowLFSts unequal 2
   win_roof_close_check/pre/no_pass: bcm_windowRFSts unequal 2
@@ -1118,7 +1114,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_on/execute/pass: bcm_pepsPowerMode unequal 2
   power_on/execute/pass: vcu_hvState unequal 1
   power_on/execute/no_pass: bcm_pepsPowerMode equal 2 AND vcu_hvState equal 1
-فرمان 32:4611 | گرم‌کن سرنشین — 3 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 32:4611 | گرم‌کن سرنشین — 3 | شروط اختصاصی کارخانه
 اتم‌ها: win_roof_close_check, power_on, PassSeatHeat_lv3
   win_roof_close_check/pre/no_pass: bcm_windowLFSts unequal 2
   win_roof_close_check/pre/no_pass: bcm_windowRFSts unequal 2
@@ -1134,7 +1130,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_on/execute/no_pass: bcm_pepsPowerMode equal 2 AND vcu_hvState equal 1
   PassSeatHeat_lv3/execute/pass: dscu_fsvh_passSeatHeatSts unequal 3
   PassSeatHeat_lv3/execute/no_pass: dscu_fsvh_passSeatHeatSts equal 3
-فرمان 33:0 | تهویه زمان‌بندی‌شده — 0 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 33:0 | تهویه زمان‌بندی‌شده — 0 | شروط اختصاصی کارخانه
 اتم‌ها: ac_stop_nocheck, ac_power_off, ac_stop_result
   ac_stop_nocheck/pre/pass: bcm_pepsPowerMode equal 1
   ac_stop_nocheck/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -1152,7 +1148,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   ac_power_off/execute/pass: bcm_pepsPowerMode equal 1
   ac_stop_result/execute/no_pass: ac_systemOnOffSts equal 0
   ac_stop_result/execute/pass: ac_systemOnOffSts unequal 0
-فرمان 33:1 | تهویه زمان‌بندی‌شده — 1 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 33:1 | تهویه زمان‌بندی‌شده — 1 | شروط اختصاصی کارخانه
 اتم‌ها: powerstate_check, power_on, ac_start_appointment, ac_start_check
   powerstate_check/pre/pass: bcm_pepsPowerMode equal 1
   powerstate_check/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -1168,7 +1164,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   ac_start_appointment/execute/no_pass: ac_systemOnOffSts unequal 1
   ac_start_check/execute/no_pass: ac_systemOnOffSts equal 1
   ac_start_check/execute/pass: ac_systemOnOffSts unequal 1
-فرمان 33:4097 | تهویه زمان‌بندی‌شده — 4097 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 33:4097 | تهویه زمان‌بندی‌شده — 4097 | شروط اختصاصی کارخانه
 اتم‌ها: powerstate_check, power_on, ac_start_appointment, ac_start_check
   powerstate_check/pre/pass: bcm_pepsPowerMode equal 1
   powerstate_check/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -1184,65 +1180,65 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   ac_start_appointment/execute/no_pass: ac_systemOnOffSts unequal 1
   ac_start_check/execute/no_pass: ac_systemOnOffSts equal 1
   ac_start_check/execute/pass: ac_systemOnOffSts unequal 1
-فرمان 35:0 | خاموش کردن خودرو | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 35:0 | خاموش کردن خودرو | شروط اختصاصی کارخانه
 اتم‌ها: power_off_force
-فرمان 35:1 | موتور — 1 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 35:1 | موتور — 1 | شروط اختصاصی کارخانه
 اتم‌ها: empty, eng_start
   eng_start/pre/no_pass: bcm_pepsPowerMode unequal 2
   eng_start/pre/no_pass: esc_vehicleSpeed greater_equal 2
   eng_start/pre/no_pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode unequal 2
   eng_start/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2 AND esc_vehicleSpeed less 2
   eng_start/execute/pass: ecu_state unequal 3
-فرمان 35:2 | اجازه روشن شدن موتور | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 35:2 | اجازه روشن شدن موتور | شروط اختصاصی کارخانه
 اتم‌ها: authorized_eng_start
-فرمان 35:3 | موتور — 3 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 35:3 | موتور — 3 | شروط اختصاصی کارخانه
 اتم‌ها: powerstate_check, cool_stop, DrSeatVent_close, PassSeatVent_close4, power_off_force
   powerstate_check/pre/pass: bcm_pepsPowerMode equal 1
   powerstate_check/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
   powerstate_check/pre/no_pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode unequal 2
   cool_stop/execute/pass: AC_OneTouchCoolSts equal 1
-فرمان 35:4 | موتور — 4 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 35:4 | موتور — 4 | شروط اختصاصی کارخانه
 اتم‌ها: powerstate_check, heat_stop, DrSeatHeat_close, PassSeatHeat_close, SencondaryLeftSeatHeat_close, SencondaryRightSeatHeat_close4, power_off_force
   powerstate_check/pre/pass: bcm_pepsPowerMode equal 1
   powerstate_check/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
   powerstate_check/pre/no_pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode unequal 2
   heat_stop/execute/pass: AC_OneTouchHeatSts equal 1
-فرمان 35:5 | موتور — 5 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 35:5 | موتور — 5 | شروط اختصاصی کارخانه
 اتم‌ها: ac_stop_nocheck, power_off_force
   ac_stop_nocheck/pre/pass: bcm_pepsPowerMode equal 1
   ac_stop_nocheck/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
   ac_stop_nocheck/pre/no_pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode unequal 2
-فرمان 35:6 | موتور — 6 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 35:6 | موتور — 6 | شروط اختصاصی کارخانه
 اتم‌ها: empty, empty, empty, empty, eng_start
   eng_start/pre/no_pass: bcm_pepsPowerMode unequal 2
   eng_start/pre/no_pass: esc_vehicleSpeed greater_equal 2
   eng_start/pre/no_pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode unequal 2
   eng_start/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2 AND esc_vehicleSpeed less 2
   eng_start/execute/pass: ecu_state unequal 3
-فرمان 35:7 | موتور — 7 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 35:7 | موتور — 7 | شروط اختصاصی کارخانه
 اتم‌ها: empty, empty, empty, empty, empty, empty, eng_start
   eng_start/pre/no_pass: bcm_pepsPowerMode unequal 2
   eng_start/pre/no_pass: esc_vehicleSpeed greater_equal 2
   eng_start/pre/no_pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode unequal 2
   eng_start/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2 AND esc_vehicleSpeed less 2
   eng_start/execute/pass: ecu_state unequal 3
-فرمان 35:8 | موتور — 8 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 35:8 | موتور — 8 | شروط اختصاصی کارخانه
 اتم‌ها: empty, empty, eng_start
   eng_start/pre/no_pass: bcm_pepsPowerMode unequal 2
   eng_start/pre/no_pass: esc_vehicleSpeed greater_equal 2
   eng_start/pre/no_pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode unequal 2
   eng_start/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2 AND esc_vehicleSpeed less 2
   eng_start/execute/pass: ecu_state unequal 3
-فرمان 39:0 | اجازه استارت | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 39:0 | اجازه استارت | شروط اختصاصی کارخانه
 اتم‌ها: start_permit
   start_permit/execute/pass: bcm_remoteForbidden unequal 0
-فرمان 39:1 | ممنوع کردن استارت | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 39:1 | ممنوع کردن استارت | شروط اختصاصی کارخانه
 اتم‌ها: start_forbid
   start_forbid/pre/pass: bcm_pepsPowerMode equal 1
   start_forbid/pre/no_pass: bcm_pepsPowerMode unequal 1
   start_forbid/execute/pass: bcm_remoteForbidden unequal 2
   start_forbid/execute/no_pass: bcm_remoteForbidden equal 2
-فرمان 48:0 | سرمایش — 0 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 48:0 | سرمایش — 0 | شروط اختصاصی کارخانه
 اتم‌ها: powerstate_check, cool_stop, DrSeatVent_close, PassSeatVent_close2, power_off
   powerstate_check/pre/pass: bcm_pepsPowerMode equal 1
   powerstate_check/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -1261,7 +1257,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_off/execute/pass: bcm_remoteMode equal 2 AND bcm_pepsPowerMode equal 2
   power_off/execute/pass: bcm_pepsPowerMode equal 1
   power_off/execute/no_pass: bcm_remoteMode unequal 2
-فرمان 48:1 | سرمایش — 1 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 48:1 | سرمایش — 1 | شروط اختصاصی کارخانه
 اتم‌ها: power_on, cool_stop, DrSeatVent_close, PassSeatVent_close
   power_on/pre/pass: bcm_pepsPowerMode equal 1
   power_on/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -1270,18 +1266,18 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_on/execute/pass: vcu_hvState unequal 1
   power_on/execute/no_pass: bcm_pepsPowerMode equal 2 AND vcu_hvState equal 1
   cool_stop/execute/pass: AC_OneTouchCoolSts equal 1
-فرمان 48:2 | سرمایش — 2 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 48:2 | سرمایش — 2 | شروط اختصاصی کارخانه
 اتم‌ها: powerstate_check, cool_stop, DrSeatVent_close, PassSeatVent_close2
   powerstate_check/pre/pass: bcm_pepsPowerMode equal 1
   powerstate_check/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
   powerstate_check/pre/no_pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode unequal 2
   cool_stop/execute/pass: AC_OneTouchCoolSts equal 1
-فرمان 48:4 | سرمایش — 4 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 48:4 | سرمایش — 4 | شروط اختصاصی کارخانه
 اتم‌ها: powerstate_check, DrSeatVent_close, PassSeatVent_close3
   powerstate_check/pre/pass: bcm_pepsPowerMode equal 1
   powerstate_check/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
   powerstate_check/pre/no_pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode unequal 2
-فرمان 48:4096 | سرمایش — 4096 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 48:4096 | سرمایش — 4096 | شروط اختصاصی کارخانه
 اتم‌ها: powerstate_check, cool_stop, DrSeatVent_close, PassSeatVent_close2, power_off
   powerstate_check/pre/pass: bcm_pepsPowerMode equal 1
   powerstate_check/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -1300,7 +1296,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_off/execute/pass: bcm_remoteMode equal 2 AND bcm_pepsPowerMode equal 2
   power_off/execute/pass: bcm_pepsPowerMode equal 1
   power_off/execute/no_pass: bcm_remoteMode unequal 2
-فرمان 48:4097 | سرمایش — 4097 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 48:4097 | سرمایش — 4097 | شروط اختصاصی کارخانه
 اتم‌ها: power_on, cool_stop, DrSeatVent_close, PassSeatVent_close
   power_on/pre/pass: bcm_pepsPowerMode equal 1
   power_on/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -1309,7 +1305,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_on/execute/pass: vcu_hvState unequal 1
   power_on/execute/no_pass: bcm_pepsPowerMode equal 2 AND vcu_hvState equal 1
   cool_stop/execute/pass: AC_OneTouchCoolSts equal 1
-فرمان 49:0 | گرمایش — 0 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 49:0 | گرمایش — 0 | شروط اختصاصی کارخانه
 اتم‌ها: powerstate_check, heat_stop, DrSeatHeat_close, PassSeatHeat_close, SencondaryLeftSeatHeat_close, SencondaryRightSeatHeat_close2, power_off
   powerstate_check/pre/pass: bcm_pepsPowerMode equal 1
   powerstate_check/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -1328,7 +1324,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_off/execute/pass: bcm_remoteMode equal 2 AND bcm_pepsPowerMode equal 2
   power_off/execute/pass: bcm_pepsPowerMode equal 1
   power_off/execute/no_pass: bcm_remoteMode unequal 2
-فرمان 49:8192 | گرمایش — 8192 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 49:8192 | گرمایش — 8192 | شروط اختصاصی کارخانه
 اتم‌ها: powerstate_check, heat_stop2, power_off
   powerstate_check/pre/pass: bcm_pepsPowerMode equal 1
   powerstate_check/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -1347,7 +1343,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_off/execute/pass: bcm_remoteMode equal 2 AND bcm_pepsPowerMode equal 2
   power_off/execute/pass: bcm_pepsPowerMode equal 1
   power_off/execute/no_pass: bcm_remoteMode unequal 2
-فرمان 49:1 | گرمایش — 1 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 49:1 | گرمایش — 1 | شروط اختصاصی کارخانه
 اتم‌ها: power_on, heat_stop, DrSeatHeat_close, PassSeatHeat_close, SencondaryLeftSeatHeat_close, SencondaryRightSeatHeat_close
   power_on/pre/pass: bcm_pepsPowerMode equal 1
   power_on/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -1356,18 +1352,18 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_on/execute/pass: vcu_hvState unequal 1
   power_on/execute/no_pass: bcm_pepsPowerMode equal 2 AND vcu_hvState equal 1
   heat_stop/execute/pass: AC_OneTouchHeatSts equal 1
-فرمان 49:2 | گرمایش — 2 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 49:2 | گرمایش — 2 | شروط اختصاصی کارخانه
 اتم‌ها: powerstate_check, heat_stop, DrSeatHeat_close, PassSeatHeat_close, SencondaryLeftSeatHeat_close, SencondaryRightSeatHeat_close2
   powerstate_check/pre/pass: bcm_pepsPowerMode equal 1
   powerstate_check/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
   powerstate_check/pre/no_pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode unequal 2
   heat_stop/execute/pass: AC_OneTouchHeatSts equal 1
-فرمان 49:4 | گرمایش — 4 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 49:4 | گرمایش — 4 | شروط اختصاصی کارخانه
 اتم‌ها: powerstate_check, DrSeatHeat_close, PassSeatHeat_close, SencondaryLeftSeatHeat_close, SencondaryRightSeatHeat_close3
   powerstate_check/pre/pass: bcm_pepsPowerMode equal 1
   powerstate_check/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
   powerstate_check/pre/no_pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode unequal 2
-فرمان 49:4096 | گرمایش — 4096 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 49:4096 | گرمایش — 4096 | شروط اختصاصی کارخانه
 اتم‌ها: powerstate_check, heat_stop, DrSeatHeat_close, PassSeatHeat_close, SencondaryLeftSeatHeat_close, SencondaryRightSeatHeat_close2, power_off
   powerstate_check/pre/pass: bcm_pepsPowerMode equal 1
   powerstate_check/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -1386,7 +1382,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_off/execute/pass: bcm_remoteMode equal 2 AND bcm_pepsPowerMode equal 2
   power_off/execute/pass: bcm_pepsPowerMode equal 1
   power_off/execute/no_pass: bcm_remoteMode unequal 2
-فرمان 49:4097 | گرمایش — 4097 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 49:4097 | گرمایش — 4097 | شروط اختصاصی کارخانه
 اتم‌ها: power_on, heat_stop, DrSeatHeat_close, PassSeatHeat_close, SencondaryLeftSeatHeat_close, SencondaryRightSeatHeat_close
   power_on/pre/pass: bcm_pepsPowerMode equal 1
   power_on/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -1395,7 +1391,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_on/execute/pass: vcu_hvState unequal 1
   power_on/execute/no_pass: bcm_pepsPowerMode equal 2 AND vcu_hvState equal 1
   heat_stop/execute/pass: AC_OneTouchHeatSts equal 1
-فرمان 49:8193 | گرمایش — 8193 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 49:8193 | گرمایش — 8193 | شروط اختصاصی کارخانه
 اتم‌ها: power_on, heat_stop2
   power_on/pre/pass: bcm_pepsPowerMode equal 1
   power_on/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -1404,7 +1400,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_on/execute/pass: vcu_hvState unequal 1
   power_on/execute/no_pass: bcm_pepsPowerMode equal 2 AND vcu_hvState equal 1
   heat_stop2/execute/pass: AC_OneTouchHeatSts equal 1
-فرمان 49:12288 | گرمایش — 12288 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 49:12288 | گرمایش — 12288 | شروط اختصاصی کارخانه
 اتم‌ها: powerstate_check, heat_stop2, power_off
   powerstate_check/pre/pass: bcm_pepsPowerMode equal 1
   powerstate_check/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -1423,7 +1419,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_off/execute/pass: bcm_remoteMode equal 2 AND bcm_pepsPowerMode equal 2
   power_off/execute/pass: bcm_pepsPowerMode equal 1
   power_off/execute/no_pass: bcm_remoteMode unequal 2
-فرمان 49:12289 | گرمایش — 12289 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 49:12289 | گرمایش — 12289 | شروط اختصاصی کارخانه
 اتم‌ها: power_on, heat_stop2
   power_on/pre/pass: bcm_pepsPowerMode equal 1
   power_on/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -1432,9 +1428,9 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_on/execute/pass: vcu_hvState unequal 1
   power_on/execute/no_pass: bcm_pepsPowerMode equal 2 AND vcu_hvState equal 1
   heat_stop2/execute/pass: AC_OneTouchHeatSts equal 1
-فرمان 51:2 | دستیار پارک — 2 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 51:2 | دستیار پارک — 2 | شروط اختصاصی کارخانه
 اتم‌ها: wakeup_ADCU_time_out, set_ADCU_wakeupsource_hpp
-فرمان 52:0 | آماده‌سازی سفر — 0 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 52:0 | آماده‌سازی سفر — 0 | شروط اختصاصی کارخانه
 اتم‌ها: ac_stop, battery_off, power_off
   ac_stop/execute/pass: ac_systemOnOffSts equal 1
   battery_off/pre/pass: bcm_pepsPowerMode equal 2
@@ -1451,7 +1447,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_off/execute/pass: bcm_remoteMode equal 2 AND bcm_pepsPowerMode equal 2
   power_off/execute/pass: bcm_pepsPowerMode equal 1
   power_off/execute/no_pass: bcm_remoteMode unequal 2
-فرمان 52:1 | آماده‌سازی سفر — 1 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 52:1 | آماده‌سازی سفر — 1 | شروط اختصاصی کارخانه
 اتم‌ها: power_on, win_close_without_check, ac_start
   power_on/pre/pass: bcm_pepsPowerMode equal 1
   power_on/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -1472,7 +1468,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   win_close_without_check/execute/pass: bcm_windowRRSts equal 127
   ac_start/pre/pass: bcm_pepsPowerMode equal 2
   ac_start/execute/pass: ac_systemOnOffSts equal 0
-فرمان 52:2 | آماده‌سازی سفر — 2 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 52:2 | آماده‌سازی سفر — 2 | شروط اختصاصی کارخانه
 اتم‌ها: ac_stop, power_off
   ac_stop/execute/pass: ac_systemOnOffSts equal 1
   power_off/execute/no_pass: ac_systemOnOffSts unequal 0
@@ -1488,7 +1484,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_off/execute/pass: bcm_remoteMode equal 2 AND bcm_pepsPowerMode equal 2
   power_off/execute/pass: bcm_pepsPowerMode equal 1
   power_off/execute/no_pass: bcm_remoteMode unequal 2
-فرمان 52:3 | آماده‌سازی سفر — 3 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 52:3 | آماده‌سازی سفر — 3 | شروط اختصاصی کارخانه
 اتم‌ها: battery_off, power_off
   battery_off/pre/pass: bcm_pepsPowerMode equal 2
   power_off/execute/no_pass: ac_systemOnOffSts unequal 0
@@ -1504,7 +1500,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_off/execute/pass: bcm_remoteMode equal 2 AND bcm_pepsPowerMode equal 2
   power_off/execute/pass: bcm_pepsPowerMode equal 1
   power_off/execute/no_pass: bcm_remoteMode unequal 2
-فرمان 52:16 | آماده‌سازی سفر — 16 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 52:16 | آماده‌سازی سفر — 16 | شروط اختصاصی کارخانه
 اتم‌ها: power_on, win_close_without_check, battery_on
   power_on/pre/pass: bcm_pepsPowerMode equal 1
   power_on/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -1525,7 +1521,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   win_close_without_check/execute/pass: bcm_windowRRSts equal 127
   battery_on/pre/pass: bcm_pepsPowerMode equal 2
   battery_on/execute/pass: BMS_SmartWarmSts unequal 1
-فرمان 52:17 | آماده‌سازی سفر — 17 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 52:17 | آماده‌سازی سفر — 17 | شروط اختصاصی کارخانه
 اتم‌ها: power_on, win_close_without_check, ac_start, battery_on
   power_on/pre/pass: bcm_pepsPowerMode equal 1
   power_on/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -1548,7 +1544,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   ac_start/execute/pass: ac_systemOnOffSts equal 0
   battery_on/pre/pass: bcm_pepsPowerMode equal 2
   battery_on/execute/pass: BMS_SmartWarmSts unequal 1
-فرمان 52:4097 | آماده‌سازی سفر — 4097 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 52:4097 | آماده‌سازی سفر — 4097 | شروط اختصاصی کارخانه
 اتم‌ها: power_on, win_close_without_check, roof_close_without_check, ac_start
   power_on/pre/pass: bcm_pepsPowerMode equal 1
   power_on/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -1573,7 +1569,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   roof_close_without_check/execute/pass: bcm_sunroofSts unequal 3
   ac_start/pre/pass: bcm_pepsPowerMode equal 2
   ac_start/execute/pass: ac_systemOnOffSts equal 0
-فرمان 52:4112 | آماده‌سازی سفر — 4112 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 52:4112 | آماده‌سازی سفر — 4112 | شروط اختصاصی کارخانه
 اتم‌ها: power_on, win_close_without_check, roof_close_without_check, battery_on
   power_on/pre/pass: bcm_pepsPowerMode equal 1
   power_on/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -1598,7 +1594,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   roof_close_without_check/execute/pass: bcm_sunroofSts unequal 3
   battery_on/pre/pass: bcm_pepsPowerMode equal 2
   battery_on/execute/pass: BMS_SmartWarmSts unequal 1
-فرمان 52:4113 | آماده‌سازی سفر — 4113 | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 52:4113 | آماده‌سازی سفر — 4113 | شروط اختصاصی کارخانه
 اتم‌ها: power_on, win_close_without_check, roof_close_without_check, ac_start, battery_on
   power_on/pre/pass: bcm_pepsPowerMode equal 1
   power_on/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -1625,7 +1621,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   ac_start/execute/pass: ac_systemOnOffSts equal 0
   battery_on/pre/pass: bcm_pepsPowerMode equal 2
   battery_on/execute/pass: BMS_SmartWarmSts unequal 1
-فرمان 55:0 | خاموش و قفل کردن | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 55:0 | خاموش و قفل کردن | شروط اختصاصی کارخانه
 اتم‌ها: ready_detecion, power_lock_result
   ready_detecion/pre/pass: vcu_actualGear equal 0 AND esc_vehicleSpeed less_equal 3
   ready_detecion/pre/no_pass: vcu_actualGear unequal 0
@@ -1634,7 +1630,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_lock_result/execute/pass: bcm_doorFLLockSts unequal 0
   power_lock_result/execute/pass: bcm_pepsPowerMode unequal 1
   power_lock_result/execute/no_pass: bcm_doorFLLockSts equal 0 AND bcm_pepsPowerMode equal 1
-فرمان 56:0 | ورود بدون کلید | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 56:0 | ورود بدون کلید | شروط اختصاصی کارخانه
 اتم‌ها: nokey_start, nokey_result
   nokey_start/pre/pass: bcm_pepsPowerMode equal 1
   nokey_start/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -1643,7 +1639,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   nokey_start/execute/pass: BCM_ShieldKeyDetection unequal 1
   nokey_start/execute/pass: bcm_doorFLLockSts unequal 1
   nokey_start/execute/no_pass: BCM_ShieldKeyDetection equal 1 AND bcm_doorFLLockSts equal 1
-فرمان 57:1 | گرم‌کن شیشه روشن | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 57:1 | گرم‌کن شیشه روشن | شروط اختصاصی کارخانه
 اتم‌ها: powerstate_check, power_on, empty_800ms, windshield_open_nocheck, windshield_open_result
   powerstate_check/pre/pass: bcm_pepsPowerMode equal 1
   powerstate_check/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -1659,7 +1655,7 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   windshield_open_nocheck/execute/pass: BCM_GlassHeatSta unequal 1
   windshield_open_result/execute/no_pass: BCM_GlassHeatSta equal 1
   windshield_open_result/execute/pass: BCM_GlassHeatSta unequal 1
-فرمان 57:0 | گرم‌کن شیشه خاموش | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 57:0 | گرم‌کن شیشه خاموش | شروط اختصاصی کارخانه
 اتم‌ها: windshield_close_nocheck, windshield_power_off, windshield_close_result
   windshield_close_nocheck/pre/pass: bcm_pepsPowerMode equal 1
   windshield_close_nocheck/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -1679,31 +1675,31 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   windshield_power_off/execute/no_pass: bcm_remoteMode unequal 2
   windshield_close_result/execute/no_pass: BCM_GlassHeatSta equal 0
   windshield_close_result/execute/pass: BCM_GlassHeatSta equal 1
-فرمان 68:1 | نگهبان روشن | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 68:1 | نگهبان روشن | شروط اختصاصی کارخانه
 اتم‌ها: sentry_on
   sentry_on/pre/pass: bcm_pepsPowerMode equal 1
   sentry_on/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
   sentry_on/pre/no_pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode unequal 2
   sentry_on/execute/pass: IVI_SENTRY_SwitchSts unequal 3
   sentry_on/execute/no_pass: IVI_SENTRY_SwitchSts equal 3
-فرمان 68:0 | نگهبان خاموش | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 68:0 | نگهبان خاموش | شروط اختصاصی کارخانه
 اتم‌ها: sentry_off
   sentry_off/pre/pass: bcm_pepsPowerMode equal 1
   sentry_off/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
   sentry_off/pre/no_pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode unequal 2
   sentry_off/execute/pass: IVI_SENTRY_SwitchSts equal 3
   sentry_off/execute/no_pass: IVI_SENTRY_SwitchSts unequal 3
-فرمان 72:2 | عکس بیرون | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 72:2 | عکس بیرون | شروط اختصاصی کارخانه
 اتم‌ها: photo_outer
   photo_outer/pre/pass: bcm_pepsPowerMode equal 1
   photo_outer/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
   photo_outer/pre/no_pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode unequal 2
-فرمان 72:3 | عکس داخل | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 72:3 | عکس داخل | شروط اختصاصی کارخانه
 اتم‌ها: photo_inner
   photo_inner/pre/pass: bcm_pepsPowerMode equal 1
   photo_inner/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
   photo_inner/pre/no_pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode unequal 2
-فرمان 80:0 | تنظیم تهویه | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 80:0 | تنظیم تهویه | شروط اختصاصی کارخانه
 اتم‌ها: power_on, ac_ctrl
   power_on/pre/pass: bcm_pepsPowerMode equal 1
   power_on/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2
@@ -1711,9 +1707,9 @@ Official-C-2.2.2 — 87 فرمان، 101 اتم
   power_on/execute/pass: bcm_pepsPowerMode unequal 2
   power_on/execute/pass: vcu_hvState unequal 1
   power_on/execute/no_pass: bcm_pepsPowerMode equal 2 AND vcu_hvState equal 1
-فرمان 81:0 | برنامه سفر — تنظیم | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 81:0 | برنامه سفر — تنظیم | شروط اختصاصی کارخانه
 اتم‌ها: empty_600ms, travel_set
-فرمان 81:1 | برنامه سفر — شروع | شرط عمومی P/READY برنامه همچنان اعمال می‌شود
+فرمان 81:1 | برنامه سفر — شروع | شروط اختصاصی کارخانه
 اتم‌ها: power_on, travel_start
   power_on/pre/pass: bcm_pepsPowerMode equal 1
   power_on/pre/pass: bcm_pepsPowerMode equal 2 AND bcm_remoteMode equal 2

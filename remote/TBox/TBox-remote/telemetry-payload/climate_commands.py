@@ -94,22 +94,19 @@ def x_command(profile, ident, params):
   for seat,k in [('Dr','driverHeat'),('Pass','passengerHeat')]:
    level=int(params[k]);names.append(seat+'SeatHeat_'+('lv'+str(level) if level else 'close'))
   if any(n not in profile['atoms'] or profile['atoms'][n]['unsupported'] for n in names):return None
-  return dict(id=ident,unsupported='',climate_parameters=True,steps=x_steps(names),require_zero=['dscu_fsvh_drSeatVentSts','dscu_fsvh_passSeatVentSts'])
+  return dict(id=ident,unsupported='',climate_parameters=True,steps=x_steps(names))
  if params:return None
  if code in (50,51):
   names=['x_climate_power_on','heat_stop' if code==50 else 'cool_stop','x_climate_cool_start' if code==50 else 'x_climate_heat_start']
-  guards=[]
  elif code in (52,53):
-  names=['cool_stop' if code==52 else 'heat_stop'];guards=[]
+  names=['cool_stop' if code==52 else 'heat_stop']
  elif code in (10,11,12,13,30,31,32,33):
   seat='Dr' if code<20 else 'Pass';level=code%10
   names=(['x_climate_power_on'] if level else [])+[seat+'SeatHeat_'+('lv'+str(level) if level else 'close')]
-  # No proven X ventilation transport: never claim the opposite mode was stopped.
-  guards=['dscu_fsvh_'+('dr' if seat=='Dr' else 'pass')+'SeatVentSts'] if level else []
  else:return None
  if any(n not in profile['atoms'] or profile['atoms'][n]['unsupported'] for n in names):return None
  steps=x_steps(names)
- return dict(id=ident,unsupported='',climate_parameters=True,require_zero=guards,steps=steps)
+ return dict(id=ident,unsupported='',climate_parameters=True,steps=steps)
 
 def battery_percent(profile_name, raw):
  if isinstance(raw,bool) or not isinstance(raw,(int,float)):return None

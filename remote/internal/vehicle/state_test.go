@@ -128,12 +128,12 @@ func TestRadioSlotIsolation(t *testing.T) {
 		t.Fatal("unknown slot accepted")
 	}
 }
-func TestEngineNeverSendsInReadyOrLowBattery(t *testing.T) {
+func TestEngineKeepsBatteryFloorWithoutInventingReadyGate(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		ready, soc float64
 		want       string
-	}{{"ready", 1, 80, "ready_off_required"}, {"battery", 0, 19, "battery_low"}} {
+	}{{"ready", 1, 80, "accepted"}, {"battery", 0, 19, "battery_low"}} {
 		t.Run(tc.name, func(t *testing.T) {
 			now := time.Now()
 			s := &Snapshot{LastCANAt: now.UnixMilli(), Raw: map[string]float64{"vcu_ready": tc.ready, "vcu_gear": 0, "bms_SOC": tc.soc}, RawTimes: map[string]int64{"vcu_ready": now.UnixMilli(), "vcu_gear": now.UnixMilli(), "bms_SOC": now.UnixMilli()}}
@@ -144,7 +144,13 @@ func TestEngineNeverSendsInReadyOrLowBattery(t *testing.T) {
 			if e != nil {
 				out = failure(e)
 			}
-			if sends != 0 || out["reason"] != tc.want {
+			wantSends := 0
+			actual := out["reason"]
+			if tc.want == "accepted" {
+				wantSends = 1
+				actual = out["status"]
+			}
+			if sends != wantSends || actual != tc.want {
 				t.Fatalf("unsafe execution %v %d", out, sends)
 			}
 		})

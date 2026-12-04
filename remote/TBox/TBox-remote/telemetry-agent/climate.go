@@ -127,9 +127,6 @@ func (s *service) climateControl(owner string, req t.Request) (string, map[strin
 	if req.Action == "climate-start-now" && req.Command != "900:1" && req.Command != "900:4" {
 		return "invalid", nil
 	}
-	if (req.Command == "900:5" || req.Command == "900:6") && !on {
-		return "climate_off", nil
-	}
 	if climateActivation(req.Command) {
 		soc, ok := snap.Values["battery"].(float64)
 		at := snap.FieldTimes["battery"]

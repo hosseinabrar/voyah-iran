@@ -50,9 +50,6 @@ func TestClimatePowerPreservesEveryConsumer(t *testing.T) {
 				t.Fatalf("idle: %v %v", ok, err)
 			}
 			consumers := []string{"ac_systemOnOffSts", "AC_OneTouchCoolSts", "AC_OneTouchHeatSts", "dscu_fsvh_drSeatHeatSts", "dscu_fsvh_passSeatHeatSts", "dscu_fsvh_drSeatVentSts", "dscu_fsvh_passSeatVentSts", "dscu_SteerWheelHeatgSts", "dscu_RLseatHeatSts", "dscu_RRseatHeatSts"}
-			if name != "Original-X" {
-				consumers = append(consumers, "BCM_GlassHeatSta")
-			}
 			for _, k := range consumers {
 				s.Raw[k] = 1
 				if ok, err := climatePowerRelease(p, s); ok || err != nil {
@@ -65,7 +62,7 @@ func TestClimatePowerPreservesEveryConsumer(t *testing.T) {
 				}
 				s.RawTimes[k] = nowMS()
 			}
-			for _, k := range []string{"vcu_ready", "vcu_gear", "bcm_remoteMode", "bcm_pepsPowerMode"} {
+			for _, k := range []string{"bcm_remoteMode", "bcm_pepsPowerMode"} {
 				old := s.Raw[k]
 				s.Raw[k] = 1
 				if ok, _ := climatePowerRelease(p, s); ok {

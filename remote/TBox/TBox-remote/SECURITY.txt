@@ -2189,3 +2189,19 @@ non-remote restrictions, locked-door requirement and unchanged unrelated guards.
 This X compatibility branch is a deliberate C-derived adaptation, not claimed
 as original X XML. Physical BCM acceptance still needs a vehicle test. No build,
 installation or deployment performed. Today's device failure code was not read.
+
+2026-12-05 owner-final command state policy (supersedes earlier blanket guards)
+Explicit owner authorization: X and C follow ordered OEM state conditions, adding
+only the existing 20% climate/seat activation floor and P for trunk OPEN (11:1).
+Remove the universal P/non-READY gate on audited Original-X, VT-C and official C;
+retain factory per-atom power/remote/READY/lock/consumer rules, authentication,
+freshness and readback. Trunk CLOSE has no added P condition. Trunk OPEN checks
+fresh gear at availability, before sending and during result observation.
+Remove synthetic X opposite-seat-ventilation=0 and legacy HVAC-on-only gates;
+retain valid parameter contracts, unsupported-function handling and OEM feedback.
+Automatic idle-power release now uses OEM consumer guards without added P/READY
+or an independent C windshield gate. Off/cancel remain exempt from battery floor.
+Tests cover all catalog commands' added gate, actual engine sends/no-sends for
+open/close trunk, unchanged OEM blocking, both profiles' battery floor, scheduling,
+Python/native recipe parity and home availability. No build/install/live actuation.
+Full per-command audit: docs/tbox-command-condition-audit-20261205.fa.txt.
