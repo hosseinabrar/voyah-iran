@@ -48,6 +48,12 @@ func replacePrepared(src, dst string) error {
 			return fail("I311")
 		}
 	}
+	// Avoid replacing an unchanged live image (and creating needless backups).
+	if current, e := digest(dst); e == nil {
+		if wanted, e := digest(src); e == nil && current == wanted {
+			return nil
+		}
+	}
 	if exists(dst) && !exists(dst+".old") {
 		if e := copyFile(dst, dst+".old", 0700); e != nil {
 			return e
@@ -161,17 +167,25 @@ type RadioImage struct {
 	Size      int64  `json:"size"`
 }
 
-func applyRadio(stage, version string) (bool, error) {
+func applyRadio(stage, version string) (reboot bool, resultErr error) {
 	if version != "2.0.7" && version != "2.2.2" {
 		return false, fail("I103")
 	}
 	if e := os.MkdirAll(radioBase, 0700); e != nil {
 		return false, e
 	}
-	// NAND userdata is too small for modem images plus a rollback copy.
-	// Keep only small completion markers there; OTA is the OEM large-file volume.
-	if e := run("mountpoint", "-q", "/mnt/ota"); e != nil {
-		return false, fail("I314")
+	// X mounts its large storage at hirain_extdata; C uses OTA. Never create
+	// the workspace on the read-only root when the expected volume is absent.
+	volume := "/mnt/ota"
+	volumeCode := "ota"
+	if version == "2.0.7" {
+		volume = "/mnt/hirain_extdata"
+		volumeCode = "extdata"
+	}
+	radioWork := volume + "/vi-remote-radio"
+	if e := run("mountpoint", "-q", volume); e != nil {
+		fmt.Printf("VI_DIAG radio_volume=%s mounted=0\n", volumeCode)
+		return false, fail("I318")
 	}
 	if e := os.MkdirAll(radioWork, 0700); e != nil {
 		return false, e
@@ -183,8 +197,9 @@ func applyRadio(stage, version string) (bool, error) {
 	if e := syscall.Statfs(radioWork, &free); e != nil {
 		return false, e
 	}
+	fmt.Printf("VI_DIAG radio_volume=%s available_kib=%d required_kib=262144\n", volumeCode, int64(free.Bavail)*int64(free.Bsize)/1024)
 	if int64(free.Bavail)*int64(free.Bsize) < 256<<20 {
-		return false, fail("I314")
+		return false, fail("I319")
 	}
 	unpack := radioWork + "/prepared"
 	defer os.RemoveAll(unpack)
@@ -202,6 +217,16 @@ func applyRadio(stage, version string) (bool, error) {
 		if e := os.MkdirAll(target, 0700); e != nil {
 			return false, e
 		}
+		// SMS can be mounted over the antenna image and its shared mount aliases.
+		// Detach it before replacing files, and restore SMS even on update failure.
+		if e := restoreSMS(); e != nil {
+			return false, e
+		}
+		defer func() {
+			if e := prepareSMS(); e != nil && resultErr == nil {
+				resultErr = e
+			}
+		}()
 		source := unpack + "/2.0.7"
 		if e := run("/bin/sh", source+"/preflight.sh"); e != nil {
 			return false, e
@@ -237,11 +262,14 @@ func applyRadio(stage, version string) (bool, error) {
 		if e = atomicWrite(target+"/enabled", nil, 0600); e != nil {
 			return false, e
 		}
-		if e = run("/bin/sh", target+"/bootstrap.sh"); e != nil {
+		if e = antennaHooks(); e != nil {
 			return false, e
 		}
+		if e = run("/bin/sh", target+"/bootstrap.sh"); e != nil {
+			return false, fail("I313")
+		}
 		if e = run("systemctl", "start", "TBox-antenna.service"); e != nil {
-			return false, e
+			return false, fail("I313")
 		}
 		if !exists(target + "/ready") {
 			return false, fail("I313")

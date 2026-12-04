@@ -238,6 +238,10 @@ func antennaHooks() error {
 			return e
 		}
 		if strings.Contains(text, "# VI Remote SMS lifecycle") {
+			updated := migrateAntennaRuntime(text)
+			if updated != text {
+				updates[name] = updated
+			}
 			continue
 		}
 		anchor := ". \"$BASE/common.sh\"\n"
@@ -301,4 +305,9 @@ func smsOverlay(mode string) error {
 	default:
 		return prepareSMS()
 	}
+}
+
+// Migrate only the known obsolete invocation; retain custom network settings.
+func migrateAntennaRuntime(text string) string {
+	return strings.ReplaceAll(text, "/data/vi-remote/bin/python-runtime /data/vi-remote/bin/sms-runtime.py", "/data/vi-remote/bin/r5 r03")
 }

@@ -4,9 +4,9 @@ set -eu
 grep -Eq 'name="TBOX_Software_Version"[[:space:]]+value="2\.0\.7"' /mnt/hirain_app/etc/software_versions.xml || exit 1
 BASE=/usr/local/lib/TBox-antenna
 . "$BASE/common.sh"
+exec >/tmp/voyah-tbox-kit.log 2>&1
 # VI Remote SMS lifecycle
-if [ -f /data/vi-remote/sms-runtime/mount.json ]; then /data/vi-remote/bin/python-runtime /data/vi-remote/bin/sms-runtime.py --restore || exit 1; fi
-exec >>/tmp/voyah-tbox-kit.log 2>&1
+if [ -f /data/vi-remote/sms-runtime/mount.json ]; then /data/vi-remote/bin/r5 r03 --restore || exit 1; fi
 rm -f "$BASE/ready"
 [ "$(hash "$BASE/libvendor-ril-test.so")" = 1ec44b63fd7dd2a5d0cc88a06fe82c802f2ec415aff87861611b6ed95c6ef201 ] || fail 'Radio payload hash mismatch'
 [ "$(hash "$BASE/hrild-signal")" = 0396fb7a3d1cf19866e4d02bb6043590dd433873fc38d3650b8def21e647654a ] || fail 'Signal payload hash mismatch'
@@ -140,4 +140,4 @@ busctl --address=unix:path=/tmp/.hirain-dbus --timeout=8 introspect gdbus.hcommo
 echo 'DONE: Factory signal reporting service'
 printf '%s\n' "$uplink $cid $dns" > "$BASE/ready"
 
-if [ -f /data/vi-remote/sms-enabled ]; then /data/vi-remote/bin/python-runtime /data/vi-remote/bin/sms-runtime.py || exit 1; fi
+if [ -f /data/vi-remote/sms-enabled ]; then /data/vi-remote/bin/r5 r03 || exit 1; fi

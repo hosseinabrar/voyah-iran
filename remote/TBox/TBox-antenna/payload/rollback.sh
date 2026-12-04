@@ -2,7 +2,7 @@
 BASE=/usr/local/lib/TBox-antenna
 . "$BASE/common.sh"
 # VI Remote SMS lifecycle
-if [ -f /data/vi-remote/sms-runtime/mount.json ]; then /data/vi-remote/bin/python-runtime /data/vi-remote/bin/sms-runtime.py --restore || exit 1; fi
+if [ -f /data/vi-remote/sms-runtime/mount.json ]; then /data/vi-remote/bin/r5 r03 --restore || exit 1; fi
 rm -f "$BASE/enabled" "$BASE/ready"
 remove_network
 if [ -f "$BASE/owned-context" ]; then
