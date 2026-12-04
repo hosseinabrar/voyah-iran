@@ -250,6 +250,9 @@ func (e *Engine) Execute(p *Profile, q Request) (Object, error) {
 	for _, s := range c.Steps {
 		activation = activation || Activation(s.Name, params)
 	}
+	// X only publishes its slow battery group after the OEM remote-power step.
+	// Never start HVAC on cached SOC; permit only that bounded preparation first.
+	xPrepare := p.Name == "Original-X" && c.Climate && len(c.Steps) > 0 && c.Steps[0].Name == "x_climate_power_on"
 	var initial *Snapshot
 	// Wait for CAN after wake before sending anything; never replay a recipe.
 	wait := e.Now().Add(30 * time.Second)
@@ -258,7 +261,7 @@ func (e *Engine) Execute(p *Profile, q Request) (Object, error) {
 	}
 	for {
 		initial, err = e.Read()
-		if err == nil && activation && value(initial, "bms_SOC", 0) == nil {
+		if err == nil && activation && !xPrepare && value(initial, "bms_SOC", 0) == nil {
 			err = &Failure{Status: "data_unavailable", Code: "battery_not_fresh", Reason: "data_unavailable"}
 		}
 		if err == nil {
@@ -289,9 +292,24 @@ func (e *Engine) Execute(p *Profile, q Request) (Object, error) {
 		}
 		return &Failure{Status: status, Reason: reason}
 	}
-	if activation {
+	if activation && (!xPrepare || value(initial, "bms_SOC", 0) != nil) {
 		if err = battery(initial); err != nil {
 			return nil, err
+		}
+	}
+	// A shared-group sample can race an OEM update. Retry briefly without
+	// re-sending a command; never turn that temporary gap into stale data.
+	readFresh := func() (*Snapshot, error) {
+		limit := e.Now().Add(3 * time.Second)
+		if end.Before(limit) {
+			limit = end
+		}
+		for {
+			s, err := e.Read()
+			if err == nil || err.Error() != "data_unavailable" || !e.Now().Before(limit) {
+				return s, err
+			}
+			e.Sleep(150 * time.Millisecond)
 		}
 	}
 	sent, unverified, cleanup := []string{}, []string{}, []string{}
@@ -311,14 +329,43 @@ func (e *Engine) Execute(p *Profile, q Request) (Object, error) {
 		if !e.Now().Add(duration).Before(end) {
 			return false, &Failure{Status: "unconfirmed", Atom: name, Reason: "unconfirmed"}
 		}
-		s, err := e.Read()
+		s, err := readFresh()
 		if err != nil {
 			return false, err
 		}
 		if err = stationary(s); err != nil {
 			return false, err
 		}
+		if p.Name == "Original-X" && c.Climate && (name == "DrSeatHeat_close" || name == "PassSeatHeat_close") {
+			key := "dscu_fsvh_drSeatHeatSts"
+			if name == "PassSeatHeat_close" {
+				key = "dscu_fsvh_passSeatHeatSts"
+			}
+			v := value(s, key, 0)
+			if v == nil {
+				return false, &Failure{Status: "data_unavailable", Atom: name, Reason: "data_unavailable"}
+			}
+			if *v == 0 {
+				return false, nil
+			}
+		}
 		if Activation(name, params) {
+			if xPrepare {
+				limit := e.Now().Add(30 * time.Second)
+				if end.Before(limit) {
+					limit = end
+				}
+				for value(s, "bms_SOC", 0) == nil && e.Now().Before(limit) {
+					e.Sleep(200 * time.Millisecond)
+					s, err = readFresh()
+					if err != nil {
+						return false, err
+					}
+					if err = stationary(s); err != nil {
+						return false, err
+					}
+				}
+			}
 			if err = battery(s); err != nil {
 				return false, err
 			}
@@ -360,7 +407,7 @@ func (e *Engine) Execute(p *Profile, q Request) (Object, error) {
 		}
 		for e.Now().Before(limit) {
 			e.Sleep(150 * time.Millisecond)
-			s, err = e.Read()
+			s, err = readFresh()
 			if err != nil {
 				return false, err
 			}
@@ -403,7 +450,7 @@ func (e *Engine) Execute(p *Profile, q Request) (Object, error) {
 	}
 	for _, step := range c.Steps {
 		if step.OnlySignal != "" {
-			s, re := e.Read()
+			s, re := readFresh()
 			if re != nil {
 				err = re
 				break
@@ -422,6 +469,15 @@ func (e *Engine) Execute(p *Profile, q Request) (Object, error) {
 		}
 		var changed bool
 		changed, err = atom(step.Name)
+		// Restore only power acquired by this recipe, including a failed receipt.
+		if xPrepare && step.Name == "x_climate_power_on" {
+			for _, name := range sent {
+				if name == step.Name {
+					cleanup = append(cleanup, "x_climate_power_off")
+					break
+				}
+			}
+		}
 		if err != nil {
 			break
 		}

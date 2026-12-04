@@ -101,7 +101,7 @@ for profile,root in profiles.items():
 import copy
 x=next(p for p in result if p['name']=='Original-X')
 c=next(p for p in result if p['name']=='VT-C')
-for name in ('power_on','cool_start','heat_start'):
+for name in ('power_on','power_off','cool_start','heat_start'):
  assert x['atoms'][name]['frames']==c['atoms'][name]['frames'],name
  atom=copy.deepcopy(x['atoms'][name])
  for phase in ('pre','execute','result'):atom[phase]=copy.deepcopy(c['atoms'][name][phase])

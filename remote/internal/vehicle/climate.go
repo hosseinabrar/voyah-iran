@@ -204,7 +204,6 @@ func Climate(p *Profile, id string, params map[string]any) *Command {
 func xClimate(p *Profile, id string, code int, params map[string]any) *Command {
 	var names, guards []string
 	n := func(k string) float64 { v, _ := number(params[k]); return v }
-	early := false
 	switch code {
 	case 0, 8, 9:
 		if len(params) > 0 {
@@ -214,7 +213,6 @@ func xClimate(p *Profile, id string, code int, params map[string]any) *Command {
 		if code == 0 || code == 9 {
 			names = append([]string{"cool_stop", "heat_stop"}, names...)
 		}
-		early = true
 	case 1:
 		if len(params) != 5 {
 			return nil
@@ -244,7 +242,6 @@ func xClimate(p *Profile, id string, code int, params map[string]any) *Command {
 			names = append(names, v[0]+"SeatHeat_"+suffix)
 		}
 		guards = []string{"dscu_fsvh_drSeatVentSts", "dscu_fsvh_passSeatVentSts"}
-		early = true
 	default:
 		if len(params) > 0 {
 			return nil
@@ -284,7 +281,7 @@ func xClimate(p *Profile, id string, code int, params map[string]any) *Command {
 			}
 		}
 		s := Step{Name: name}
-		if !early && (name == "cool_stop" || name == "heat_stop" || name == "x_climate_cool_start" || name == "x_climate_heat_start") {
+		if name == "cool_stop" || name == "heat_stop" || name == "x_climate_cool_start" || name == "x_climate_heat_start" {
 			mode := "Heat"
 			if strings.Contains(name, "cool") {
 				mode = "Cool"

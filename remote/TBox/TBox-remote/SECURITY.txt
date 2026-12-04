@@ -2115,3 +2115,26 @@ OEM environment loaded. No modem disable, MCU change or reboot performed.
 Owner then requested re-enable: r08 on confirmed, .p8 saved enabled=true;
 IPv4/IPv6 FORWARD rules removed, HU eth0 Internet ping succeeded and periodic
 network report returned to 06-02-01. Device left ENABLED; no reboot performed.
+
+2026-12-04 X climate schedule / native engine correction
+See docs/tbox-x207-climate-schedule-20261204.fa.txt. X remote-power preparation
+precedes waiting for newly observed group-0 SOC. Fresh SOC >=20% remains mandatory
+before any HVAC/seat activation; known low SOC also blocks preparation. P/READY,
+remote mode, authentication and deadline checks remain in place. Power rollback
+uses the frame-matched C OEM conditions under a private X climate atom, only for
+power actually acquired by that recipe. Combined one-touch recipes now skip an
+already-off opposite mode; already-off seat heaters are not redundantly commanded.
+Temporary read gaps get bounded read-only retry, never actuator replay.
+Physical heat was confirmed by owner; stop and remote-power-off confirmed by live
+feedback. Signed protected release 1.0.17/code18 installed; owner confirmed the
+end-to-end scheduled heating test succeeded. C sequence unchanged; Go tests cover
+its initial SOC guard.
+
+Deferred by owner, 2026-12-04: after canceling the schedule and manually stopping
+heat, vehicle remote power remained on. Add proper release of climate-owned power
+on normal shutdown and an explicit PWA power-off control in later work. The prior
+live power-off was a separate diagnostic, and failure cleanup is not normal-stop
+integration. Distinguish cancellation before start, manual stop and duration end;
+preserve OEM stationary/READY/remote-mode/active-consumer guards. X report only;
+verify C separately. No runtime change made for this follow-up. Details and owner
+acceptance are in docs/tbox-x207-climate-schedule-20261204.fa.txt.

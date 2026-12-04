@@ -83,7 +83,7 @@ def x_command(profile, ident, params):
   if params:return None
   names=['DrSeatHeat_close','PassSeatHeat_close']
   if code in (0,9):names=['cool_stop','heat_stop']+names
-  return dict(id=ident,unsupported='',climate_parameters=True,steps=[{'name':n} for n in names])
+  return dict(id=ident,unsupported='',climate_parameters=True,steps=x_steps(names))
  if code==1:
   if set(params)!=set(['heat','driverHeat','driverVent','passengerHeat','passengerVent']):return None
   if params['heat'] not in (0,1) or params['driverVent'] or params['passengerVent']:return None
@@ -93,7 +93,7 @@ def x_command(profile, ident, params):
   for seat,k in [('Dr','driverHeat'),('Pass','passengerHeat')]:
    level=int(params[k]);names.append(seat+'SeatHeat_'+('lv'+str(level) if level else 'close'))
   if any(n not in profile['atoms'] or profile['atoms'][n]['unsupported'] for n in names):return None
-  return dict(id=ident,unsupported='',climate_parameters=True,steps=[{'name':n} for n in names],require_zero=['dscu_fsvh_drSeatVentSts','dscu_fsvh_passSeatVentSts'])
+  return dict(id=ident,unsupported='',climate_parameters=True,steps=x_steps(names),require_zero=['dscu_fsvh_drSeatVentSts','dscu_fsvh_passSeatVentSts'])
  if params:return None
  if code in (50,51):
   names=['x_climate_power_on','heat_stop' if code==50 else 'cool_stop','x_climate_cool_start' if code==50 else 'x_climate_heat_start']
@@ -107,14 +107,18 @@ def x_command(profile, ident, params):
   guards=['dscu_fsvh_'+('dr' if seat=='Dr' else 'pass')+'SeatVentSts'] if level else []
  else:return None
  if any(n not in profile['atoms'] or profile['atoms'][n]['unsupported'] for n in names):return None
+ steps=x_steps(names)
+ return dict(id=ident,unsupported='',climate_parameters=True,require_zero=guards,steps=steps)
+
+def battery_percent(profile_name, raw):
+ if isinstance(raw,bool) or not isinstance(raw,(int,float)):return None
+ return raw * .1 if profile_name=='Original-X' else raw
+
+def x_steps(names):
  steps=[{'name':n} for n in names]
  for step in steps:
   name=step['name']
   if name in ('cool_stop','heat_stop','x_climate_cool_start','x_climate_heat_start'):
    step['only_if_signal']='AC_OneTouch'+('Cool' if 'cool' in name else 'Heat')+'Sts'
    step['only_if_value']=0 if name.endswith('start') else 1
- return dict(id=ident,unsupported='',climate_parameters=True,require_zero=guards,steps=steps)
-
-def battery_percent(profile_name, raw):
- if isinstance(raw,bool) or not isinstance(raw,(int,float)):return None
- return raw * .1 if profile_name=='Original-X' else raw
+ return steps
