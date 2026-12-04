@@ -137,6 +137,8 @@ func Run(args []string, in io.Reader, out, errOut io.Writer) (code int) {
 			_ = json.NewEncoder(out).Encode(result)
 			return 0
 		}
+	case "r08":
+		result, err = presentation(args)
 	case "r06":
 		if len(args) != 2 {
 			err = fail("I310")
@@ -158,7 +160,7 @@ func Run(args []string, in io.Reader, out, errOut io.Writer) (code int) {
 	if err != nil {
 		result = failure(err)
 	}
-	if mode == "r01" || mode == "r02" {
+	if mode == "r01" || mode == "r02" || mode == "r08" {
 		fmt.Fprint(out, "VI_RESULT ")
 		_ = json.NewEncoder(out).Encode(result)
 		switch result["status"] {

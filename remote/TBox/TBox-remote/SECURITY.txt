@@ -2081,3 +2081,37 @@ late for atomic rename over hrild-signal's SMS bind alias during an update.
 Identical prepared files retain their inode and do not accumulate backups.
 Live updated helper completed radio stage on an active installation; antenna
 remained active, SMS overlay restored, installation status I299 complete.
+
+2026-12-04 — Headunit connectivity preference (implementation in progress)
+Owner requires the disabled selection to survive TBox reboot and remain disabled
+until an authenticated enable command. Preference is independent of SMS sessions,
+phone disconnect, headunit lifecycle and subscription expiry. Do not reset it in
+installation or service startup. Native .p8 writes sync both file and parent
+folder; malformed stored state is an error, never permission to enable Internet.
+Forwarding filters precede reporting-process restart, so reporting failure does
+not deliberately remove an already-applied block. Read/reload and rule-scope tests
+passed; these tests are not reboot evidence.
+The current late agent startup restore is NOT sufficient to guarantee no brief
+Internet access during boot. Live C has read-only /etc/systemd/system and systemd
+UnitPath excludes /usr/local/lib/systemd/system. Do not claim early-boot enforcement
+or install this unfinished feature until the factory network startup gate is
+integrated and verified. Do not disable the modem, local HU/TBox connectivity,
+owner notices, or the TBox's own authenticated remote connection.
+
+Live C test, 2026-12-04: owner requested disable now. Applied a separate native
+r8-test helper under ivi-runtime; installed r1/r7 and their signed receipt unchanged.
+The asynchronous sendNetType/sendSignalStrength hooks alone were insufficient:
+C sends periodic reports from sendCyclicInfo. Added verified mov-x1 hooks at
+0x16ca4 (network) and 0x16ce4 (strength), sharing the existing wrappers. HU log now
+reports 00-00-01 and screenshot shows crossed-out cellular bars. FORWARD VI_R8
+reject counter increases for HU .104.40 -> ccmni+; HU local ping still succeeds,
+TBox Internet ping succeeds, r1 remains active, local :18782 socket established.
+No phone SMS session was initiated, so no claim of end-to-end phone test.
+Saved .p8 is disabled. Boot enforcement remains pending as above: this is a live
+test overlay, not a fully installed reboot-persistent release. X cyclic path still
+needs equivalent completion and live validation. Evidence: ../work/
+tbox-signal-live-20261204/hu-disabled.png. Re-enable test using r8-test r08 on with
+OEM environment loaded. No modem disable, MCU change or reboot performed.
+Owner then requested re-enable: r08 on confirmed, .p8 saved enabled=true;
+IPv4/IPv6 FORWARD rules removed, HU eth0 Internet ping succeeded and periodic
+network report returned to 06-02-01. Device left ENABLED; no reboot performed.

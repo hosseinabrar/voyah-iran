@@ -56,7 +56,7 @@ done
 vi_replace manifest.json "$BASE/package-manifest.json" 600
 vi_replace manifest.sig "$BASE/package-manifest.sig" 600
 vi_checkpoint I120 40
-for f in SECURITY-NOTICE.txt sms-2.0.7.bin sms-2.2.2.bin sms-prebuilt.json; do
+for f in SECURITY-NOTICE.txt ivi-2.0.7.bin ivi-2.2.2.bin ivi-prebuilt.json sms-2.0.7.bin sms-2.2.2.bin sms-prebuilt.json; do
  vi_replace "$f" "$BASE/bin/$f" 600
 done
 "$BASE/bin/r5" r00 || { echo 'ERROR: I122'; exit 1; }

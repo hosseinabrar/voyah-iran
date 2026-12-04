@@ -3,7 +3,9 @@ set -eu
 export PYTHONDONTWRITEBYTECODE=1
 . /data/vi-remote/bin/oem-env.sh
 case "$1" in
- agent) exec /data/vi-remote/bin/r1 -listen 172.16.104.20:18782 -headunit 172.16.104.40;;
+ agent)
+  /data/vi-remote/bin/r5 r08 restore >/data/vi-remote/ivi-init.log 2>&1 || echo "Presentation restore failed" >&2
+  exec /data/vi-remote/bin/r1 -listen 172.16.104.20:18782 -headunit 172.16.104.40;;
  collector)
   vns_hash=$(sha256sum /mnt/hirain_app/usr/lib/libvns.so 2>/dev/null | cut -d ' ' -f 1)
   if [ "$vns_hash" = c12b887d5981052f1b44f3c583e5e60953d674596676b45e6b78f6f49d75729c ]; then

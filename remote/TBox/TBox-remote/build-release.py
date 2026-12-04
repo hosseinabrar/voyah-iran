@@ -14,7 +14,7 @@ BOX = Path(__file__).resolve().parent
 REMOTE = BOX.parents[1]
 PAYLOAD = """SECURITY-NOTICE.txt bootstrap.sh install.sh install-files.sh install-status.sh install-guard.sh
 native-check.sh native-libs-source.json native-libs.tar.gz oem-env.sh python-runtime
-run-service uninstall.sh sms-2.0.7.bin sms-2.2.2.bin sms-prebuilt.json
+run-service uninstall.sh ivi-2.0.7.bin ivi-2.2.2.bin ivi-prebuilt.json sms-2.0.7.bin sms-2.2.2.bin sms-prebuilt.json
 radio-prebuilt.tar.gz vi-setup vi-remote-agent vi-remote-collector
 vns-battery vns-control r7""".split()
 ALIASES = {'vi-remote-agent': 'r1', 'vi-remote-collector': 'r2', 'vns-control': 'r3', 'vns-battery': 'r4', 'python-runtime': 'r5'}
@@ -46,7 +46,7 @@ def build(public, storage_root):
             run('go', 'install', 'mvdan.cc/garble@v0.18.0', env={**os.environ, 'GOBIN': str(tool_dir)})
     if 'v0.18.0' not in subprocess.check_output([garble, 'version'], text=True):
         raise ValueError('Expected pinned garble v0.18.0')
-    for helper in ('package-battery-runtime.py', 'package-sms-prebuilt.py', 'package-radio-prebuilt.py'):
+    for helper in ('package-battery-runtime.py', 'package-sms-prebuilt.py', 'package-radio-prebuilt.py', 'package-presentation-prebuilt.py'):
         run(sys.executable, str(BOX / 'native' / helper))
     run(sys.executable, str(BOX / 'native/package-native-data.py'))
     (BOX / 'dist').mkdir(exist_ok=True)
