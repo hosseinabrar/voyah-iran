@@ -31,7 +31,7 @@ func BatteryStatus(profile string, raw *float64) string {
 	if v < 0 || v > 100 {
 		return "data_unavailable"
 	}
-	if v < 20 {
+	if v < 15 {
 		return "battery_low"
 	}
 	return ""

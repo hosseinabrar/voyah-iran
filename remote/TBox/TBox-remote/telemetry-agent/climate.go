@@ -133,7 +133,7 @@ func (s *service) climateControl(owner string, req t.Request) (string, map[strin
 		if !ok || !(soc >= 0 && soc <= 100) || at <= 0 || now.UnixMilli()-at >= 5000 || at > now.UnixMilli()+1000 {
 			return "data_unavailable", nil
 		}
-		if soc < 20 {
+		if soc < 15 {
 			return "battery_low", nil
 		}
 	}

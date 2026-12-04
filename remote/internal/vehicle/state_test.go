@@ -133,7 +133,7 @@ func TestEngineKeepsBatteryFloorWithoutInventingReadyGate(t *testing.T) {
 		name       string
 		ready, soc float64
 		want       string
-	}{{"ready", 1, 80, "accepted"}, {"battery", 0, 19, "battery_low"}} {
+	}{{"ready", 1, 80, "accepted"}, {"battery", 0, 14, "battery_low"}} {
 		t.Run(tc.name, func(t *testing.T) {
 			now := time.Now()
 			s := &Snapshot{LastCANAt: now.UnixMilli(), Raw: map[string]float64{"vcu_ready": tc.ready, "vcu_gear": 0, "bms_SOC": tc.soc}, RawTimes: map[string]int64{"vcu_ready": now.UnixMilli(), "vcu_gear": now.UnixMilli(), "bms_SOC": now.UnixMilli()}}
@@ -168,7 +168,7 @@ func TestColdWakeWaitsBeforeFirstSend(t *testing.T) {
 				return nil, fail("data_unavailable")
 			}
 			// Once fresh, low SOC must still block the actuator.
-			return &Snapshot{Raw: map[string]float64{"vcu_ready": 0, "vcu_gear": 0, "bms_SOC": 19}, RawTimes: map[string]int64{"vcu_ready": nowMS(), "vcu_gear": nowMS(), "bms_SOC": nowMS()}}, nil
+			return &Snapshot{Raw: map[string]float64{"vcu_ready": 0, "vcu_gear": 0, "bms_SOC": 14}, RawTimes: map[string]int64{"vcu_ready": nowMS(), "vcu_gear": nowMS(), "bms_SOC": nowMS()}}, nil
 		}}
 		_, err := engine.Execute(&p, Request{Command: "fixture", Deadline: start.Add(time.Minute).UnixMilli()})
 		want := "battery_low"

@@ -72,7 +72,7 @@ def activation_atom(name, params):
 
 def battery_status(soc):
  if isinstance(soc,bool) or not isinstance(soc,(int,float)) or not 0<=soc<=100:return 'data_unavailable'
- return 'battery_low' if soc<20 else ''
+ return 'battery_low' if soc<15 else ''
 
 
 def x_command(profile, ident, params):

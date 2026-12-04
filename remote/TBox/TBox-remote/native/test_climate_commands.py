@@ -7,8 +7,8 @@ class ClimateTests(unittest.TestCase):
  def setUp(self):self.p=next(p for p in json.loads((payload/'control-plans.json').read_text()) if p['name']=='VT-C')
  def names(self,n,params={}):return [s['name'] for s in command(self.p,'900:'+str(n),params)['steps']]
  def test_battery_boundaries_and_all_recipe_routes(self):
-  for soc in [0,19,19.99]:self.assertEqual(battery_status(soc),'battery_low')
-  for soc in [20,20.1,100]:self.assertEqual(battery_status(soc),'')
+  for soc in [0,14,14.99]:self.assertEqual(battery_status(soc),'battery_low')
+  for soc in [15,15.1,20,100]:self.assertEqual(battery_status(soc),'')
   for soc in [None,-1,101,float('nan')]:self.assertEqual(battery_status(soc),'data_unavailable')
   params=dict(temperature=24,driverHeat=0,driverVent=0,passengerHeat=0,passengerVent=0)
   for n in [1,4,6,11,13,21,23,31,33,41,43]:self.assertTrue(any(activation_atom(a,{}) for a in self.names(n,params if n in (1,4) else {})),n)
@@ -126,7 +126,7 @@ class XClimateTests(unittest.TestCase):
   self.assertTrue(activation_atom('x_climate_cool_start',{}))
   self.assertTrue(activation_atom('x_climate_heat_start',{}))
  def test_soc_units_do_not_change_c_or_allow_invalid_x(self):
-  for raw,status in [(199,'battery_low'),(200,''),(678,''),(1023,'data_unavailable')]:
+  for raw,status in [(149,'battery_low'),(150,''),(678,''),(1023,'data_unavailable')]:
    self.assertEqual(battery_status(battery_percent('Original-X',raw)),status)
   self.assertEqual(battery_percent('VT-C',67.8),67.8)
   self.assertEqual(battery_status(battery_percent('Original-X',None)),'data_unavailable')
