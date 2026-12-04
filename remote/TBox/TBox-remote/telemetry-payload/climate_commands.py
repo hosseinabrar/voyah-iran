@@ -82,7 +82,8 @@ def x_command(profile, ident, params):
  if code in (0,8,9):
   if params:return None
   names=['DrSeatHeat_close','PassSeatHeat_close']
-  if code in (0,9):names=['cool_stop','heat_stop']+names
+  if code==0:names=['cool_stop','heat_stop']
+  elif code==9:names=['cool_stop','heat_stop']+names
   return dict(id=ident,unsupported='',climate_parameters=True,steps=x_steps(names))
  if code==1:
   if set(params)!=set(['heat','driverHeat','driverVent','passengerHeat','passengerVent']):return None

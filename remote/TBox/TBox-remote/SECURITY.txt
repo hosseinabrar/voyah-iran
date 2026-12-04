@@ -2152,3 +2152,21 @@ X cyclic reporting hook is also still absent from the prebuilt profile (C has it
 Therefore hiding antenna and HU Internet is NOT confirmed on X; failed as a
 combined operation. No reboot test or end-to-end phone SMS session was run.
 Device left enabled; no modem or persistent startup changes made by this test.
+
+2026-12-05 normal climate shutdown releases idle remote power (source)
+The native Engine now attempts the audited power_off (C) / x_climate_power_off
+(X) only after a successful non-activating climate recipe. Manual app controls
+and duration expiry (900:9) share this path. Mode switching has activation atoms
+and cannot release power between stopping the old mode and starting the new one.
+Cancelling a future schedule still sends no power command.
+Release requires fresh P/READY, remoteMode=2 and pepsPowerMode=2, plus OEM
+consumer checks: HVAC, both one-touch modes, front heat/ventilation, rear heat
+and steering-wheel heat. C also explicitly preserves BCM_GlassHeatSta.
+An active consumer preserves power; missing/stale state fails closed. Never use
+power_off_force. X cabin-only stop 900:0 now preserves front seat heating;
+900:9 remains the all-consumer duration stop. The last independent seat-off
+command passes through the same release decision. OEM send/result verification
+remains in place. This handles commands issued through our app/timer, not an
+unimplemented background watcher for arbitrary in-car control transitions.
+No standalone power button, binary build, installation or physical test in this
+change. Native guard/engine tests and agent scheduler tests cover software paths.

@@ -210,7 +210,9 @@ func xClimate(p *Profile, id string, code int, params map[string]any) *Command {
 			return nil
 		}
 		names = []string{"DrSeatHeat_close", "PassSeatHeat_close"}
-		if code == 0 || code == 9 {
+		if code == 0 {
+			names = []string{"cool_stop", "heat_stop"}
+		} else if code == 9 {
 			names = append([]string{"cool_stop", "heat_stop"}, names...)
 		}
 	case 1:

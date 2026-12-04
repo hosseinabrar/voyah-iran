@@ -313,6 +313,7 @@ func (e *Engine) Execute(p *Profile, q Request) (Object, error) {
 		}
 	}
 	sent, unverified, cleanup := []string{}, []string{}, []string{}
+	releasingPower := false
 	atom := func(name string) (bool, error) {
 		a := p.Atoms[name]
 		if p.Name == "Original-X" && c.Climate && len(a.Result) == 0 {
@@ -347,6 +348,12 @@ func (e *Engine) Execute(p *Profile, q Request) (Object, error) {
 			}
 			if *v == 0 {
 				return false, nil
+			}
+		}
+		if releasingPower {
+			allow, err := climatePowerRelease(p, s)
+			if err != nil || !allow {
+				return false, err
 			}
 		}
 		if Activation(name, params) {
@@ -483,6 +490,22 @@ func (e *Engine) Execute(p *Profile, q Request) (Object, error) {
 		}
 		if step.Cancel == "yes" && (changed || len(p.Atoms[step.Name].Frames) == 0) {
 			cleanup = append(cleanup, step.CancelOption)
+		}
+	}
+	// Both direct controls and the persisted duration timer use this engine.
+	// Release remote power only after a complete stop recipe, never between
+	// the stop/start atoms of a mode change or after cancelling a future timer.
+	if err == nil && c.Climate && !activation && q.Command != "900:2" {
+		name := "power_off"
+		if p.Name == "Original-X" {
+			name = "x_climate_power_off"
+		}
+		if a, ok := p.Atoms[name]; !ok || a.Unsupported != "" {
+			err = fail("profile_unavailable")
+		} else {
+			releasingPower = true
+			_, err = atom(name)
+			releasingPower = false
 		}
 	}
 	if err == nil {
