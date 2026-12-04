@@ -54,3 +54,97 @@ provision، انتقالبسته، اجرایvi-setup وپیگیریپسازری
 - app/startup/root.profile اصلی C از vi-remote-c-rollback به محل قبلی منتقل شدند. تنها startup مربوط به تلاش نصب X (فقط .c8) با نام x-startup در همان پوشه حفظ شد؛ هیچ کپی اضافی ساخته نشد.
 تأیید پس از ریبوت: serial=0123456789ABCDEF، root bank mtd37، نسخهٔ گزارش‌شده 2.2.2؛ فایل اجرایی برنامهٔ C در /data/vi-remote/bin/r1 برقرار است.
 پس از ریبوت بانک C با mtd37 و نسخه 2.2.2 مستقیماً تأیید شد. فایل برنامه بازیابی شده است؛ ادامهٔ عیب‌یابی نصب X متوقف شد.
+
+بررسی انتقال X و آماده‌سازی SSH — ۲۰۲۶-۱۲-۰۴
+کد فعلی TBoxAdb.Link در CNXN مقدار4096 اعلام می‌کند؛ write هر WRTE را به4096
+بایت محدود می‌کند و پیش از بستهٔ بعدی منتظر OKAY می‌ماند. put برای هر فایل یک
+Link/sync جدید با deadline120ثانیه باز می‌کند. DATAهای32768بایتی به‌همراه هدر
+به چند WRTE شکسته می‌شوند. مسیر C از JSch ChannelSftp روی session مشترک استفاده
+می‌کند. این تفاوت گلوگاه محتمل انتقال X است؛ اندازه‌گیری مقایسه‌ای MB/s نداریم.
+TCP_NODELAY اکنون در کد فعال است؛ اثر اصلاح آخر در انتقال حجیم روی خودرو ثابت نشده.
+آخرین تست X علاوه بر کندی، ریبوت و حذف staging داشت؛ تعویض transport به‌تنهایی
+راه‌حل guard/reboot نیست. نبود sshd/dropbear در تست مستقیم این X ثبت شده است؛
+فایل‌های قدیمی آرشیوی دارای SSH را نباید به این نسخه نسبت داد.
+پیشنهاد (هنوز پیاده نشده): ADB root فقط برای guard/preparation و انتقال یک
+بستهٔ کوچک SSH/SFTP مستقل و سازگار با X؛ آزمون اجرای سرویس، احراز هویت، انتقال
+و هش فایل کوچک؛ سپس تحویل transport به مسیر مشترک JSch/SFTP برای بستهٔ اصلی.
+سرویس باید SFTP واقعی داشته باشد؛ صرف SSH shell برای ChannelSftp کافی نیست.
+کپی باینری C بدون بررسی loader/libc/PAM/dependencies قابل اتکا نیست. سرویس
+مستقل آمادهٔ aarch64 یا مجموعهٔ وابستگی‌های کنترل‌شده ترجیح دارد؛ رمز12345 صرفاً
+پیشفرض فعلی کلاینت است، نه اثبات رمز کارخانهٔ همهٔ دستگاه‌ها. برای سرویس افزوده
+کلید اختصاصی یا دسترسی محدود به نصب ترجیح دارد؛ رمز عمومی دائمی ایجاد نشود.
+هیچ دستگاهی متصل/تغییریافته فرض نشد و هیچ نصب یا تغییر رمز در این بررسی انجام نشد.
+
+اصلاح انتقال ADB بدون افزودن SSH — ۲۰۲۶-۱۲-۰۴
+تصمیم مالک: بهینه‌سازی همان ADB؛ SSH جدید نصب/فعال نشود. ناسازگاری MCU/MPU
+توضیح پیشنهادی مالک برای ریبوت تست ترکیبی است؛ علت همهٔ ریبوت‌ها قطعی ثبت نمی‌شود.
+در این تغییر هیچ guard یا تنظیم watchdog/reboot اضافه، حذف یا گسترش داده نشد.
+TBoxAdb اکنون maxdata اعلام‌شدهٔ CNXN را تا سقف256KiB رعایت می‌کند؛ برای4096
+همان حد حفظ می‌شود. host نسخهٔ checksumدار0x01000000 را حفظ می‌کند. ترتیب
+WRTE/OKAY طبق پروتکل قدیمی باقی است و AUTH همچنان رد می‌شود.
+خواندن‌های کوتاه InputStream/ZIP تا رکورد32KiB تجمیع می‌شوند؛ هدرهای SYNC و
+DATA/DONE نیز تا اندازهٔ مجاز transport با هم ارسال می‌شوند، نه یک ACK برای
+هر قطعهٔ کوچک یا هدر8بایتی. حد رکورد32KiB تست‌شدهٔ کارخانه حفظ شده است.
+یک SyncSession برای مجموعهٔ فایل‌ها استفاده می‌شود؛ پیش از اجرای preparation
+و بعد از انتقال عمده بسته می‌شود. Files adapter مربوط به C/SFTP تغییری ندارد.
+برای هر فایل سقف10دقیقه و برای سکوت شبکه15ثانیه درنظر گرفته شد؛ عملیات shell
+همچنان timeout درخواستی خود را دارد. حافظه محدود، checksum و پاسخ فایل معتبر
+کنترل می‌شوند؛ شکست انتقال session را می‌بندد و موفقیت گزارش نمی‌شود.
+تست TBoxAdbTransferTest با TCP محلی: انتقال بایت‌به‌بایت صحیح دو فایل روی یک
+اتصال؛ سقف4KiB و64KiB؛ readهای113بایتی؛ AUTH و maxdata نامعتبر؛ checksum خراب؛
+FAIL نوشتن؛ deadline نبودACK؛ پاسخ SYNC تکه‌تکه.9تست انتقال پاس شدند.
+همراه TBoxVersionPolicyTest تعداد10تست مستقل پاس شد؛2تست نیازمند خودرو skip شد.
+برای1048613بایت و یک فایل خالی، peer4KiB به258 WRTE و peer64KiB به18 WRTE نیاز
+داشت؛ این شمارش پروتکل در آزمایش است، نه اندازه‌گیری سرعت روی خودرو.
+تست‌های Gradle feature.remote.install پاس شد. APK جدید ساخته/نصب نشده؛ نسخه
+تی‌باکس/USB تغییر نکرده است. اندازهٔ maxdata واقعی و سرعت نصب X روی خودرو باید
+در نوبت اتصال بعدی اندازه‌گیری شود.
+
+2026-12-04 — بررسی امکان مسیر ADB مشترک با C رسمی
+از system.img بسته رسمی C 2.2.2، حجم rootfs با ubi-reader استخراج و SquashFS با dissect.squashfs به‌صورت فقط‌خواندنی بررسی شد (work/c222-adb-audit).
+/lib/systemd/system/init_usb.service مستقیماً /usr/bin/adbd را اجرا می‌کند. /usr/share/init/init_usb رابط USB FunctionFS را می‌سازد. /etc/config/usb فقط serial و mipcboot دارد؛ تنظیم صریح TCP در این فایل نیست. باینری adbd رشته‌های service.adb.tcp.port، persist.adb.tcp.port و tcpip: را دارد؛ پس قابلیت TCP وجود دارد، اما این به‌تنهایی فعال بودن listener در بوت کارخانه را ثابت نمی‌کند.
+نتیجه: وجود ADB در C تأیید شد؛ باز بودن شبکه‌ای 5555 و پذیرش shell روت از هدیونیت روی C هنوز با این بررسی ثابت نشده است. SSH فعال و کارکرده C حذف نشد. برای یکسان‌سازی کامل نصب اولیه، روی C ویرجین از هدیونیت CNXN، shell id و انتقال/هش فایل کوچک بررسی شود؛ USB ADB جای این تست را نمی‌گیرد. هیچ پورت یا سرویس تازه‌ای فعال نشد.
+
+2026-12-04 — ادامهٔ زندهٔ نصب X با اتصال هر دو دستگاه
+C ابتدا USB0123456789ABCDEF، bankB/mtd37، uptime74386s و FOTA slot1/failed0 بود؛ هدیونیت266b6ae1 متصل. بدون نوشتن رام، app/startup/root.profile C دوباره به همان vi-remote-c-rollback منتقل شدند و slot0 انتخاب شد. X با USBf1900a18dabeb15d، mtd33 و boot_id a175e092-7e86-43c8-b2db-966843771312 بالا آمد؛ libvns/libhcore با ABI ثبت‌شده X برابرند.
+Helper تشخیصی قبلی با همان ABI guard و direction2، فقط heartbeat، موقتاً اجرا شد؛ لاگ MCU received Linux Heart هر10ثانیه ظاهر شد و بوت از300ثانیه عبور کرد. به تأیید صریح مالک، helper مخصوص تست زیر /usr/local/lib/vi-x207-install و hook مشخص در root.profile اضافه شد؛ bootstrap فقط روی mtd33 اجرا می‌شود. هیچ watchdog خاموش نشد. این helper محصول نیست؛ در بازگشت C، سرویس را متوقف و helper/hook این تست را حذف و profile اصلی C را بازیابی کنید. راه‌اندازی اول /mnt/ota به علت read-only بودن ناموفق بود؛ هیچ فایلی آنجا ایجاد نشد و مسیر hook اصلاح شد.
+بسته جدید با build-release.py و APK محافظت‌شده با build_android رسمی ساخته و adb install -r روی HU موفق شد. شواهد: work/x207-install-20261204. دو آزمون liveFactoryShellAndBinarySync و livePreparedLargeTransfer از پل خود هدیونیت پاس شدند؛ انتقال radio-prebuilt21861082bytes در84440ms باSHA256 و boot_id یکسان. فایل انتقال آزمایشی پاک شد؛ هیچ radio flash یا نصب خودکار برنامه TBox انجام نشد. guard جدید X بازخوانی‌شده CHECK=0، ready فعال؛ نخستین تلاش قبل از آماده‌شدن پروسه log UNCONFIRMED داشت ولی حلقه بعدی تأیید شد.
+پس از ریبوت کنترل‌شده: boot_id1687f831-2dfe-4178-bda3-2cd58c1d40e0، mtd33، uptime41s؛ heartbeat service بدون اجرای دستی active/MainPID7734 و پذیرش Linux Heart در MCU ثبت شد. r1 نصب نشده؛ آمادهٔ تست کاربر از HU. بیلد تازه HU با lastUpdateTime2026-12-04 17:43:13 تأیید شد. helper بوت فقط برای این ترکیب موقت و با اجازهٔ صریح مالک است؛ محدودیت review اولیه پس از این اجازه رفع شد.
+
+2026-12-04 — خطای43٪ پس از انتقال موفق
+لاگ HU: INSTALLING:43:I190:IllegalStateException. تی‌باکس در همان boot1687f831 باقی بود؛ result.log: I110، I111، ERROR: Insufficient application storage، سپسVI_INSTALL_ERROR I190. انتقال کامل بود و کمبود /tmp یا ریبوت علت نبود.
+/mnt/hirain_data فقط38760KiB آزاد داشت؛ نسخهٔ C نگهداری‌شده48072KiB اشغال کرده بود. همان یک نسخه با mv به /mnt/hirain_extdata/vi-remote-c-rollback منتقل شد و SHA256 همهٔ فایل‌ها قبل/بعد یکسان بود. مسیر بازگردانی C از این پس همین extdata است، نه hirain_data. فضای آزاد hirain_data اکنون86832KiB؛ حد نصاب51200KiB حفظ شد.
+install.sh مشترک Windows/macOS/HU اکنون کمبود فضای application راI112 و خواندن نامعتبر فضای آن راI113 می‌دهد؛ VI_DIAG فقط available/requiredKiB ثبت می‌کند. vi-setup کد ERROR صریح را از خروجی bounded8192bytes حفظ می‌کند و تنها در نبود کد مشخص I190 می‌دهد. HU یک فایل خطای آخر با stage/percent/code و frameهای محدود بدون message/داده شخصی نگه می‌دارد؛ یک فایل تشخیص سمت دستگاه فقط خطوط allowlistشدهٔ checkpoint/code/storage را نگه می‌دارد و در شروع تلاش بعد پاک می‌کند. تست Go حفظ خطای fragmentشده و محدودیت buffer، تست Kotlin حذف داده خصوصی/حفظ کد و فضای ذخیره‌سازی پاس شدند.
+بیلد محافظت‌شدهٔ اصلاح گزارش خطا با بستهٔ امضاشدهٔ تازه روی HU نصب شد (adb install -r Success). رندر یا نصب TBox خودکار اجرا نشد؛ تست مجدد از UI به مالک سپرده شد. هنگام تحویل uptime568s در همان boot1687f831 و فضای86832KiB تأیید شد. مسیر artifact ثابت work/x207-install-20261204/apk/protected/raha-protected.apk با خروجی تازه جایگزین شد؛ خروجی بیلد قبلی انباشته نشد.
+
+2026-12-04 — خطای84٪ I314
+نصب برنامه/SMS/سرویس‌ها از I120 وI130 عبور کرد؛ I140 سپسI314، بدون تغییر boot_id. علت دقیق در native radio.go پیش از unpack: mountpoint /mnt/ota رویX وجود ندارد و این مسیر روی root فقط‌خواندنی است. فضای extdata3491856KiB موجود و mountpoint موفق است. applyRadio قبلاً الزام مسیرOTA رامC را پیش از branchنسخه بهX هم تحمیل می‌کرد. اصلاح: X از /mnt/hirain_extdata/vi-remote-radio استفاده می‌کند؛ C مسیرOTA و مسیر نسخه‌های .old قبلی را حفظ می‌کند. نبود mount اکنونI318، کمبود فضای آماده‌سازیI319؛ I314 مربوط به بررسی/بکاپ تصویر باقی است. لاگ VI_DIAG فقط نام مستعار volume و اعداد فضا را ثبت می‌کند. go test ./internal/vehicle پاس شد. هیچ پچ آنتن یا flash دستی در این عیب‌یابی انجام نشد.
+بیلد امضاشده/محافظت‌شدهٔ اصلاح radioWork ساخته و روی هدیونیت نصب شد (Success). ادامهٔ نصب از رابط کاربر هنوز باید آزموده شود؛ رفع شرط اشتباه mount و موفقیت بیلد به معنی تکمیل فعال‌سازی آنتن نیست.
+
+2026-12-04 — I310 در مرحله90٪ و رفع زنده
+radio apply این بار از workspace گذشت و فایل‌های X را نصب کرد؛ TBox-antenna.service exit1. connect.sh پیش از بازکردن log، hook قدیمی /data/vi-remote/bin/python-runtime /data/vi-remote/bin/sms-runtime.py --restore را فراخوانی می‌کرد؛ فایل‌ها در انتشار native با r5 r03 جایگزین شده‌اند. SMS mount.json وجود داشت، پس شرط واقعاً اجرا می‌شد. rollback نیز همین مسیر قدیمی را داشت و log خطای file-not-found آن ثبت شد.
+فایل‌های آمادهٔ connect/rollback و checksum مشترک antenna اصلاح شدند؛ connect log را پیش از hook باز می‌کند. antennaHooks در Go دیگر صرف وجود marker را کافی نمی‌داند و invocation قدیمی را با حفظ تنظیمات سفارشی مهاجرت می‌دهد. applyRadio پس از کپی فایل‌ها هم hooks را بررسی می‌کند؛ شکست bootstrap/start سرویس I313 می‌شود. تست مهاجرت restore/init، idempotency و حفظ custom APN و کل vehicle پاس شد.
+فایل‌های اصلاح‌شده با حفظ .old موجود روی همین دستگاه جایگزین و سرویس اجرا شد: active، ANTENNA_READY، DONE Mobile data(mcinet)، routing و Factory signal reporting و SMS آماده ثبت شدند. این آزمون زندهٔ سرویس بود؛ نصب کامل از UI برای مالک باقی است. هیچ MCU/modem flash انجام نشد.
+بیلد محافظت‌شدهٔ تازهٔ hook fix با بسته امضاشده روی HU نصب شد (Success) و برنامه باز شد؛ تکرار نصب کامل از UI به مالک واگذار شد.
+
+2026-12-04 — پاک‌سازی برای تست نصب از ابتدا، به درخواست مالک
+همان بانکA/X2.0.7 باقی ماند؛ هیچ flash یا تغییر بانک انجام نشد. خدمات remote متوقف، SMS overlay با r5 r03 --restore برگشت؛ antenna uninstall شبکه/پچ را rollback کرد. libvendor در حال استفاده بود و umount نشد، بنابراین boot hooks برنامه/آنتن حذف و reboot انجام شد. پس از بوت، هش کارخانه libvendor247c82094dfdb47756aedce77a99fe06cf95b1941cfdd315713e408756306d85 و hrild25b8787e5bfe471abb4329c4128e942dab89544ffab4b7aca3e8901b105ed721 با .old اصلی مطابقت داشتند؛ هیچ bind برای radio/SMS/برنامه باقی نبود.
+سپس فقط آثار نصبX حذف شد: /data/vi-remote، /mnt/hirain_data/vi-remote، /usr/local/lib/vi-remote، /usr/local/lib/TBox-antenna، workspace /mnt/hirain_extdata/vi-remote-radio و profile.old این تلاش. پیش از حذف نبود symlink/mount و وجود نسخه برگشتC چک شد. /mnt/hirain_extdata/vi-remote-c-rollback دست‌نخورده باقی است. فضای نصب86832KiB، slot0/mtd33، FailedCount0 و is_ubifs_damaged0 تأیید شد.
+تنها استثنای وضعیت پاک: helper مجاز vi-x207-install heartbeat و hook مخصوص بانک33، برای جلوگیری از ریبوت ترکیب MCU/C و MPU/X؛ پذیرش MCU پس از ریبوت تأیید شد. این پاک‌سازی نصب/پچ است، نه ادعای پاک‌سازی تمام NVRAM یا factory reset کامل دستگاه؛ کلید BCM و مشخصات خودرو دست‌نخورده‌اند. اپ HU بدون پاک‌شدن داده‌هایش دوباره باز شد تا نصب اولیه را شناسایی کند.
+
+2026-12-04 — نصب پاک از ابتدا موفق؛ اعلان اشتباه بروزرسانی پس از اتمام
+مالک موفقیت نصب از ابتدا را تأیید کرد؛ result.log واقعی VI_RADIO_READY، complete I299، I199100 و complete:true/versionCode14 دارد. install-status دوباره completeI299 است. پس از لمس اتمام، popup update دیده شد ولی با خروج/ورود صفحه رفع شد.
+علت در applicationIntact(): cache سی‌ثانیه‌ای نتیجه false هنگام نصب را نگه می‌داشت؛ installation-info همان cache را می‌خواند، درحالی‌که TBoxTransport.info موفقیت را تازه بررسی می‌کرد. installation-info اکنون applicationIntactFresh را فراخوانی می‌کند؛ بررسی امضا/فایل‌ها/services حذف نشده و نتیجه تازه cache سایر بررسی‌ها را نیز به‌روز می‌کند. مسیر امنیتی معمول cache قبلی را حفظ می‌کند. تست false→نصب کامل→freshtrue و سپس خرابی واقعی→freshfalse و عدم بررسی اضافی cache پاس شد؛ تمام telemetry-agent tests پاس شدند. نسخه TBox به1.0.14/code15 افزایش یافت تا بسته اصلاح‌شده از طریق HU قابل بروزرسانی باشد.
+APK محافظت‌شدهٔ حامل1.0.14 رویHU نصب شد (Success). تی‌باکس هنوز نسخه14 است؛ مالک باید یک بار بروزرسانی واقعی بهcode15 را ازHU اجرا کند تا رفتار پس از اتمام روی خودرو تأیید شود.
+
+2026-12-04 — I310 هنگام بروزرسانی روی نصب فعال (پس از نصب پاک موفق)
+نصب از I140 عبور کرد ولی سرویس آنتن همچنان active و log قبلی موفق بود. mount نشان داد SMS prepared-rild روی hrild کارخانه و hrild-signal در پوشه آنتن (و alias userdata) bind است. جایگزینی atomic فایل hrild-signal در این وضعیت mountpoint با ترتیب قبلی ممکن نبود؛ restoreSMS فقط داخل connect و پس از کپی فایل‌ها اجرا می‌شد، و service start روی سرویس active اصلاً connect را دوباره اجرا نمی‌کرد.
+applyRadio/X اکنون پیش از کپی restoreSMS می‌کند و با defer پس از موفقیت/شکست prepareSMS را اجرا می‌کند (خطای بازگردانی نیز موفقیت تلقی نمی‌شود). فایل برابر با source بر اساس digest بدون جایگزینی/بکاپ اضافی باقی می‌ماند؛ اصل .old برای تغییر واقعی حفظ می‌شود. C از branch جدید SMS عبور نمی‌کند.
+تست زنده با r7 جدید از/tmp، بدون تعویض فایل نصب‌شده: r06 روی همان stage و نصب فعال اجرا شد، VI_RADIO_READY، exit0، TBox-antenna active؛ SMS mount.json دوباره برقرار و install-status complete I299. helper/tmp حذف شد. نسخه انتشار1.0.15/code16 برای بروزرسانی واقعی ازHU ساخته شد. تست رگرسیون جایگزینی تکراری/حفظ inode برابر/حفظold اضافه شد.
+APK محافظت‌شدهٔ حامل1.0.15 رویHU نصب شد (Success)؛ بروزرسانی کامل از UI و بررسی دکمه اتمام هنوز به تأیید مالک نیاز دارد. تست زنده بالا فقط مرحله radio با helper جدید بود، نه جایگزینی تمام نسخه نصب‌شده.
+
+2026-12-04 — تکرار baseline پاک پس از تأیید بروزرسانی1.0.15
+مالک موفقیت بروزرسانی و رفتار پایان را تأیید کرد؛ install-status قبل پاک‌سازی I299 بود. به درخواست مالک همان روال پاک‌سازی قبلی تکرار شد: توقف remote، restore SMS، rollback antenna، حذف hooks به‌جز heartbeat تست، reboot؛ hash اصلی libvendor247c8209… وhrild25b8787e… تأیید و هیچ overlay برنامه/رادیو/SMS باقی نبود. فقط مسیرهای نصبX و workspaceرادیو پاک شدند؛ C rollback، BCM/NVRAM و بانک‌ها دست‌نخورده‌اند. mtd33/X، فضای86832KiB، heartbeat active و remote/antenna inactive؛ CLEAN_INSTALL_BASELINE_OK. HU با همان APK حاملcode16 دوباره باز شد، بدون پاک‌کردن داده HU. آماده تست نصب اولیه است، نه factory reset کل حافظه خودرو.
+
+2026-12-04 — تأیید نهایی مالک و توقف تغییر بانک
+مالک نصب پاک نسخه1.0.15 از ابتدا تا پایان را موفق تأیید کرد؛ install-status زنده completeI299 و mtd33 بود. درخواست برگشتC پیش از هرگونه تغییر دستگاه توسط مالک لغو شد: فعلاً فقط commit و ادامه بررسیADB؛ تی‌باکس روی بانکX و نصب فعال باقی است. در این نوبت هیچ stop/rollback/تغییربانک/ریبوت انجام نشد.

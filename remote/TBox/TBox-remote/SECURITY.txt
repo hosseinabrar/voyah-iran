@@ -2029,3 +2029,55 @@ outside the repository and must never enter APK, USB payload, server or logs.
 Existing paired devices are not revoked by this change. Subscription credentials
 and pairing proof do not establish hardware attestation against a root attacker;
 this protects normal pairing access, not an attacker who patches the agent itself.
+
+2026-12-04 — HU factory ADB transfer optimization
+No new SSH listener, credentials, authentication bypass or watchdog modification.
+TBoxAdb negotiates peer maxdata (capped at256KiB), preserves legacy WRTE/OKAY and
+checksums, coalesces short ZIP reads into factory-tested32KiB SYNC records and
+reuses one bounded SYNC stream per transfer batch. AUTH remains rejected.
+9 TCP protocol tests plus version policy pass; physical tests remain opt-in.
+See docs/tbox-x207-inactive-install-test-20261202.fa.txt for source/evidence.
+
+2026-12-04 — Installation error diagnostics
+Actual X install reached I111 then failed required50MiB storage: a retained C
+rollback consumed47MiB on hirain_data. Moved the single rollback to extdata and
+verified per-file SHA256; free space now86832KiB. No change to storage safety
+threshold, no install bypass. Shared USB/HU installer emits I112 for low space,
+I113 for unreadable free-space value and numeric-only VI_DIAG storage details.
+Native setup preserves specific ERROR codes using a bounded output tail instead
+of always emitting I190. HU stores only bounded allowlisted device diagnostics
+and exception class/frames; no raw exception messages, commands or secrets.
+
+2026-12-04 — X radio preparation workspace
+Live X2.0.7 reached I140 then I314 because /mnt/ota is not mounted on this
+factory image. It is a read-only root directory, unlike C2.2.2. Native applyRadio
+now uses mounted /mnt/hirain_extdata/vi-remote-radio for X; C retains OTA and
+its existing raw-image .old backup paths. Missing mount is I318; workspace
+capacity is I319 with numeric/volume-alias diagnostics. Free-space and backup
+checks remain enforced. No MCU/watchdog or vehicle-command changes.
+
+2026-12-04 — X antenna native runtime hook regression
+Prepared antenna connect/rollback still referenced removed python-runtime and
+sms-runtime.py names. With SMS overlay present this aborted before connect log
+redirection. Shared antenna payload now uses r5 r03, logging starts before hook.
+Native hook migration updates marked legacy invocations too, preserving custom
+content; applyRadio rechecks hooks after copying prepared files. Applies to USB
+Windows/macOS and HU packaging. Live X service active + ready, mobile-data and
+signal/SMS completion confirmed after corrected files. Vehicle tests pass.
+
+2026-12-04 — Fresh installation status after completion (1.0.14/code15)
+installation-info bypasses the30s integrity-result cache and reruns the same
+signature/installed-files/service verification. A false result cached during
+installation must not trigger repair/update immediately after a verified success.
+Ordinary operation integrity checks retain their cache. Regression covers cached
+incomplete→fresh complete, caching the refreshed value, and fresh rejection of a
+subsequent real integrity failure. Agent tests pass. Owner confirmed preceding X
+clean-install completed end-to-end; this change addresses the post-Finish popup.
+
+2026-12-04 — Active-X update overlay ordering (1.0.15/code16)
+Detach the verified SMS overlay before replacing prepared antenna files, then
+restore SMS on success/failure. Previously restore occurred inside connect, too
+late for atomic rename over hrild-signal's SMS bind alias during an update.
+Identical prepared files retain their inode and do not accumulate backups.
+Live updated helper completed radio stage on an active installation; antenna
+remained active, SMS overlay restored, installation status I299 complete.
