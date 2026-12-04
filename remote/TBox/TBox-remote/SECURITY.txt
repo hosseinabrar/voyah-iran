@@ -2138,3 +2138,17 @@ integration. Distinguish cancellation before start, manual stop and duration end
 preserve OEM stationary/READY/remote-mode/active-consumer guards. X report only;
 verify C separately. No runtime change made for this follow-up. Details and owner
 acceptance are in docs/tbox-x207-climate-schedule-20261204.fa.txt.
+
+2026-12-04 live X 2.0.7 presentation check (release 1.0.17/code18):
+Baseline r7 r08 status enabled=true, no VI_R8 chain, stock IVI SHA256
+816ab4c3ff5b5aee37b7489795b7533b6ac195d2e014df2193eb3ce3bba0de91.
+HU eth0 Internet and local TBox ping passed; TBox Internet and agent active.
+r7 r08 off failed with presentation_unavailable after its bounded restart wait.
+Automatic rollback restored enabled=true and removed the forwarding block.
+Explicit r08 on returned confirmed. Stock ivi remained PID1081; target hash
+was stock and no IVI bind mount remained. SIGTERM-based replacement was not
+observed to restart this X process. Do not equate this with a proven patch crash.
+X cyclic reporting hook is also still absent from the prebuilt profile (C has it).
+Therefore hiding antenna and HU Internet is NOT confirmed on X; failed as a
+combined operation. No reboot test or end-to-end phone SMS session was run.
+Device left enabled; no modem or persistent startup changes made by this test.
