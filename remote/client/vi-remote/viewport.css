@@ -70,3 +70,6 @@ body{padding-top:var(--safe-top);padding-bottom:0}
 .command-confirm-actions [data-dismiss]{background:#35435b}
 .command-confirm-actions .danger-action{background:#ce3947}
 .command-confirm-actions button:disabled{cursor:default;opacity:.6}
+
+#commandBlockedTitle{display:flex;direction:rtl;align-items:center;justify-content:center;gap:8px}
+#commandBlockedTitle img{width:24px;height:24px;object-fit:contain;flex:none;transform:translateY(-3px)}

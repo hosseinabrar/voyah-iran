@@ -22,7 +22,7 @@ export function showBlockedMessage(message){
  if(!message)return false;
  if(!dialog){
   dialog=document.createElement('dialog');dialog.id='commandBlocked';dialog.className='shortcut-dialog';dialog.setAttribute('role','alertdialog');dialog.setAttribute('aria-labelledby','commandBlockedTitle');dialog.setAttribute('aria-describedby','commandBlockedMessage');
-  dialog.innerHTML='<h2 id="commandBlockedTitle">امکان اجرای فرمان نیست</h2><p id="commandBlockedMessage" dir="rtl"></p><button type="button">فهمیدم</button>';
+  dialog.innerHTML='<h2 id="commandBlockedTitle"><img src="assets/feedback/error.png" alt=""><span>امکان اجرای فرمان نیست</span></h2><p id="commandBlockedMessage" dir="rtl"></p><button type="button">فهمیدم</button>';
   dialog.querySelector('button').onclick=()=>closeDialog(dialog);
   dialog.addEventListener('cancel',e=>{e.preventDefault();closeDialog(dialog)});document.body.append(dialog);
  }
