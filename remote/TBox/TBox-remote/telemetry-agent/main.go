@@ -219,7 +219,7 @@ func (s *service) local(w http.ResponseWriter, r *http.Request) {
 	defer s.store.Mu.Unlock()
 	st := &s.store.State
 	if req.Action == "installation-info" {
-		json.NewEncoder(w).Encode(map[string]any{"installed": true, "versionCode": release.Current.Code, "versionName": release.Current.Name, "complete": applicationIntact()})
+		json.NewEncoder(w).Encode(map[string]any{"installed": true, "versionCode": release.Current.Code, "versionName": release.Current.Name, "complete": applicationIntactFresh()})
 		return
 	}
 	if req.Action == "presence-minimum" {
