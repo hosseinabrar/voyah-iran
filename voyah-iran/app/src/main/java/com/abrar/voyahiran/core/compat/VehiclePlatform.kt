@@ -2,10 +2,11 @@ package com.abrar.voyahiran.core.compat
 
 /** Framework/launcher hooks are verified for Android 11. Vehicle options remain SDK-driven. */
 object VehiclePlatform {
-    val customLauncher: Boolean get() = android.os.Build.VERSION.SDK_INT == 30 &&
+    val customLauncher: Boolean get() = (android.os.Build.VERSION.SDK_INT == 28 && isH97a) ||
+        (android.os.Build.VERSION.SDK_INT == 30 &&
         listOf(android.os.Build.DEVICE, android.os.Build.PRODUCT, android.os.Build.MODEL,
             android.os.Build.BOARD, android.os.Build.FINGERPRINT)
-            .any { Regex("(?i)(?<![a-z0-9])h97[cx](?![a-z0-9])").containsMatchIn(it) }
+            .any { Regex("(?i)(?<![a-z0-9])h97[cx](?![a-z0-9])").containsMatchIn(it) })
     private val identifiers: Array<String> by lazy {
         arrayOf(android.os.Build.DEVICE, android.os.Build.PRODUCT, android.os.Build.MODEL,
             android.os.Build.BOARD, android.os.Build.FINGERPRINT,

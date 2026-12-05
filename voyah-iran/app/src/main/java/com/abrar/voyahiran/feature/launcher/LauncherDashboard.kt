@@ -32,7 +32,14 @@ class LauncherDashboard(context: Context) : android.widget.FrameLayout(context) 
     internal val weatherView=LauncherWeatherStack(context)
     fun tickClock(){clockView.tick()}
     private val clockMotion=LauncherMotion(clockView)
-    init{setWillNotDraw(false);addView(progressView);addView(clockView);addView(weatherView)}
+    init{
+        // The live map is a separate sibling surface; only this native dashboard is rasterized.
+        // H97A GPU corrupts transient alpha layers during media icon/cover transitions.
+        if(android.os.Build.VERSION.SDK_INT==28 &&
+            com.abrar.voyahiran.core.compat.VehiclePlatform.isH97a)
+            setLayerType(LAYER_TYPE_SOFTWARE,null)
+        setWillNotDraw(false);addView(progressView);addView(clockView);addView(weatherView)
+    }
     override fun onLayout(changed:Boolean,l:Int,t:Int,r:Int,b:Int){
         progressView.layout((911f*width/1775).toInt(),(518f*height/660).toInt(),(1311f*width/1775).toInt(),(563f*height/660).toInt())
         clockView.layout((1331f*width/1775).toInt(),0,(1759f*width/1775).toInt(),(426f*height/660).toInt())
@@ -100,7 +107,8 @@ class LauncherDashboard(context: Context) : android.widget.FrameLayout(context) 
     }
     private fun drawCoverBlend(c:Canvas,rect:RectF) {
         if(coverFade<1f)drawArtwork(c,oldCover,rect)
-        val layer=c.saveLayerAlpha(rect,(coverFade*255).toInt())
+        // Opaque content needs no offscreen render target (H97A GPU corrupts persistent layers).
+        val layer=if(coverFade<1f)c.saveLayerAlpha(rect,(coverFade*255).toInt())else c.save()
         drawArtwork(c,shownCover,rect)
         c.restoreToCount(layer)
     }
@@ -140,7 +148,7 @@ class LauncherDashboard(context: Context) : android.widget.FrameLayout(context) 
     var onMedia: (Int) -> Unit = {}
     var onOpenMusic: () -> Unit = {}
     var onSeek: (Long) -> Unit = {}
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val staticArtwork=StaticLauncherArtwork(this)
     private val defaultCover get() = bitmaps.get(R.drawable.launcher_album_default)
     private val icons get() = listOf(R.drawable.launcher_previous, R.drawable.launcher_play, R.drawable.launcher_pause, R.drawable.launcher_next).map { bitmaps.get(it) }
@@ -162,11 +170,15 @@ class LauncherDashboard(context: Context) : android.widget.FrameLayout(context) 
         }
         card(887f,0f,428f,660f); card(1331f,0f,428f,426f); card(1331f,442f,428f,218f)
         if(mapMessage.isNotEmpty()) {
-            c.save();c.clipPath(Path().apply {addRoundRect(RectF(0f,0f,871f,660f),16f,16f,Path.Direction.CW)})
             val mapDefault=if(lightTheme)mapLight else mapDefault
             val scale=maxOf(871f/mapDefault.width,660f/mapDefault.height)
             val dw=mapDefault.width*scale;val dh=mapDefault.height*scale
-            paint.color=Color.WHITE;c.drawBitmap(mapDefault,null,RectF((871f-dw)/2,(660f-dh)/2,(871f+dw)/2,(660f+dh)/2),paint);c.restore()
+            // Shader preserves center-crop while roundRect antialiases the card boundary.
+            paint.shader=BitmapShader(mapDefault,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP).apply {
+                setLocalMatrix(Matrix().apply {setScale(scale,scale);postTranslate((871f-dw)/2,(660f-dh)/2)})
+            }
+            paint.color=Color.WHITE;c.drawRoundRect(RectF(0f,0f,871f,660f),16f,16f,paint)
+            paint.shader=null
         }
         staticArtwork.draw(c,"map-glow-${if(lightTheme)"light"else "dark"}",RectF(0f,0f,871f,660f))
         fun text(t: String,x:Float,y:Float,size:Float,color:Int=foreground,center:Boolean=false,bold:Boolean=false,fa:Boolean=false,target:Canvas=c) {

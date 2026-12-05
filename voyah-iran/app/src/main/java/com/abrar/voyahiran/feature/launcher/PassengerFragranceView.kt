@@ -32,6 +32,11 @@ internal class PassengerFragranceView(context:Context):View(context) {
     private fun valid(k:String,r:IntRange)=state.optBoolean("fresh")&&value(k) in r
     private val on get()=state.optBoolean("fresh")&&value("FCM_SW_REQ_FB")==2
     init {
+        // H97A's Android 9 GPU corrupts intermediate saveLayer color/alpha targets.
+        // Rasterize only this small card in software; preserve the existing assets and animation.
+        if(android.os.Build.VERSION.SDK_INT==28 &&
+            com.abrar.voyahiran.core.compat.VehiclePlatform.isH97a)
+            setLayerType(LAYER_TYPE_SOFTWARE,null)
         isClickable=true;contentDescription="Fragrance selection, intensity and duration"
         val paths=buildList {
             for(i in 0..27)add("passenger/fragrance-wide/fragrance_anim_${(i*2).toString().padStart(2,'0')}.png")

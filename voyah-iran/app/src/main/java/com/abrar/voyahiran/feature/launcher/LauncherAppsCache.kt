@@ -12,7 +12,7 @@ import kotlinx.coroutines.*
 import org.json.JSONObject
 import java.util.UUID
 
-internal data class LauncherAppsEntry(val id:String,val label:String,val icon:Drawable?,val component:ComponentName?=null)
+internal data class LauncherAppsEntry(val id:String,val label:String,val icon:Drawable?,val component:ComponentName?=null,val launchAction:String?=null)
 
 /** Process cache: one in-flight catalog shared by HOME warmup and the app drawer. */
 internal object LauncherAppsCache {
@@ -125,7 +125,11 @@ internal object LauncherAppsCache {
     private suspend fun load(context:Context,light:Boolean):List<LauncherAppsEntry> {
         val nonce=UUID.randomUUID().toString().replace("-","")
         val response=CompletableDeferred<JSONObject>();pending[nonce]=response
-        val catalog=try {
+        val legacy=com.abrar.voyahiran.core.compat.VehiclePlatform.isH97a && android.os.Build.VERSION.SDK_INT==28
+        val catalog=if(legacy) {
+            pending.remove(nonce)
+            JSONObject().put("items",org.json.JSONArray())
+        } else try {
             val sent=withContext(Dispatchers.IO) {ProcessCommandRunner().run(listOf("su","0","launcher-drawer","catalog",nonce,"all"),5)}
             check(sent.exitCode==0 && !sent.timedOut){sent.output}
             withTimeout(8000){response.await()}.also {check(!it.has("error")){it.optString("error")}}
@@ -136,6 +140,7 @@ internal object LauncherAppsCache {
             val packageName=context.packageName
                     val oem=catalog.getJSONArray("items")
                     val rows=mutableListOf<LauncherAppsEntry>()
+                    if(legacy)rows+=H97aLauncherCatalog.load(context)
                     for(i in 0 until oem.length()) {
                         val item=oem.getJSONObject(i);val id=item.getString("subtype")
                         if(!LauncherAppsPolicy.visible(id))continue

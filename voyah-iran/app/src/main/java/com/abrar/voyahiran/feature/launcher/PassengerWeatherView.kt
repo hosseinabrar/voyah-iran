@@ -57,7 +57,7 @@ internal class PassengerWeatherView(context:Context):View(context) {
         c.clipPath(Path().apply{addRoundRect(RectF(0f,0f,556f,154f),16f,16f,Path.Direction.CW)})
         staticArtwork.draw(c,"weather-${if(light)"light"else "dark"}",RectF(0f,0f,556f,154f))
         if(blend<1f){val layer=c.saveLayerAlpha(0f,0f,556f,154f,((1-blend)*255).toInt());contents(c,previous);c.restoreToCount(layer)}
-        val layer=c.saveLayerAlpha(0f,0f,556f,154f,(blend*255).toInt());contents(c,state);c.restoreToCount(layer)
+        val layer=if(blend<1f)c.saveLayerAlpha(0f,0f,556f,154f,(blend*255).toInt())else c.save();contents(c,state);c.restoreToCount(layer)
         c.restore()
     }
     private fun contents(c:Canvas,s:LauncherWeatherState){

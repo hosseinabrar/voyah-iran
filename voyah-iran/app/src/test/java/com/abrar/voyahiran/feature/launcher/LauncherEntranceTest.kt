@@ -18,6 +18,42 @@ import org.robolectric.annotation.Config
 @Config(sdk=[30],application=Application::class)
 @org.robolectric.annotation.LooperMode(org.robolectric.annotation.LooperMode.Mode.PAUSED)
 class LauncherEntranceTest {
+    @Test @Config(sdk=[28]) fun h97aHomeRoundTripDoesNotReplayEntrance() {
+        org.robolectric.shadows.ShadowBuild.setModel("H97A")
+        val controller=Robolectric.buildActivity(ComponentActivity::class.java).create()
+        val activity=controller.get();val content=FrameLayout(activity)
+        LauncherEntrance.install(activity,content){false}
+        fun focus(value:Boolean) {
+            android.view.ViewTreeObserver::class.java.getDeclaredMethod("dispatchOnWindowFocusChange",Boolean::class.javaPrimitiveType)
+                .apply{isAccessible=true}.invoke(activity.window.decorView.viewTreeObserver,value)
+        }
+        fun foreground(component:android.content.ComponentName) {
+            activity.sendBroadcast(android.content.Intent("android.intent.action.TOP_ACTIVITY_CHANGED")
+                .putExtra("displayId",0).putExtra("android.intent.extra.COMPONENT_NAME",component.flattenToString()))
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        }
+        controller.start().resume().visible();focus(true)
+        assertNotNull(content.animation)
+        repeat(3) {
+            focus(false);controller.pause()
+            foreground(android.content.ComponentName("com.qinggan.app.launcher","com.qinggan.app.launcher.activity.MainActivity"))
+            controller.stop()
+            assertEquals(1f,content.alpha,0f)
+            foreground(activity.componentName)
+            controller.restart().start().resume();focus(true)
+            assertNull(content.animation)
+            assertEquals(1f,content.alpha,0f)
+        }
+        focus(false);controller.pause()
+        foreground(android.content.ComponentName("example.app","example.app.MainActivity"))
+        controller.stop()
+        assertEquals(0f,content.alpha,0f)
+        foreground(activity.componentName)
+        controller.restart().start().resume();focus(true)
+        assertNotNull(content.animation)
+        controller.pause().stop().destroy()
+    }
+
     @Test fun avmRoundTripsKeepContentVisibleWithoutReplayingEntrance() {
         val controller=Robolectric.buildActivity(ComponentActivity::class.java).create()
         val activity=controller.get();val content=FrameLayout(activity)
@@ -136,14 +172,14 @@ class LauncherEntranceTest {
         assertEquals(0f,frame.alpha,.001f)
         focus()
         assertSame(afterOem,content.animation)
-        // OEM focus loss can occur without a lifecycle pause.
+        // Focus-only OEM overlays preserve the already presented Home.
         focus(false)
-        assertEquals(0f,content.alpha,0f)
+        assertEquals(1f,content.alpha,0f)
         assertNull(content.animation)
         assertEquals(1f,backdrop.alpha,0f)
         focus()
         assertEquals(1f,content.alpha,0f)
-        assertNotSame(afterOem,content.animation)
+        assertNull(content.animation)
         // The reverse ordering also occurs: focus arrives before resume.
         controller.pause()
         focus()

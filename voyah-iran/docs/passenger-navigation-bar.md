@@ -68,3 +68,126 @@ surface was visible on display 1; SELinux remained Enforcing. Retained app data
 and bridge credential. ADB streaming install was slow; push plus local
 `pm install -r -S <size> < staged.apk` completed without changing SELinux labels
 or requiring the package manager to read shell_data_file by pathname.
+
+### H97A passenger Home fullscreen
+
+The app now sends `visible=false` for the exact passenger Home component on
+display 1, and `visible=true` for ordinary user activities (including our settings).
+The exact activity selector prevents a delayed hide request from hiding the bar
+above another activity in our package. OEM factory apps retain their own policy.
+
+Hiding the bar alone left the old 145px inset. The installed framework was an
+older supported helper (SHA256 9217af3f98d2ad095887a4ba9c8f4013eb3255af34b31df7dbecfdba6ee02dee).
+The current Android9 patcher already contains the passenger-Home-only `leftInset=0`
+exception. Verified upgrade produced SHA256
+27104fee699cee251e5801ac1c27c4e6ff9c1153e06b1af7af839f9aad53e791,
+with all 4718 classes compared. Deployed with the standard verified framework
+installer and its rollback backup. Owner authorized the stationary head-unit
+reboot. Fullscreen requires this framework update as well as the app update;
+an APK-only upgrade of this older installation is insufficient.
+
+### H97A passenger Home routing
+
+The display-1 foreground event for the exact OEM
+`com.qinggan.secondlauncher.activity.SecondMainActivity` now opens our passenger
+Home after a 100ms deferral only while the launcher preference and VIP entitlement
+remain enabled. Any newer foreground event cancels the pending launch, including
+camera/navigation to a different app. OEM AllAppActivity is routed separately to our passenger app list; other
+factory pages are not redirected. Disabled launcher keeps the original Home.
+
+Signed APK installed and verified on vehicle: opened Via on display 1, brought
+OEM SecondMainActivity forward, and observed automatic transition to
+PassengerLauncherActivity. Screenshot `work/h97a-passenger-20261205/home-return.png`
+confirms the updated framework now fills the former left margin and hides the
+OEM sidebar. This test used the OEM Home activity destination; physical Home
+button interaction remains for the owner's immediate check.
+
+### H97A All Apps routing and catalog
+
+On Android 9 H97A, LauncherAppsCache uses H97aLauncherCatalog for the supported
+factory entries and applies the same LauncherAppsPolicy as X/C. Factory labels
+and artwork come from the installed OEM launcher's resources, mapped from
+AppUtils.generateApp; the package manager's system-app placeholder icons are
+not used. Ordinary installed apps retain the original non-system/non-updated-
+system filter. Do not include all system CATEGORY_LAUNCHER activities: it leaks
+factory-hidden service/folder children into the approved list. X/C injection
+behavior is unchanged.
+
+H97A Camera and DVR use the OEM CameraService with launcher_app=true,
+dest_display_id, and in_type=Camera/DVR. AC and Seat preserve SHOW_AIR/SHOW_SEAT
+actions rather than collapsing both into the shared activity's default page.
+Factory entries do not expose the user-app edit/uninstall menu.
+
+The central factory All Apps accessibility action opens LauncherAppsActivity
+when our launcher and VIP are enabled. The exact passenger OEM AllAppActivity
+foreground event opens PassengerAppsActivity with the same entitlement and
+foreground-generation checks as Home. Disabled launcher keeps its fallback.
+
+Signed release installed in place on the connected H97A. Both lists rendered
+with installed apps. Tapping the central factory All Apps button returned to
+LauncherAppsActivity. Starting the OEM passenger AllAppActivity resulted in
+PassengerAppsActivity on display 1. Captures: apps-center.png and
+apps-passenger.png under work/h97a-passenger-20261205. Physical passenger
+button interaction remains for the owner's check. No SELinux relaxation.
+
+Follow-up filter/artwork correction: observed both displays with factory icons
+instead of Android placeholders and no CloudApp, HiCar, FreeBaike, calendar,
+internal test activities or service-folder children. Screenshots are
+catalog-fixed-center.png and catalog-fixed-passenger.png in the same work folder.
+A native SIGSEGV occurred during the first post-install app startup (pool thread,
+then SoundPoolThread); reopening both lists succeeded. Keep this separate from
+catalog correctness and retain the crash evidence for H97A startup follow-up.
+
+Final verification: approved-apps-main.png and approved-apps-passenger.png show
+the complete filtered catalog with stock artwork. Owner confirmed the passenger
+first row is fully visible. The image-viewing tool displayed repeated regions
+as blank; PNG pixel comparison confirms the first-row content is identical and
+nonempty in both captures. Do not treat this as a device rendering defect or
+disable detached tile preparation. Policy, icon and tile unit tests passed.
+
+### H97A Home latency
+
+Home clicks now use the same accessibility event path as the fast drawer.
+The verified H97A screen_up_home_icon is central Home only (on passenger it is
+Navigation); screen_down_home_icon is passenger Home. Both reuse their existing
+singleTask activity immediately, with NO_ANIMATION, gated by launcher preference
+and VIP. Removed the central 250ms delayed callback. Passenger foreground-event
+fallback is retained for non-click entry, without its former 100ms Home delay;
+AllAppActivity retains its existing drawer behavior and generation cancellation.
+
+Signed release installed in place. Central physical-coordinate click recorded
+OEM Home START at 12:42:42.656 and our Home START at 12:42:42.702 (46ms request
+interval); our existing Home resumed on display 0 and passenger remained on 1.
+This measures routing, not end-to-end frame latency. Owner passenger-button
+check requested because Android 9 input tap does not select display 1.
+
+Owner confirmed both Home buttons are now fast. Central All Apps still exposed
+the factory page; removed its remaining 250ms fallback timer on H97A and applied
+NO_ANIMATION to the H97A drawer start as well. X/C timing is preserved.
+
+Installed and checked central All Apps: OEM START at 12:45:00.040, own drawer
+START at 12:45:00.064 (24ms request interval). LauncherAppsActivity resumed on
+display 0; passenger Home stayed on display 1.
+
+### Repeated Home entrance
+
+H97A Home uses a short factory-Home round trip even when our Home is already
+visible. LauncherEntrance now preserves the presented frame through the exact
+OEM Home destination on that display. Cold entry and real app/drawer departures
+still arm the usual animation. Non-H97A behavior is unchanged. Android 9 lifecycle
+regression test exercises three repeated OEM-Home hops and a real app departure;
+policy and entrance tests pass (10 tests). Signed release installed. Repeated
+central Home taps retain the existing activity/task; passenger stays on its Home.
+
+### Consecutive drawer clicks
+
+H97A must not debounce the OEM drawer event: the OEM has already opened its
+page on every click, so dropping our redirect within 1000ms leaves OEM UI in
+front. Respond to every click and reuse the singleTask custom drawer with
+CLEAR_TOP instead of MULTIPLE_TASK. Passenger drawer continuity recognizes its
+exact OEM AllAppActivity, while passenger Home still recognizes SecondMainActivity.
+
+Installed release and sent six consecutive central drawer taps ~0.5s apart.
+All six OEM START requests had corresponding custom drawer START requests
+24–36ms later, and display 0 ended on the same custom drawer task (8410).
+Passenger Home remained on display 1. Entrance/policy regression tests passed.

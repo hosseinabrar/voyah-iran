@@ -35,19 +35,46 @@ internal class H97aPassengerNavigation(private val context: Context) {
                 val revision = ++generation // Also invalidate a pending request when OEM camera/home takes over.
                 val component = ComponentName.unflattenFromString(
                     intent.getStringExtra("android.intent.extra.COMPONENT_NAME") ?: return) ?: return
-                if (!eligible(component.packageName)) return
-                handler.postDelayed({ if (revision == generation) show(component.packageName, revision) }, 100)
+                if (component.packageName == "com.qinggan.app.launcher" &&
+                    component.className in setOf("com.qinggan.secondlauncher.activity.SecondMainActivity",
+                        "com.qinggan.secondlauncher.activity.AllAppActivity")) {
+                    val drawer = component.className.endsWith(".AllAppActivity")
+                    handler.postDelayed({
+                        if (revision == generation &&
+                            com.abrar.voyahiran.feature.launcher.LauncherPreferences.enabled(context) &&
+                            (context.applicationContext as com.abrar.voyahiran.VoyahIranApplication).subscriptions.vipAllowed) {
+                            try {
+                                context.startActivity(Intent(context,
+                                    if(drawer) com.abrar.voyahiran.feature.launcher.PassengerAppsActivity::class.java
+                                    else com.abrar.voyahiran.feature.launcher.PassengerLauncherActivity::class.java)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION),
+                                    android.app.ActivityOptions.makeBasic().apply { launchDisplayId = 1 }.toBundle())
+                            } catch (e: Exception) {
+                                AppLog.error("PassengerNavigation", "Passenger Home launch failed", e)
+                            }
+                        }
+                    }, if(drawer)100 else 0)
+                    return
+                }
+                if (!isPassengerHome(component) && !eligible(component.packageName)) return
+                handler.postDelayed({ if (revision == generation) update(component, revision) }, 100)
             }
         }, IntentFilter("android.intent.action.TOP_ACTIVITY_CHANGED"))
     }
+    private fun isPassengerHome(component: ComponentName) =
+        component.packageName == context.packageName &&
+            component.className == "com.abrar.voyahiran.feature.launcher.PassengerLauncherActivity"
+
     private fun eligible(pkg: String): Boolean = try {
         val info = context.packageManager.getApplicationInfo(pkg, 0)
         // Leave camera, OEM home and all factory applications under factory policy.
-        pkg != context.packageName && info.uid >= 10000 &&
+        info.uid >= 10000 &&
             info.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0
     } catch (_: Exception) { false }
 
-    private fun show(pkg: String, revision: Int) {
+    private fun update(component: ComponentName, revision: Int) {
+        val pkg = component.packageName
+        val home = isPassengerHome(component)
         var bound = false
         var finished = false
         lateinit var connection: ServiceConnection
@@ -61,20 +88,21 @@ internal class H97aPassengerNavigation(private val context: Context) {
         connection = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName, binder: IBinder) {
                 try {
-                    if (finished || revision != generation || !eligible(pkg)) return
+                    if (finished || revision != generation || (!home && !eligible(pkg))) return
                     val event = eventType.getConstructor().newInstance()
                     eventType.getField("mSource").set(event, context.packageName)
                     eventType.getMethod("setEventType", String::class.java).invoke(event, "navigation_bar_visibility")
                     eventType.getMethod("setData", Bundle::class.java).invoke(event, Bundle().apply {
                         putString("package", pkg)
-                        putString("activity", "") // OEM checks the live passenger top package before showing.
+                        // Hide only our exact Home; a later settings activity must retain navigation.
+                        putString("activity", if (home) component.className else "")
                         putInt("extra_navigation_bar_visible_type", 3) // Passenger only; never both screens.
-                        putBoolean("visible", true)
+                        putBoolean("visible", !home)
                     })
                     Messenger(binder).send(Message.obtain(null, 3).apply {
                         obj = Bundle().apply { putParcelable("event", event as Parcelable) }
                     })
-                    AppLog.info("PassengerNavigation", "OEM passenger bar requested for $pkg")
+                    AppLog.info("PassengerNavigation", "OEM passenger bar visible=${!home} requested for $component")
                 } catch (e: Exception) {
                     AppLog.error("PassengerNavigation", "OEM passenger bar request failed", e)
                 } finally { cleanup() }

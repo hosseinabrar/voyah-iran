@@ -31,8 +31,11 @@ internal class PassengerAppPickerView(context:Context,apps:List<LauncherAppsEntr
                 override fun onDraw(canvas:android.graphics.Canvas){
                     super.onDraw(canvas)
                     val center=width/2f;canvas.save()
-                    canvas.clipPath(android.graphics.Path().apply{addRoundRect(android.graphics.RectF(center-px(42),px(12).toFloat(),center+px(42),px(96).toFloat()),px(18).toFloat(),px(18).toFloat(),android.graphics.Path.Direction.CW)})
-                    icon?.let{val old=android.graphics.Rect(it.bounds);val ratio=84*scale/maxOf(it.intrinsicWidth.coerceAtLeast(1),it.intrinsicHeight.coerceAtLeast(1));val w=it.intrinsicWidth.coerceAtLeast(1)*ratio;val h=it.intrinsicHeight.coerceAtLeast(1)*ratio;it.setBounds((center-w/2).toInt(),(54*scale-h/2).toInt(),(center+w/2).toInt(),(54*scale+h/2).toInt());it.draw(canvas);it.bounds=old};canvas.restore()
+                    icon?.let{
+                        val ratio=84*scale/maxOf(it.intrinsicWidth.coerceAtLeast(1),it.intrinsicHeight.coerceAtLeast(1))
+                        val w=it.intrinsicWidth.coerceAtLeast(1)*ratio;val h=it.intrinsicHeight.coerceAtLeast(1)*ratio
+                        LauncherAppIcon.drawRounded(canvas,it,android.graphics.RectF(center-w/2,54*scale-h/2,center+w/2,54*scale+h/2),18*scale)
+                    };canvas.restore()
                     canvas.drawText(TextUtils.ellipsize(app.label,labelPaint,(width-px(16)).toFloat(),TextUtils.TruncateAt.END).toString(),center,130*scale,labelPaint)
                 }
             },LayoutParams(0,px(150),1f))}

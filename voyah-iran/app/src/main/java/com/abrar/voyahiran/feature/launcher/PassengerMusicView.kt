@@ -39,7 +39,13 @@ internal class PassengerMusicView(context:Context):View(context){
     private fun asset(n:String)=context.assets.open("passenger/music/$n.png").use{BitmapFactory.decodeStream(it)!!}
     private val previous=asset("launcher_previous")
     private val next=asset("launcher_next")
-    init{isClickable=true;contentDescription="Music playback and media volume"}
+    init{
+        // H97A GPU corrupts transient alpha layers used by the playback controls/cover.
+        if(android.os.Build.VERSION.SDK_INT==28 &&
+            com.abrar.voyahiran.core.compat.VehiclePlatform.isH97a)
+            setLayerType(LAYER_TYPE_SOFTWARE,null)
+        isClickable=true;contentDescription="Music playback and media volume"
+    }
     fun update(s:PassengerMusicPresentation){
         if(s==state)return
         motion.updated()
@@ -83,7 +89,7 @@ internal class PassengerMusicView(context:Context):View(context){
             else {val size=min(b.width,b.height);paint.color=Color.WHITE;c.drawBitmap(b,Rect((b.width-size)/2,(b.height-size)/2,(b.width+size)/2,(b.height+size)/2),rect,paint)}
         }
         if(blend<1f)cover(oldCover)
-        val layer=c.saveLayerAlpha(rect,(blend*255).toInt())
+        val layer=if(blend<1f)c.saveLayerAlpha(rect,(blend*255).toInt())else c.save()
         cover(state.cover);c.restoreToCount(layer)
     }
     override fun onDraw(c:Canvas){
@@ -111,7 +117,8 @@ internal class PassengerMusicView(context:Context):View(context){
         val n=if(drag==1)previewVolume else volume
         val smoothVolume=motion.value("volume",n.toFloat())
         paint.color=if(light)0xffdce5f2.toInt()else 0xff202c47.toInt();c.drawRoundRect(RectF(17f,167.6f,90f,234f),20f,20f,paint);c.drawRoundRect(RectF(103f,167.6f,443f,234f),20f,20f,paint)
-        c.save();c.clipPath(Path().apply{addRoundRect(RectF(103f,167.6f,443f,234f),20f,20f,Path.Direction.CW)});paint.color=0xff389cff.toInt();c.drawRect(103f,167.6f,103f+340*(if(drag==1)n.toFloat()else smoothVolume)/30f,234f,paint);c.restore()
+        // Clip only the moving vertical edge; draw the outer rounded edge with antialiasing.
+        c.save();c.clipRect(103f,167.6f,103f+340*(if(drag==1)n.toFloat()else smoothVolume)/30f,234f);paint.color=0xff389cff.toInt();c.drawRoundRect(RectF(103f,167.6f,443f,234f),20f,20f,paint);c.restore()
         staticArtwork.draw(c,"volume-note-${if(light)"light"else "dark"}",RectF(256f,183.8f,290f,217.8f))
         motion.content("mute",(n==0).toString(),c,RectF(17f,167.6f,90f,234f)){speaker(c,it=="true")}
         motion.content("volume-label",n.toString(),c,RectF(456f,178f,495f,218f)){text(c,it,460f,210f,27f,fg)}

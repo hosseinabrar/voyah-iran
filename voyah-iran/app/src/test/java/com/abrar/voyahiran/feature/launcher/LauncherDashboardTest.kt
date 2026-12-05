@@ -36,6 +36,27 @@ class LauncherDashboardTest {
             output.outputStream().use {bitmap.compress(Bitmap.CompressFormat.PNG,100,it)}
         }
     }
+    @Test fun renderMissingAndLoadingMapInBothThemes() {
+        val view=LauncherDashboard(RuntimeEnvironment.getApplication())
+        val loader=LauncherDashboard::class.java.getDeclaredField("bitmaps").apply{isAccessible=true}.get(view)
+        @Suppress("UNCHECKED_CAST")
+        val images=LauncherBitmapLoader::class.java.getDeclaredField("images").apply{isAccessible=true}.get(loader) as android.util.LruCache<Int,Bitmap>
+        for(id in listOf(com.abrar.voyahiran.R.drawable.launcher_map_default,com.abrar.voyahiran.R.drawable.launcher_map_default_light))
+            images.put(id,android.graphics.BitmapFactory.decodeResource(view.resources,id))
+        view.layout(0,0,1775,660)
+        val output=File("build/reports/launcher").apply{mkdirs()}
+        for(light in listOf(false,true)) for(loading in listOf(false,true)) {
+            view.lightTheme=light
+            view.mapMessage=if(loading)LauncherMapPreview.LOADING else "Map unavailable"
+            val bitmap=Bitmap.createBitmap(871,660,Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(bitmap))
+            File(output,"map-${if(light)"light"else "dark"}-${if(loading)"loading"else "missing"}.png").outputStream().use {
+                bitmap.compress(Bitmap.CompressFormat.PNG,100,it)
+            }
+            assertEquals(255,android.graphics.Color.alpha(bitmap.getPixel(435,330)))
+            bitmap.recycle()
+        }
+    }
     @Test fun artworkIgnoresDuplicatesButAcceptsUpdatedArtwork() {
         val view=LauncherDashboard(RuntimeEnvironment.getApplication())
         val cover=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888).apply {eraseColor(android.graphics.Color.BLUE)}

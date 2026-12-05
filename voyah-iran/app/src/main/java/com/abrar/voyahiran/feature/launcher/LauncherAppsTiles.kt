@@ -67,7 +67,7 @@ internal object LauncherAppsTiles {
             setImageDrawable(entry.icon?.constantState?.newDrawable(c.resources)?.mutate() ?: entry.icon)
             scaleType=ImageView.ScaleType.FIT_CENTER
         },FrameLayout.LayoutParams(size,size).apply {leftMargin=22;topMargin=22})
-        val badge=if(entry.component!=null && entry.component.packageName!=c.packageName)TextView(c).apply {
+        val badge=if(entry.id.contains("/") && entry.component!=null && entry.component.packageName!=c.packageName)TextView(c).apply {
             text="⋯";gravity=Gravity.CENTER;contentDescription="Options for ${entry.label}"
             setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,28f)
             setTextColor(if(light)0xff303947.toInt() else 0xffeef3fb.toInt())

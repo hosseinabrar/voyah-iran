@@ -24,6 +24,8 @@ internal object LauncherEntrance {
         // Keep only its opaque backdrop visible until the entrance is armed.
         content.alpha=0f
         activity.setContentView(backdrop)
+        val homeContinuity=if(android.os.Build.VERSION.SDK_INT==28 &&
+            com.abrar.voyahiran.core.compat.VehiclePlatform.isH97a)LauncherHomeContinuity() else null
         var resumed=false
         var focused=content.hasWindowFocus()
         var hidden=true
@@ -40,7 +42,7 @@ internal object LauncherEntrance {
             // without pausing the Activity. Keep the presented content beneath them.
             // Real app transitions still hide on pause/top-activity change; AVM retains
             // its existing exception even when it pauses the Activity.
-            if(LauncherEntrancePolicy.keepVisible(hidden,otherForeground,windowOnly && resumed,cameraVisible())) {
+            if(homeContinuity?.keepVisible==true || LauncherEntrancePolicy.keepVisible(hidden,otherForeground,windowOnly && resumed,cameraVisible())) {
                 cameraCover=true
                 content.clearAnimation()
                 content.alpha=1f
@@ -55,6 +57,7 @@ internal object LauncherEntrance {
             if(!resumed || !focused || !hidden)return
             otherForeground=false
             hidden=false
+            homeContinuity?.presented()
             content.clearAnimation()
             if(android.animation.ValueAnimator.areAnimatorsEnabled())
                 content.startAnimation(AnimationUtils.loadAnimation(activity,R.anim.launcher_c_enter))
@@ -72,7 +75,14 @@ internal object LauncherEntrance {
                 val component=android.content.ComponentName.unflattenFromString(
                     intent.getStringExtra("android.intent.extra.COMPONENT_NAME") ?: return) ?: return
                 otherForeground=component!=activity.componentName
-                if(otherForeground && cameraCover)hide()
+                val screen=activity.window.decorView.display?.displayId
+                val factoryHome=component.packageName=="com.qinggan.app.launcher" && component.className==
+                    (if(screen==1) {
+                        if(activity is LauncherAppsActivity)"com.qinggan.secondlauncher.activity.AllAppActivity"
+                        else "com.qinggan.secondlauncher.activity.SecondMainActivity"
+                    } else "com.qinggan.app.launcher.activity.MainActivity")
+                homeContinuity?.foreground(!otherForeground,factoryHome)
+                if(otherForeground && cameraCover && homeContinuity?.keepVisible!=true)hide()
             }
         }
         activity.registerReceiver(foreground,android.content.IntentFilter("android.intent.action.TOP_ACTIVITY_CHANGED"))
@@ -89,7 +99,7 @@ internal object LauncherEntrance {
             }
             override fun onPause(owner:LifecycleOwner) {resumed=false;focused=false;loseFocus()}
             override fun onStop(owner:LifecycleOwner) {
-                if(!cameraCover || otherForeground || !cameraVisible())hide()
+                if(homeContinuity?.keepVisible!=true && (!cameraCover || otherForeground || !cameraVisible()))hide()
             }
             override fun onDestroy(owner:LifecycleOwner) {
                 avm?.stop()

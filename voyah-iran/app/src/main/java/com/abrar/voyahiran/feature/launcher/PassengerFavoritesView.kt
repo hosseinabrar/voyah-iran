@@ -98,7 +98,12 @@ internal class PassengerFavoritesView(context:Context):View(context) {
             c.restoreToCount(layer)
         };c.restore()
     }
-    private fun drawIcon(c:Canvas,icon:Drawable,x:Float,y:Float){val old=Rect(icon.bounds);val w=icon.intrinsicWidth.coerceAtLeast(1);val h=icon.intrinsicHeight.coerceAtLeast(1);val scale=116f/max(w,h);c.save();c.clipPath(Path().apply{addRoundRect(RectF(x-58,y-58,x+58,y+58),24f,24f,Path.Direction.CW)});icon.setBounds((x-w*scale/2).roundToInt(),(y-h*scale/2).roundToInt(),(x+w*scale/2).roundToInt(),(y+h*scale/2).roundToInt());icon.draw(c);icon.bounds=old;c.restore()}
+    private fun drawIcon(c:Canvas,icon:Drawable,x:Float,y:Float){
+        val w=icon.intrinsicWidth.coerceAtLeast(1);val h=icon.intrinsicHeight.coerceAtLeast(1)
+        val scale=116f/max(w,h)
+        LauncherAppIcon.drawRounded(c,icon,RectF(x-w*scale/2,y-h*scale/2,x+w*scale/2,y+h*scale/2),24f)
+    }
+
     override fun onTouchEvent(e:MotionEvent):Boolean{
         val x=e.x*546/width;val y=e.y*662/height
         when(e.actionMasked){

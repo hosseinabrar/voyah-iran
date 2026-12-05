@@ -158,3 +158,111 @@ Validation: Android ScreenSwap*/BridgePolicy tests passed; shared installer286
 checks passed; embedded payload/shell staging tests passed for Android11, unknown
 input, already-fixed input, repeat install and corrupt original-backup refusal.
 No runtime Windows vehicle test; Windows/macOS share the tested installer core.
+
+## H97A custom launcher first live rendering — 2026-12-05
+
+Enabled the existing custom-launcher settings control on SDK28 H97A (kept the
+existing Android11 C/X gate). Signed release 3.0.3 installed in-place. Activated
+through the normal VIP-gated settings flow; no subscription bypass, factory
+HOME replacement or SELinux mode change. Started VoyahLauncherActivity on display
+0 and PassengerLauncherActivity on display 1 explicitly; both remained resumed
+without a new crash. Passenger climate displayed the current 26°C values.
+
+First activation reported `Cannot restore Neshan preference label` from
+NeshanThemeBridge after writing its theme preference. A second activation passed
+its existing unchanged-value path. This does NOT establish correct label repair;
+review atomic preference replacement and restorecon on H97A before calling that
+path complete. Map rendering worked but retained Neshan's full side panel instead
+of the cleaned map UI. Passenger weather and music artwork showed drawing
+artifacts; visible labels were English. Factory sidebar remained visible. These
+are next compatibility checks; automatic Home routing on both screens has not
+been established by explicit activity launch.
+
+Screenshots: external Voyah `work/h97a-passenger-20261205/launcher-central.png`
+and `launcher-passenger.png`. Current display launch is a rendering baseline for
+incremental on-car fixes, not a claim that every control has been validated.
+
+### H97A weather after manual APK updates (2026-12-05)
+
+The connected unit had only RECORD_AUDIO granted to Voyah Iran; neither coarse
+nor fine location runtime permission was granted. GPS had a current valid fix,
+but LauncherWeather could not subscribe and therefore made no forecast request.
+Granted ACCESS_COARSE_LOCATION and ACCESS_FINE_LOCATION to user 0 using the same
+permissions already present in the shared Windows/macOS VoyahPermissions installer
+step; FINE_LOCATION app-op default was allow. Restarted the app, verified GPS and
+passive subscriptions and a fresh Open-Meteo response (Tehran, 8 C, code 0). Both
+launcher screens rendered weather. No weather protocol or ROM-specific code change
+was needed. Manual APK push/install does not replace the installer's permission
+provisioning. Captures: work/h97a-passenger-20261205/weather-working-{main,passenger}.png.
+
+### H97A persistent music/weather render corruption (2026-12-05)
+
+On the connected Android 9 H97A, both music covers and the passenger weather contents were clipped/dithered, while adjacent artwork rendered normally. These three paths retained a `Canvas.saveLayerAlpha` offscreen target even after their fade reached full opacity. Drawing the opaque endpoint directly with ordinary `save`/`restore` fixes the actual device output without changing geometry, assets or the crossfade timing. Intermediate fade frames retain the existing alpha layer.
+
+Changed `LauncherDashboard`, `PassengerMusicView`, and `PassengerWeatherView`. Signed release installed on the head unit. Before/after display captures are under the parent Voyah archive `work/h97a-passenger-20261205/render-{defect,fixed}-{main,passenger}.png`; the final captures show the central cover and passenger cover/hourly forecast fully rendered. This verifies the settled display state; it is not a GPU-driver fix or a claim that every intermediate animation frame was captured.
+
+
+### Full launcher rendering audit following the H97A fix
+
+Reviewed all explicit offscreen-layer call sites, Canvas clipping/restoration, shared immutable artwork ownership, and vehicle-page hardware-layer lifetime. Remaining `saveLayerAlpha` calls in seats, favorites, fragrance and `LauncherMotion` are conditional intermediate transitions; opaque endpoints draw directly. Fragrance grayscale endpoints use baked assets. The vehicle-page hardware cache is removed after page movement/preload. PixelCopy and GL-upload bitmap recycling is confined to disposable buffers, not shared card artwork.
+
+Live H97A review includes both central pages (music/map/clock/weather/energy, drive energy/compass/suspension) and the passenger climate, fragrance, favorites, seats, music and hourly weather cards. `work/h97a-passenger-20261205/audit-page-two.png` and `audit-passenger.png` under the parent Voyah archive record the additional device review. No further instance of the persistent opaque-layer defect was found. Automated native-canvas renders cover both themes and selected animation states; they do not substitute for every intermediate frame on the OEM GPU. No vehicle-control commands were issued for this visual audit.
+
+Validation: the broad render run selected 58 tests: 54 passed, one skipped, three failed during asynchronous artwork preparation (two waiting for `air_bg_operation.png`, one waiting for fragrance `artReady`). Each of those three was then rerun individually in a fresh Gradle test invocation and passed, including the moving airflow/fragrance sequence in both themes. The combined-suite preparation instability remains distinct from production GPU rendering; no production workaround was added for it. Logs: parent archive `work/h97a-passenger-20261205/whole-launcher-render-tests.log` and `Passenger{ClimateRender,FragranceRender,CardAnimation}Test-isolated.log`.
+
+### H97A fragrance transition follow-up
+
+The owner subsequently reproduced corruption during fragrance power transitions, clearing at the endpoint. The earlier settled-state audit did not cover this OEM GPU failure: fragrance applies a temporary saturation `saveLayer` plus alpha layers during transitions. On Android 9 H97A only, `PassengerFragranceView` now uses `LAYER_TYPE_SOFTWARE`, containing those compositing operations inside the small card. Existing assets, geometry and animation timing remain unchanged; Android 11 X/C and the surrounding launcher keep their existing rendering path. This adds CPU rasterization during fragrance animation and must be checked for visual smoothness on the physical passenger display.
+
+### H97A music-control transition follow-up
+
+Owner reported playback-control corruption after the fragrance fix. Settled passenger icons remain intact in `music-controls-passenger.png`, but playback/cover transitions still use temporary alpha compositing. Extend the Android 9 H97A software-raster path to `PassengerMusicView` and the central `LauncherDashboard`; the latter is separate from the live map surface, which stays hardware rendered. This preserves existing press/crossfade behavior and leaves Android 11 X/C unchanged. Central dashboard rasterization includes its clock/weather children and costs more CPU during animation; verify responsiveness on hardware. Do not equate static captures with proof of every transitional frame.
+
+Central playback icon edge distortion is a separate issue from GPU alpha corruption: the 40x40 PNGs are drawn into 36x36 destinations (and scaled further during press animation), but the dashboard Paint only enabled ANTI_ALIAS_FLAG, which does not filter bitmap resampling. Enable FILTER_BITMAP_FLAG on the dashboard artwork Paint. Passenger music and static artwork already enable it. Keep the approved assets and control geometry unchanged.
+
+### Rounded icon edges and energy-car source audit
+
+The owner identified static edge artifacts separately from transient layer corruption. `PassengerFavoritesView` and `PassengerAppPickerView` used hard `clipPath` masks around normalized icons. They now use a filtered BitmapShader with antialiased `drawRoundRect` at the final destination. Catalog icons explicitly enable bitmap filtering; the rounded own-app normalization also uses an antialiased shader mask. No full-screen software fallback was added for this issue.
+
+Audited every `drawBitmap`/BitmapShader site in the launcher: dashboard, vehicle dashboard, weather stack, passenger climate/fragrance/music/seats/weather, and static artwork. The remaining bitmap Paints already have FILTER_BITMAP_FLAG. Text-only Paints are intentionally unchanged.
+
+Rebuilt the energy car exports from the original 1860x845 source in Git at `b68c638^:voyah-iran/app/src/main/assets/launcher/ccc/energy_car.png`, preserving the 465x211 packaged dimensions. Resampled with macOS sips; the light export retains the existing 1.08 RGB gain/+3 bias through offline CoreImage. Reproduction inputs/script are in parent archive `work/h97a-passenger-20261205/energy-{original,resampled}.png` and `energy-light.swift`. The two packaged files increase by approximately 27 KB combined. Layout/crop stays unchanged.
+
+Release build and LauncherAppIconTest, PassengerFavoritesRenderTest, LauncherVehicleDashboardTest passed. Installed on the connected H97A for physical edge-quality comparison. Recovery-command diagnosis remains open; a separate observed OEM CAN dispatch did not change feedback, and comparison with the factory UI is pending.
+
+### Follow-up: volume fill and map placeholder edges
+
+The passenger music volume fill also used rounded clipPath. It now draws an antialiased rounded rectangle, clipped only at the moving vertical progress boundary. Geometry, volume mapping, commands, and animation remain unchanged. The central map placeholder now uses a filtered center-crop bitmap shader with antialiased roundRect, rather than a hard rounded clip. This affects missing/loading artwork only; the embedded navigation surface is unchanged.
+
+Validation: signed release build and 18 Dashboard/Music tests passed. Added missing/loading map renders for both themes, with original resources explicitly loaded in the render fixture. Installed successfully on the connected H97A. Physical passenger screenshot captured; transient map startup defect has not been independently reproduced on device. Evidence: ../work/h97a-passenger-20261205/volume-map-build.log and volume-after.png; render outputs in app/build/reports/launcher/map-*.png.
+
+### H97A cluster turn-by-turn probe
+
+Connected Android 9 H97A does not register qg.cluster.service; therefore the existing com.qinggan.cluster.IInstrumentClusterManagerService route cannot work here. The installed VehicleSetting SDK instead exposes com.qinggan.canbus.ICanBusService.updateNaviInfo(com.qinggan.canbus.NaviInfo) via qg.canbus. Live CanBusService forwards it to DongfengCanBusComponentImpl -> InstrumentInteractionComponent -> Processor.handleTBTInfoMsg.
+
+A temporary app_process probe uses the installed SDK reflectively (no guessed Binder transaction), sends GUIDING / turnRoadName=hemmat / nextDistance=30 / tbtIconId=7 for 60 seconds, and sends MAN_STOP in finally. No vehicle actuation or persistent installation changes. Factory log confirms payload contains 30mhemmat and icon 07: 0a 10 00 00 13 68 01 00 07 00 00 02 01 06 00 33 30 6d 68 65 6d 6d 61 74 00 0d. Physical display/direction confirmation pending. Evidence and probe source: ../work/h97a-passenger-20261205/navi-probe/.
+
+#### Confirmed ownership conflict and application integration
+
+The owner observed alternating hemmat/Current Road. Factory log proves ROAM/Current Road overwrote each probe frame about 300 ms later. A bounded Binder trace (all trace controls restored to their original disabled state) identified SystemPolicy thread 2598 calling CanBus transaction 0x33. Its InfoSyncSource receives TurnByTurnInfo callbacks from SystemService and forwards the stock navigation data. Stopping only com.pateonavi.naviapp eliminated the competing updates; the owner confirmed stable road, distance and left arrow. The stock navigator was restored after the isolated test. The owner explicitly approved closing this unusable-in-Iran navigator for this feature.
+
+OemClusterNavigation now selects qg.canbus/com.qinggan.canbus.NaviInfo only for Android 9 H97A. Android 11 X/C retain qg.cluster.service and their existing SDK. During an active H97A guidance lease, the bridge checks stock navigation processes at most once per second and force-stops only com.pateonavi.naviapp if necessary. SystemPolicy and CanBusService remain running; no SELinux change or persistent package disable. On missing distance H97A uses the existing truthful text fallback, without attempting the unavailable cluster formatter. Existing VIP gating and 3.5-second source lease/clear remain in place.
+
+Signed release and related frame/distance/maneuver/bridge-policy tests passed. Installed both application and bridge APK, restarted our bridge only, and sent the same bounded sample through its authenticated command route. Factory route=canbus logs confirm dispatch; owner again confirmed stable correct physical display. Evidence: navi-probe/binder-sender.txt, app-route-logcat.txt, build.log, BridgeNaviProbe.java. Real Neshan route extraction was not exercised in this synthetic test.
+
+
+### H97A Neshan feature audit (2026-12-05)
+Saved auto-driving, voice navigation and textual cluster guidance settings were enabled. Android 9 lacks the SDK30 windowsOnAllDisplays API; this firmware backports AccessibilityService.getWindows(int). NeshanDrivingService now queries center/passenger/current embedded-map displays through that API and registers relevantDisplay=-1 for OEM accessibility events. Reflection failure is contained and saved preferences/VIP policy remain intact. Bitmap cluster map is masked off on H97A; textual guidance remains enabled.
+
+Hook-dependent features are not operational yet: OEM su invoked by the shell-domain bridge remains u:r:shell:s0, and a direct Frida attach to the actual Neshan PID fails ptrace seize under enforcing SELinux. Removing the SDK/context guard alone does not solve this. No global permissive mode or SELinux policy modification was applied. Do not report ad removal/direct hooks as working. Build/test evidence: ../work/h97a-passenger-20261205/neshan-access-build.log; injection evidence: neshan-inject-denial.txt.
+
+
+### H97A map card fullscreen rollback (2026-12-05)
+Reproduced the exact bridge error: resizeTask not allowed on the Neshan fullscreen TaskRecord. Live ActivityManagerService.resizeTask rejects WindowConfiguration.canResizeTask=false, after moveStackToDisplay already succeeded. Our catch rolled the successful transfer back into the preview.
+LauncherMapBridge now keeps Android 11 behavior and, on Android 9 H97A only, lets fullscreen display layout own sizing, verifies destination bounds and focuses the stack without the forbidden resizeTask call. Existing task/package/preview ownership checks and rollback remain. Release build and map transfer/anchor/release tests passed. Installed app and bridge. Authenticated same-path transfer returned Map stack moved to display 0; subsequent status MAP_DISPLAY=0 MAP_VISIBLE=1 MAP_FITTED=1 and screenshot map-fullscreen-fixed.png confirmed visible fullscreen Neshan. Physical card-tap roundtrip remains for owner confirmation (ADB input on this dual-display firmware does not reliably target display0).
+Evidence under ../work/h97a-passenger-20261205/: map-fullscreen-build.log and map-fullscreen-fixed.png.
+
+
+### H97A fullscreen right-edge clipping (2026-12-05)
+Owner confirmed fullscreen transfer but saw a black right column. Window/frame and app buffers were correctly 1775x670 at (145,50); SurfaceFlinger showed inherited virtual-display container surfaces only 1742x1742. Live DisplayContent constructor sets mSurfaceSize=2*max(baseWidth,baseHeight); WindowContainer.onDisplayChanged does not resize those surfaces. Original preview 871x654 therefore clips the physical 1920-wide output after reparenting, despite MAP_FITTED=1.
+LauncherEmbeddedMapSurface now gives H97A SDK28 previews sufficient initial extent for both physical displays, scaling virtual pixels and density together. On this car: 960x721 at176dpi instead of871x654 at160dpi, with unchanged card geometry/aspect and approximately21% more render pixels. Other firmware retains original sizing. Rebuilt/installed and restarted only Neshan to recreate the old containers. Same bridge card-to-center transfer succeeded; screenshot map-right-edge-fixed.png shows content through the right edge with no black column. No framework patch/reboot or global display change.

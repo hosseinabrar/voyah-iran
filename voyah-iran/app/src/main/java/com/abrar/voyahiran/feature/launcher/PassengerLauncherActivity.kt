@@ -249,8 +249,10 @@ class PassengerLauncherActivity : ComponentActivity() {
         lifecycleScope.launch {
             try {
                 val component=entry.component
-                if(component!=null) {
-                    val launch={startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED),ActivityOptions.makeBasic().apply {launchDisplayId=1}.toBundle())}
+                if(H97aLauncherCatalog.openService(this@PassengerLauncherActivity,entry,1)) {
+                    // OEM CameraService handles its own UI.
+                } else if(component!=null) {
+                    val launch={startActivity(Intent(entry.launchAction ?: Intent.ACTION_MAIN).apply {if(entry.launchAction==null)addCategory(Intent.CATEGORY_LAUNCHER)}.setComponent(component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED),ActivityOptions.makeBasic().apply {launchDisplayId=1}.toBundle())}
                     if(!LauncherMapPreview.openHostedMapOnPassenger(this@PassengerLauncherActivity,component.packageName,launch))launch()
                 } else {
                     val nonce=java.util.UUID.randomUUID().toString().replace("-","")

@@ -272,7 +272,7 @@ public sealed class InstallEngine(IAdbClient adb, PayloadBundle bundle, SessionL
                 await Command(90, "push", bundle.File(local), prefix + suffix);
                 await VerifyHash(prefix + suffix, bundle.Manifest.Files[local]);
             }
-            var bridge = await Root(120, "/system/bin/sh", prefix + ".sh", prefix, bundle.Manifest.Files["app.apk"], "defer-provision");
+            var bridge = await Root(360, "/system/bin/sh", prefix + ".sh", prefix, bundle.Manifest.Files["app.apk"], "defer-provision");
             if (!bridge.Contains("VOYAH_BRIDGE_INSTALLED", StringComparison.Ordinal)) throw new IOException("نصب واسط تأیید نشد.");
             Done();
             Begin(InstallPhase.Framework);

@@ -382,7 +382,7 @@ open class LauncherAppsActivity : ComponentActivity() {
         }
     }
     private fun showActions(entry:LauncherAppsEntry,anchor:View) {
-        if(!editing || actionBusy || !allowed() || entry.component==null || entry.component.packageName==packageName)return
+        if(!editing || actionBusy || !allowed() || !entry.id.contains("/") || entry.component==null || entry.component.packageName==packageName)return
         actions?.dismiss()
         actions=LauncherAppActions(content,light).also { ui ->
             ui.menu(anchor,{performAppAction(entry,false)},{ui.confirm(entry.label) {performAppAction(entry,true)}},{
@@ -427,11 +427,13 @@ open class LauncherAppsActivity : ComponentActivity() {
         opening=true
         lifecycleScope.launch {
             try {
-                if(entry.component==null)request("open",entry.id)
+                if(H97aLauncherCatalog.openService(this@LauncherAppsActivity,entry,launcherDisplayId)) {
+                    // OEM CameraService owns Camera/DVR mode and destination display.
+                } else if(entry.component==null)request("open",entry.id)
                 else if(launcherDisplayId==0 && LauncherMapPreview.openHostedMap(entry.component.packageName)) {
                     // The retained HOME preview owns masking, task transfer and return-to-card state.
                 } else {
-                    val intent=Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(entry.component)
+                    val intent=Intent(entry.launchAction ?: Intent.ACTION_MAIN).apply {if(entry.launchAction==null)addCategory(Intent.CATEGORY_LAUNCHER)}.setComponent(entry.component)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
                     if(entry.component.packageName==packageName)intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                     val launch={startActivity(intent,ActivityOptions.makeBasic().apply {launchDisplayId=launcherDisplayId}.toBundle())}
