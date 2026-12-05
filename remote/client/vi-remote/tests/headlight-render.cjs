@@ -1,0 +1,16 @@
+const {chromium}=require('playwright');const assert=require('assert');const fs=require('fs'),path=require('path');const output=process.env.VI_RENDER_DIR||path.resolve(__dirname,'../../../../../work/remote-home-actions-20261123');fs.mkdirSync(output,{recursive:true});
+(async()=>{const b=await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});const p=await b.newPage({viewport:{width:393,height:852},deviceScaleFactor:3,serviceWorkers:'block'});let errors=[];p.on('pageerror',e=>errors.push(e.message));
+await p.route('**/app.js',async r=>{const response=await r.fetch();let body=await response.text();body=body.replace('isConnected:()=>socket.ws?.readyState===1,send:m=>exchange(paired,paired.key,m)','isConnected:()=>true,send:m=>window.mockSend(m)');body+=`\nwindow.sent=[];window.mockSend=async m=>{window.sent.push(m);return {status:'accepted',control:{job:{id:'mock-job',command:m.command||'10:0',updatedAt:Date.now(),status:m.action==='start'?'running':'confirmed'}}}};
+window.pollHome=()=>homeShortcuts.refresh();
+window.renderConcept=(power='sleep',age=0)=>{const now=Date.now()-age;const values={locked:true,power,battery:76,fuel:100,batteryRange:167,fuelRange:586,cabin:23,outside:18,lights:true,trunk:false,hood:false,sunroof:'closed',windowFL:'closed',windowFR:'closed',windowRL:'closed',windowRR:'closed'};for(const s of ['FL','FR','RL','RR']){values['tire'+s+'Psi']=38;values['tire'+s+'C']=15;}values.homeAvailability={observedAt:now,commands:Object.fromEntries(['5:1','1:2','10:0','10:1','11:1','11:0','8:2','8:0','9:2','9:0','56:0'].map(id=>[id,{available:!(power==='on'&&['5:1','1:2','56:0'].includes(id)),reason:'power_mode'}]))};cache={values,observedAt:now,fieldTimes:Object.fromEntries(Object.keys(values).map(k=>[k,now]))};page('vehicle');render();document.getElementById('updated').textContent='آنلاین';document.getElementById('dot').classList.add('online');};`;
+body+='\nwindow.updateHomeMock=patch=>{Object.assign(cache.values,patch);render()};';await r.fulfill({response,body})});await p.goto(process.env.VI_REMOTE_TEST_URL||'http://127.0.0.1:18770');await p.evaluate(()=>window.renderConcept());await p.addStyleTag({content:'body{padding-top:59px}#vehicle{height:calc(var(--app-height) - 59px);padding-bottom:106px}.bottom-tabs{height:96px;padding-bottom:39px}'});await p.evaluate(()=>document.fonts.ready);
+
+await p.evaluate(()=>updateHomeMock({hvacOn:false,hvacDefrost:true}));await p.waitForTimeout(500);assert.equal(await p.locator('.climate-active-label').count(),1);await p.screenshot({path:output+'/climate-indicator.png'});
+
+const geometry=()=>Array.from(document.querySelectorAll('#beams img'),e=>{const r=e.getBoundingClientRect(),c=getComputedStyle(e);return [r.x,r.y,r.width,r.height,c.opacity,c.transform,c.maskImage]});
+const after=await p.evaluate(geometry);
+await p.screenshot({path:output+'/headlights-smooth.png'});
+await p.addStyleTag({content:'#beams img{filter:none!important}'});
+assert.deepEqual(await p.evaluate(geometry),after);
+await p.screenshot({path:output+'/headlights-before.png'});
+assert.deepEqual(errors,[]);console.log('PASS identical beam geometry, opacity, transforms and masks; no browser errors');await b.close()})().catch(e=>{console.error(e);process.exit(1)});

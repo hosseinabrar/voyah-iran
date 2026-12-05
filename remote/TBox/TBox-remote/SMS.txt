@@ -1,0 +1,360 @@
+VI Remote SMS — 2026-11-18
+
+Phone: two tabs, Inbox and New message. Individual incoming messages, newest
+first; full text, delete, sender block/unblock. No conversations or sent folder.
+Blocked modal intentionally has no explanatory paragraph. Shared header and
+bottom navigation remain the exact existing DOM nodes. SMS polling uses the
+existing encrypted WebSocket at 5 seconds; no CAN wake request for this page.
+
+TBox: /data/vi-remote/messages.json (0600, parent 0700), atomic fsync+rename,
+separate from pairing state. Incoming signal subscription remains active without
+a connected phone. Blocked messages are discarded before persistence; blocking
+also removes existing messages from that sender. Delete tombstones deduplicate
+redeliveries. Retention 30 days, checked on every operation and once per minute.
+Up to 1000 incoming messages, 128 blocked senders and 4000 bounded dedup IDs.
+Inbox previews are paginated (20); full text is fetched separately. Outgoing
+body/recipient are not persisted by VI Remote. Existing OEM diagnostic logging
+is outside this store. Phone inbox is memory-only, not IndexedDB/service-worker
+cached. Send succeeds only after the OEM sendSms returns true; this is the OEM
+submission acknowledgement, not an end-recipient delivery receipt. No automatic
+retry after timeout (the modem may have accepted it). Paired device, entitlement,
+15s freshness and persistent replay checks apply to every SMS operation.
+
+OEM interface (verified in C, supplied MPU and live X):
+ unix:path=/tmp/.hirain-dbus
+ gdbus.hcommon.rild /gdbus/hcommon/rild gdbus.hcommon.rild.sms
+ sendSms(ssi)->b ; receiveSms(ssis)
+Runtime introspection must match before the adapter becomes ready. Incoming
+content is UTF-8 with byte length; OEM assembles multipart messages. The OEM API
+exposes events, not inbox/read/delete methods, so persistence and blocking belong
+to VI Remote. Outgoing wire encoding uses nibble+'0', NOT standard hex A-F.
+The native plugin converts UTF-8 to UCS-2BE when sendSmsFormat=2. Limit: 500 BMP
+characters and 1400 UTF-8 bytes; supplementary emoji cannot be represented by
+this OEM UCS-2 path and are rejected before submission.
+
+Preparation: sms-runtime.py supports exact SHA256 profiles only (stock C,
+VT/C 2.2.2vtr1.9, supplied MPU, live X 2.0.7, signal-patched X, SMS-patched X).
+C/MPU already initialize SmsService; X receives the previously audited wrapper
+that initializes Signal+SMS and retains the original Voice init call. A single
+instruction replaces the sendSmsFormat readInt call with mov w0,2, selecting the
+existing Unicode conversion independently of OEM config/cache defaults. Every
+input and resulting output hash is checked. No flash, modem/DSP/MCU replacement,
+carrier/APN edits, or cross-model library substitution. Exact profiles and byte
+offsets are in the helper; unknown firmware is rejected.
+
+Original live binary is backed up under /data/vi-remote/sms-runtime/before-HASH.
+Patched copy is bind-mounted; original OEM file stays unchanged underneath.
+Factory supervisor restarts only rild/hrild, not ql_rild. Startup verifies running
+/proc/PID/exe hash plus interface availability. Failure rolls back a new overlay.
+Systemd vi-remote-sms.service orders initialization before vi-remote-agent.
+Existing antenna scripts receive minimal restore/reapply hooks with backups
+*.before-vi-sms and updated checksums; owner APN/customizations are retained.
+New antenna packages contain the same hooks. Windows/macOS use the same payload
+and installer source. No OEM binaries were added to Git for this feature.
+
+Disable/uninstall remote:
+ sh /data/vi-remote/bin/uninstall.sh
+Stops services and restores the previous OEM overlay, retaining inbox, blocklist
+and pairing data. A normal reboot also clears runtime bind mounts; disable the
+services first to prevent reapplication. Lifecycle hooks are inert when disabled.
+
+Verification:
+ go test -race ./internal/... ./TBox/TBox-remote/telemetry-agent ./server
+ python3 TBox/TBox-remote/native/test_sms_runtime.py
+ NODE_PATH=<Playwright modules> node client/vi-remote/tests/messages-browser.cjs
+Native patch tests use the private firmware archive under the parent Voyah work
+folder when available. They verify all six input variants, output hashes, unchanged
+sizes, corruption rejection, idempotence and installed antenna backup/upgrade.
+Browser test mocks the encrypted vehicle endpoint; it does not send a real SMS.
+Actual browser screenshots: client/vi-remote/artwork/messages-concepts/implemented/.
+Real C and X modem send/receive, sleep/wake, antenna interaction and eCall
+regression still require vehicle testing; offline tests are not that evidence.
+
+PWA published to remote.voyah-iran.ir on 2026-11-18, file hashes checked via
+HTTPS. Backup: /root/vi-remote-sms-web-backup-20261118-123004. Gateway, server
+credentials, subscription and nginx configuration unchanged. TBox install is
+not performed by web publication; use the updated telemetry installer.
+
+2026-11-20 follow-up audit:
+- SMS initialization is now Wants+After, not Requires: SMS failure cannot stop
+  unrelated remote telemetry. Installer reports the SMS failure and starts agent.
+- Uninstall always attempts SMS overlay restore even if systemctl stop fails;
+  reports failure rather than claiming everything stopped. Failure-path test
+  mocks service failure and verifies restore, disabled marker and retained inbox.
+- Inbox detail responses are discarded if navigation changed meanwhile.
+- Rebuilt shared Linux payload and macOS/Windows installers; checksums verified.
+  This is build coverage, not a Windows runtime or C/X vehicle test.
+
+Live VT/C installation — 2026-11-20
+Connected firmware H97C3630812BP / 2.2.2VTR1.9; physical owner hardware has
+previously received the documented modem-only repair. Do not infer hardware C.
+Factory version XML is under /mnt/hirain_app/usr/etc; tools under its usr/bin.
+Bus is unix:abstract=/tmp/dbus-cwrMdqoyqU, discovered from OEM process environment.
+Discard the obsolete guid suffix: busctl with that inherited GUID returns Access
+Denied even though the same abstract endpoint without GUID works. Go bus adapter
+supports both this transport and X's filesystem socket. No hardcoded C bus name.
+
+No system Python and only 5MB free root userdata were present. Install now carries
+a private Python2.7.16 from the owner's pre-C backup with unmodified CPython2.7.16
+json module + license (source/hash pinned by native/package-python-runtime.py).
+No system libraries/interpreter replaced. Native libvns/libhcore were already
+present and matched the audited archive ABI; native read-only session probe passed.
+Installed rild original hash 5b0465... -> guarded Unicode patch 967f85... verified;
+original retained under sms-runtime/before-HASH; all three systemd units active.
+SMS interface initialization verified live; actual send/receive not tested here.
+
+App files stored in /mnt/hirain_data/vi-remote with a dedicated executable bind
+at /data/vi-remote; factory partition retains noexec elsewhere. Bootstrap and
+storage pointer in /usr/local/lib/vi-remote, units in app units/ copied to /run.
+Readonly root startup uses the existing factory serial-autologin .profile hook;
+original profile backed up both on device and parent work/remote-install-vtc-20261120.
+Bootstrap invocation tested; cold reboot persistence still awaits vehicle test.
+At final check: remote entitlement true, one paired phone, authenticated requests
+arriving, fresh CAN data with37 decoded fields. No vehicle actuation commands sent.
+Shared installer/host builds cover macOS ARM64/AMD64 and Windows AMD64; live install
+was macOS ARM64 only. Updated source not yet committed in this installation turn.
+
+Live send + Persian receive debugging — 2026-11-20
+- Owner confirmed incoming SMS and, after the following fix, outgoing delivery
+  to their phone. Real delivery was confirmed, not just the UI acknowledgement.
+- VT/C send returned false in ~4ms, before PhonePluginImpl::sendSMS. Read-only
+  inspection found SignalManage initialized=1, CS=1, PS=1, networkType=0.
+  getCsRegisterState rejects networkType0 despite registration. At the SMS-only
+  callsite0x379d4, BL getCsRegisterState becomes BL getPsRegisterState, which
+  refreshes OEM registration and requires home/roaming PS service. No forced
+  success, no edits to voice/eCall checks, no modem/radio/network-mode changes.
+  VT Unicode hash967f85... becomes4c76fddfdb29cf061653921bb4a0ccc985ee6a041164c159b23dc10f8a864fd6.
+  Original/current overlay backups retained. Existing exact profiles unchanged.
+  Lazy detach is required to unmount our verified executable bind while rild
+  holds its old executable; supervisor restart then loads the restored file.
+- Persian test arrived in OEM receive callback as UCS2 222a2233222a0020222822a9,
+  whereas the SDK raw PDU contained062a0633062a0020062806a9. OEM UTF conversion
+  separately tested correctly. Corruption is upstream in modem decoded-text,
+  not PWA font/storage; do not repair arbitrary mathematical symbols heuristically.
+- sms-pdu.py uses receive-only ql_ms_sms_init + ql_ms_sms_set_pdu_recv_cb(1,cb).
+  Exact libql_sdk hash5896d6f51b0f92246b36887313e5c955c76abf473525c193d3fdf132c40ef519
+  gates ABI: callback(int, struct{int,int length,byte[256]}*). No sending/deleting
+  or AT settings. Decode original SMS-DELIVER PDU, GSM7/default+extension and
+  UTF16BE; validate bounds, timestamps, DCS and UDH; bounded multipart assembly.
+  Agent stores only decoded incoming messages using existing retention/blocking;
+  it suppresses duplicate OEM decoded-text events once raw subscription is ready.
+  Unrecognized SDK retains prior OEM D-Bus path; do not claim other SDKs tested.
+- Private captures/backups/scripts: parent work/remote-sms-live-20261120.
+  No real sender/content/PDU stored in Git. GDB trace detached; no runtime
+  debugger/breakpoints left. Production decode tests use synthetic data.
+Final live result: owner sent a new Persian message after raw-PDU deployment and
+confirmed correct display in VI Remote. Earlier corrupted stored messages were
+not heuristically rewritten. Outgoing delivery and new Persian incoming display
+are both now owner-confirmed on this VT/C device. X live regression pending.
+
+2026-11-21 — authorized SMS wake window (SOURCE ONLY).
+Headunit RemotePage shows two editable wake numbers beneath each paired phone.
+Local wake-numbers action validates max2 and saves in that Device's state.json
+record; existing max3 pairing limit bounds total to6. Deleting a phone deletes
+its numbers. Remote subscription is inherited; expired access preserves settings
+but does not wake. Numbers never enter invitations/public gateway payloads.
+
+Canonical full-number matching accepts Persian/Arabic/ASCII digits, separators,
+Iranian09, +989, 00989 and bare989 forms. International +/00 numbers accepted;
+short codes, alphabetic senders, partial/suffix matches rejected. Current Iran
+validation is mobile-only (+989 plus9digits), matching owner examples.
+
+Store.Intercept is installed before either raw-PDU or OEM D-Bus receiver starts.
+Exact normalized phrase «وویا بیدار شو» from an authorized sender is consumed
+before inbox persistence/blocklist. Ordinary or unauthorized messages retain
+normal SMS handling. No body/sender is logged or stored as an inbox message;
+bounded in-memory hashes suppress modem redelivery (same sender/stamp/body).
+A new authorized SMS restarts180seconds. Blank-stamp dedup lasts5seconds only.
+This controls VI Remote storage, not undocumented OEM/modem diagnostic storage.
+
+SMS wake has an independent monotonic deadline and bounded CPU0/MCU1/vehicle2
+apply_wakelock renewal every10seconds (5second worker, OEM unique lease names).
+It runs without any phone/socket requests; leases max30seconds and clipped to
+remaining SMS window, accounting for sequential OEM calls. No ignition/actuator
+command is implied by wake. Existing authenticated active-app wake remains
+independent and may continue after SMS countdown reaches0. Number removal or
+subscription expiry stops further renewal; issued leases expire naturally.
+Window/dedup memory intentionally is not replayed across agent restart; wake
+leases themselves remain bounded. Initial modem delivery/deep-sleep wake still
+depends on factory hardware reception, as in the owner's successful SMS test.
+
+Every authenticated response reports wakeRemainingMs, across all tabs. PWA
+uses monotonic elapsed time, subtracts request latency conservatively, ignores
+older replies and shows m:ss beside the shared online label only while online.
+Neither tab changes nor polling extend the180second SMS deadline. A reply/count
+is not proof of fresh CAN: existing fresh-CAN snapshot and command guards remain.
+
+Added test sources for format equivalence, limit/dedup, authorized interception,
+no inbox persistence, repeated/new messages, expiry and unpairing. Per owner's
+standing instruction, no build/test execution/install/deployment this stage.
+Shared Go agent/collector installer paths cover C/X and Mac/Windows; no new OEM
+binary patch or key write. Pending car validation: sleep180s live CAN+commands,
+repeat SMS, unknown sender, deletion/revocation, all tab countdowns and X receive.
+
+2026-11-22 — owner authorized commit, server publication and installation preparation.
+Built ARM64 agent/collector and macOS ARM64/x64 + Windows x64 installers using
+remote/build-telemetry.py; all payload SHA256SUMS verified. Android headunit
+:app:assembleDebug succeeded; APK at voyah-iran/app/build/outputs/apk/debug/app-debug.apk.
+PWA deployed and every asset verified through HTTPS. Backup on server:
+/root/vi-remote-sms-web-backup-20261122-082238. Gateway/subscription config unchanged.
+Both updated headunit app (number entry) and TBox payload (SMS wake) are needed.
+No vehicle installation, actuation or physical/deep-sleep test performed.
+
+2026-11-22 sleep failure investigation: owner reports SMS wake ~30s and stale-command failure. Live current CAN was fresh, not sleep evidence. Journal unavailable. Added bounded private agent.log + agent.log.1 (512KiB each), SMS acceptance/window/CAN ages and OEM wake reply logging; command failures report missing signal ages. Rebuilt and installed diagnostic payload; pairing retained. No speculative wake-mode change or actuation. Owner will test offline after shutdown and reconnect for log retrieval. Temporary runtime log override removed. Deep-sleep root cause still unconfirmed.
+
+2026-11-26 UI polish: messages title uses shared header top padding and27px/1.5 heading like security. Blocked-senders control flows beside title to avoid overlapping tabs. Inbox list uses shared card-stack-gap5px, including first row below tabs. Verified browser render393x852 with sample messages in owner phone frame; no native build.
+
+2026-11-26: blocked sender artwork shifted down5 CSSpx without moving hitbox. Vehicle tab now uses white vector tab-vehicle.svg inspired by owner front-view Voyah reference; active tint remains blue. Browser393x852 render in supplied phone frame, sample SMS.
+
+2026-11-26 vehicle tab: owner selected solid option3, approved wider proportions. Applied approved SVG; normalized viewBox to58x58 so58-unit artwork width matches climate alpha width256/256 in shared28px tab image frame. Browser render in phone mockup verified.
+
+2026-11-26 — Offline SMS recovery drawer and location reply (source only).
+PWA offline-sms.js/css: after10s without vehicle contact, paired users get a
+bottom sheet below the tab bar stacking level, with tabs still accessible.
+First entry validates Iranian mobile09/989/00989 forms and normalizes Persian/
+Arabic digits; number is saved in IndexedDB under tbox-phone:<vehicle>, never
+sent to gateway. Dismissal persists until tab change or an online/offline cycle.
+Online replies hide the sheet. Edit/cancel retains the previously saved number.
+Only user-tapped SMS anchors launch the OS composer; no automatic SMS send.
+Bodies are exactly «وویا بیدار شو» and «لوکیشن». Android uses ?body=; iOS uses
+&body= (including iPad desktop UA). This body convention needs physical iOS/PWA
+and Android verification; Apple's archived SMS URL reference documents recipient
+only and does not promise body-prefill. No native composer receipt is fabricated.
+References: https://developer.apple.com/library/archive/featuredarticles/iPhoneURLScheme_Reference/SMSLinks/SMSLinks.html
+https://developer.android.com/guide/components/intents-common#Messaging
+
+TBox sms_location.go extends the existing pre-persistence receiveWakeSMS hook:
+exact location phrase, canonical full-number pairing allowlist, entitlement and
+bounded SMS dedup all apply before starting the existing180s OEM wake window.
+Control SMS is not stored. A bounded worker (one per sender, at most6) waits up
+to90s for a GPS fix timestamp AFTER reception, at most15s old, through the
+existing security.runLocation NMEA/shared-memory OEM readers. Never re-label a
+cached coordinate as fresh. On success send coordinates as a clickable map URL;
+on no fresh fix send a Persian failure SMS. Recheck original owner/number and
+entitlement before replying. Send once through the existing Unicode rild bus
+adapter, max15s context; unknown modem result is not retried. No internet or
+headunit operation is used; unpairing suppresses reply. No persistent outbox.
+New Go source is compiled by existing shared agent build, no payload module or
+platform-specific installer added. Existing artifact binaries NOT rebuilt.
+
+Verification: focused Go -race wake/location tests passed (authorization,
+Persian sender equivalence, no stale GPS, fresh reply to sender, duplicate SMS,
+unpairing). Browser393x852 checks passed for input normalization/validation,
+number persistence, cancel semantics, SMS body URLs, offline close/tab reopen,
+reconnect hiding, and sheet/tab alignment. Renders in parent
+work/offline-sms-20261126, owner iPhone frame on white. Physical SMS composer,
+180s sleep wake and GPS response without mobile data remain vehicle tests.
+No deployment/install/commit in this change.
+
+Offline drawer visual refinement: connection explanation is a single unbroken
+line (responsive12px at393px); connection heading reuses the exact red warning
+triangle path,25px geometry,2px stroke and optical offset of power confirmation.
+Number entry/edit titles remain without a warning triangle. No behavior changes.
+
+2026-11-26 publication: owner requested PWA deployment only. Published app.js,
+index.html, offline-sms.js/css, precache.js and sw.js; all six verified over HTTPS.
+Server backup: /root/vi-remote-sms-web-backup-20261126-134748.
+Gateway and credential/nginx configuration unchanged. TBox location-reply source
+is NOT built/installed by this web deployment; it needs a subsequent TBox update.
+
+Inbox pagination2026-11-27: web UI pages now contain50 message previews. Native
+transport remains20 per response (no TBox update needed): client fills a UI page
+using bounded cursor requests and uses the50th message ID as the next page anchor.
+Previous-page anchors retained in memory. Paging commits only after a successful
+fetch; errors retain current messages and use global feedback. Missing/expired
+page anchors recover toward previous pages. Refresh preserves scroll position;
+page navigation resets to top. Inbox scrolls inside available frame with controls
+at its end; message panel is excluded from viewport auto-scaling, preserving card
+size and the fixed app header/navigation. Tested120 messages as50/50/20, previous/
+next boundaries, refresh scroll retention, network failure and empty inbox recovery
+with tests/messages-pagination-browser.cjs. No deploy or commit.
+
+2026-11-28 — Original-X Persian incoming repair:
+Installed libql_sdk.so hash97fddda596bbd9ea7108d48e028059fc45c33bf53305e33b46b340d8adb2cf4e
+was absent from raw-PDU allowlist, so agent fell back to OEM decoded-text path.
+Audited this exact SDK: ql_ms_sms_init0x1e264 registers indication callback0x1dea0;
+0x403 indication branch validates0x10c input, builds0x108 callback struct with
+kind/length at0/4, bytes at8 (max255 copied), dispatches (SIM,ptr) at0x1e16c.
+ql_ms_sms_set_pdu_recv_cb0x1ef34 uses per-SIM callback table; same ABI as C.
+Added exact X hash, preserving C and rejecting unknown SDKs. No radio config,
+rild restart, sending, deletion or firmware patch required. Existing X hrild
+hashf4ce52... confirms previous Unicode-send patch remains installed.
+Updated helper installed live; agent retry started persistent sms-pdu.py process.
+Owner sent a new Persian greeting; stored inbox contains exact Unicode سلام.
+Actual phone rendering not independently observed. Older corrupted messages left
+unchanged (no heuristic repair). Five synthetic PDU decoding tests pass; payload
+checksum updated. No web/agent rebuild or release needed. No commit performed.
+Private audited SDK at parent work/tbox-virgin-x207-20261128/libql_sdk.so.
+
+2026-11-30 — Original-X SMS/active-app wake regression (offline correction).
+Git 6757f23 changed the shared wake lease from [0,1,2] to [0,1,3] for C,
+including Original-X unintentionally. Original-X probes in parent
+work/tbox-virgin-x207-20261128/read-can-status.py and mpu-auth-window-test.py
+use bounded MCU1/VEHICLE_ONCE2; mpu-challenge-private.log records vehicle_once.
+This is a source regression/evidence-backed restoration, not proof that type3
+is unsupported by every X firmware or that SMS delivery is working on the tester.
+Agent now asks vns-control --wake-profile, using the existing exact OEM XML
+hash profile resolver WITHOUT fresh CAN, VNS open, or a vehicle command.
+Original-X selects2; C/VT-C/Official-C-2.2.2 retain3. Russian-X retains its
+previous3 behavior (no new live claim). Only successful profile resolution is
+cached; unknown profiles keep CPU0/MCU1 finite leases but skip vehicle guessing
+and retry resolution on subsequent renewals. Both SMS and active-page leases
+share this resolver. SMS authorization,180s window,30s max lease,10s renewals,
+unique names and command/ignition behavior are unchanged. Resolver time counts
+against lease deadline. Logs include profile/kind and OEM acceptance/rejection.
+Validation: Go agent suite and Python profile/no-native-open/unknown-profile
+checks pass. No attached-car sleep/SMS/network test performed. Tester must
+install the updated TBox package; a web-only update cannot apply this fix.
+
+2026-11-30 owner clarification: ALL X profiles use vehicle wake kind2,
+including Russian-X; all C profiles retain3. Supersedes the Russian-X3
+exception above. Profile test now asserts both X variants2 and all C variants3.
+No live sleep/wake validation implied. Tester ZIP rebuilt with this correction.
+
+2026-12-01 — relay access requires an owner-bound SMS window
+This supersedes always-connected relay/active-page network behavior above.
+- Production startup enables smsSessionGuard. Without a grant, no relay dial.
+- Exact normalized "وویا بیدار شو" from a currently authorized wake number
+  opens one monotonic 180-second window for its paired device ID only.
+- A fresh valid SMS starts/restarts only its own device window. Up to three
+  devices may have concurrent independent grants. Duplicate delivery,
+  page polling, car power state and socket reconnect do not extend it.
+- Every ordinary envelope is gated before decryption/execution, and replies are
+  checked again after execution. Wrong device receives no payload or reply.
+- Socket lifetime is deadline-bounded, including quiet sockets; revocation is
+  checked while connected. Reconnects use the remaining grant, not a new window.
+- The sole non-SMS relay exception is an active locally-created QR invitation.
+  Invitation validity is 60 seconds. Only the matching pairing handshake is
+  accepted; a paired device cannot use this exception for data/commands. Consuming
+  or cancelling the invitation closes this exception. No implicit post-pair grant.
+- Offline "لوکیشن" keeps its separate SMS/GPS wake lease and sends an SMS reply;
+  it never opens or changes the WebSocket grant.
+- Duplicate wake numbers across active devices fail closed instead of selecting
+  an arbitrary owner. Revoked/expired devices cannot start or retain a window.
+- The local authenticated headunit channel is unchanged. Scheduled vehicle actions
+  remain local. OEM modem/CPU wake on reception is distinct from our relay access;
+  this change does not claim to suppress factory hardware SMS wake interrupts.
+Verification: agent/internal/server race tests, socket expiry without incoming
+traffic, owner separation across request kinds, no boot/random-SMS relay dial,
+QR-only pairing exception and offline-location separation.
+
+2026-12-01 — Independent device windows (owner clarification)
+A second phone's SMS never replaces or extends the first phone's grant. Each
+phone requires its own SMS. Relay/wake uses the latest valid grant deadline;
+request/reply checks use only the requesting phone's deadline. Example: phone1
+at minute0, phone2 at minute2: both allowed until3, only phone2 until5.
+Revocation/expiry prunes only that device; QR exception remains60seconds.
+
+2026-12-02 — Post-pair wake rejection investigation
+Live 1.0.10 log recorded recognized/authorized wake SMS rejected by remoteAllowed
+at 21:45:04 and 21:45:53 device local time, using an overly generic entitlement
+message. Found roster-change logic revoking notice approval even with fresh
+non-READY state, where the headunit cannot display/acknowledge a READY notice.
+Preserve existing approval for roster edits with fresh on/sleep telemetry only;
+READY, unknown/stale telemetry and an already-pending receipt stay fail-closed.
+Split rejection logs into integrity, subscription, headunit_presence, owner_notice
+without identifiers/secrets. Agent regression suite passes including post-pair
+non-READY access, new READY revocation, and pending-receipt preservation.
+Signed/protected 1.0.11 code12 installed through headunit bridge; I199 100 and
+complete I299 verified. Existing pairing preserved. Awaiting owner's fresh wake
+SMS to distinguish any remaining presence/subscription failure from notice gate.

@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const {pairingPlatform:platform}=await import('data:text/javascript;base64,'+Buffer.from(await readFile(new URL('../pairing-platform.js',import.meta.url))).toString('base64'));
+assert.equal(platform({userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)'}),'iOS');
+assert.equal(platform({platform:'MacIntel',maxTouchPoints:5}),'iOS');
+assert.equal(platform({userAgent:'Mozilla/5.0 (Linux; Android 10; K)'}),'Android');
+assert.equal(platform({userAgentData:{platform:'Android'}}),'Android');
+assert.equal(platform({platform:'Win32'}),'Windows');
+assert.equal(platform({platform:'MacIntel',maxTouchPoints:0}),'macOS');
+assert.equal(platform({}),'');
+console.log('PASS pairing platform');

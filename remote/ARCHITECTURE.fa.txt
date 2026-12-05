@@ -1,0 +1,897 @@
+سیاست نصب مشتری — لازم‌الاجرا از ۲۰۲۶-۱۲-۰۵
+از این تاریخ نصب روی خودروهای مشتری آغاز شده و سازگاری با نسخه‌های قبلی الزامی است.
+مجوز قبلی شکستن سازگاری پیش از عرضه لغو شده است. تغییرات تی‌باکس، هدیونیت،
+وب‌اپ و سرور باید نسخه‌های نصب‌شده و آپدیت مرحله‌ای را در نظر بگیرند؛ داده‌ها،
+جفت‌سازی‌ها و تنظیمات حفظ شوند و مهاجرت و مسیر ارتقا بررسی و تست شود.
+پاک‌کردن، فلش مجدد یا جفت‌سازی مجدد مشتری راه‌حل پیش‌فرض نیست. تغییر ناسازگار
+اجتناب‌ناپذیر نیازمند تأیید صریح مالک پروژه است. آخرین بستهٔ آماده‌شده ۱.۰.۱۹/۲۰
+است؛ نسخهٔ واقعی نصب‌شدهٔ مشتریان باید جداگانه بررسی شود.
+
+مرجع ادامهٔ پروژه VI Remote — اصلاح معماری 2026-11-20
+
+این پروژه ریموت‌کنترل خودرو است، نه کنترل هدیونیت روشن.
+مسیر اجرا: گوشی/PWA -> گیت‌وی رمزگذاری‌شده -> عامل تی‌باکس -> رابط کارخانهٔ تی‌باکس.
+وویا ایران روی هدیونیت مسئول فعال‌سازی اشتراک و جفت‌سازی است؛ نباید وابستگی
+اجرای موقعیت/عکاسی/فرمان‌های ریموت در حالت خاموش باشد. دسترسی CAN پس از wake
+به معنی روشن بودن یا دسترسی به برنامهٔ اندرویدی هدیونیت نیست.
+
+تصمیم‌های مالک که در تاریخچه دوباره مرور شد:
+- ارسال فرمان مستقیم قبلاً روی X و C امتحان شده؛ شکست BCM را نباید به همهٔ
+  فرمان‌ها تعمیم داد. مسیر صحیح libvns / VnsProxy است، نه راه‌اندازی اجباری
+  موتور قدیمی remotecontrol با کتابخانه‌های ناسازگار.
+- کتابخانهٔ نصب‌شده مقدم است. اگر موجود نیست، وابستگی‌های همان mpu.zip مورد
+  تأیید مالک در مسیر خصوصی برنامه نصب شوند؛ ABI باید با هش شناسایی شود.
+- نام بازاری X برای mpu.zip با metadata قدیمی داخل بسته تعارض دارد. بستهٔ
+  مالک را حفظ می‌کنیم؛ این نام را دلیل همسانی ABI با live-X نمی‌گیریم.
+- درخواست‌ها هر 5 ثانیه برای تب فعال، بدون ping مستقل؛ چراغ پس از10ثانیه
+  بی‌خبری قرمز، سوکت پس از20ثانیه سکوت جایگزین، فقط آیتم تغییریافته کراس‌فید.
+- امنیت: موقعیت خودرو از تی‌باکس، نشان، دکمهٔ مسیریابی؛ سه درخواست عکس تک‌مرحله‌ای،
+  بدون گالری. پاپ‌آپ ذخیره/بازگشت. خطا3ثانیه، سیاهی70درصد و متن مصوب.
+- SMS: صندوق/پیام جدید، دریافت یک‌ماهه، حذف/مسدود/رفع، خروجی ذخیره نشود.
+- تست نرم‌افزاری/مرورگر جایگزین تست خودرو نیست. receipt با اثر واقعی فرق دارد.
+- کانسپت مصوب ملاک ظاهر است؛ تغییر معماری نباید طرح مصوب را عوض کند.
+
+شواهد موجود و ترتیب اعتبار:
+1. README-battery.txt: مسیر مستقیم vnsSendCanData برای تنظیمات شارژ0x7e؛
+   این مسیر را با vnsRemoteControl برای درخواست‌های دیگر اشتباه نکنید.
+2. TBox/TBox-remote/diagnostics/live_vns.py: نمونهٔ live-X شامل wake، ساختار
+   std::list/__remote_control_item و ByteArray، vnsRemoteControl و readback.
+3. TBox/TBox-remote/firmware/SOURCE-CORRECTION.txt: اختلاف ABI و منشأ بسته‌ها.
+4. TBox/TBox-remote/protocol/catalog.json: pic_dvr=1:257، pic_roa=1:258،
+   pic_dms=1:260. اینها شناسهٔ لایهٔ فرمان‌اند، نه مقادیر payload دوربین.
+5. XML کارخانه: tbox_dvrTakePicCtrl مقادیر1/2/3 به ترتیب DVR/ROA/DMS؛
+   can0xA8، interval2ms، count3، pipes=false؛ انتظار نتیجه تا55000ms؛
+   ivi_tspUploadSts==2 به معنی نتیجهٔ upload است، خود JPEG نیست.
+6. README.txt قدیمی: صریحاً دریافت فایل عکس پیاده نشده بود. claims آن دربارهٔ
+   prototype و ناسازگاری‌ها تاریخی‌اند، نه توصیف همهٔ مسیرهای فعلی.
+
+اشتباه شناسایی‌شده:
+RemoteSecurityWorker + RemoteCameraBridge و GPS اندروید به‌اشتباه برای صفحهٔ
+امنیت اضافه شدند. نباید به‌عنوان backend مستقل تی‌باکس منتشر شوند.
+SECURITY.txt قبلی شرح همین مسیر اشتباه بود؛ سند تأیید معماری نیست.
+
+آرشیو تحقیق تازه (نسبت به پوشهٔ والد Voyah):
+work/remote-security-tbox-audit-20261120/
+رام‌های مقایسه: work/tbox-russian-x-c-auth-audit/{Original-X,C,Russian-X}/
+پایان هر تغییر: مسیر واقعی، قرارداد/ترتیب OEM، تست انجام‌شده و حلقه‌های اثبات‌نشده
+را در SECURITY.txt ثبت کنید. هیچ مسیر برگشت عکس یا mapping حدسی نسازید.
+
+نقشهٔ مسیرهای کد (همه نسبت به ریشهٔ همین مخزن):
+- remote/client/vi-remote/: برنامهٔ گوشی/PWA، نه اپ هدیونیت.
+- remote/TBox/TBox-remote/telemetry-agent/: سرویس تی‌باکس و سوکت/درخواست‌ها.
+- remote/TBox/TBox-remote/telemetry-payload/: helper بومی و بستهٔ نصب.
+- remote/TBox/TBox-remote/telemetry-installer/ و remote/build-telemetry.py: نصب مشترک.
+- remote/internal/telemetry/: envelope رمزگذاری‌شده؛ remote/server/: گیت‌وی/انتشار.
+- voyah-iran/.../feature/remote/: بخش اندرویدی جفت‌سازی؛ مجری دوربین ریموت نیست.
+- پوشهٔ کاری hs در Documents/Codex پروژهٔ فعلی نیست؛ با workdir صریح این مخزن کار کنید.
+
+شاخص تصمیم‌های رابط (برای جلوگیری از بازطراحی ناخواسته):
+- ماشین پازلی با هندسه/مختصات ثابت؛ قطعه‌های باز نور قرمز، شامل آینه/شیشه و بالهٔ
+  صندوق؛ گلگیر ثابت رنگ نگیرد. منابع مصوب در artwork/approved-puzzle و puzzle.
+- تب‌ها: خودرو، باتری، دیاگ، امنیت، پیام‌ها. امنیت جای دوربین‌هاست.
+- هدر مشترک بدون رفرش؛ نقطه و زمان در هر تب دقیقاً ثابت و هم‌راستا. زیر10ثانیه
+  «آنلاین»، زیر یک ساعت ثانیه/دقیقه پیش، پس از آن ساعت:دقیقه.
+- حالت خودرو خاموش/فعال/آماده؛ فعال قرمز، قفل‌باز همیشه قرمز؛ قفل در آماده سفید،
+  در خاموش سبز. شیشه/سانروف در آماده سفید؛ لاستیک هشدار نارنجی/خطای شدید قرمز.
+- شارژ: جدا، منتظر زمان‌بندی، درحال شارژ، کامل. انتظار زرد و شمارش تا شروع؛
+  شارژ و کامل سبز؛ فقط شارژ فعال چشمک. حد شارژ هنگام شارژ/کامل قفل.
+  چهارخانهٔ باتری فقط خانه‌های پُر؛ یک خانه قرمز، عادی آبی، شارژ سبز روشن.
+- پیام‌ها فقط دریافتی/پیام جدید. متن کامل، حذف، مسدودی/رفع؛ مسدود یعنی حذف
+  بلافاصله پس از رسیدن. نگهداری30روز. ارسال موفق فرم خالی؛ خروجی آرشیو نشود.
+- دیاگ: بررسی روی خودرو هنوز لازم؛ ولتاژ/دما را از صفحهٔ باتری تکرار نکنید.
+- ظاهر مرجع را با توضیح فنی اضافی تغییر ندهید. رندر و تست mock اثبات backend نیست.
+
+مرور تاریخچه در این نوبت: 165 صفحهٔ قدیمی + پیام‌های جدید همین گفت‌وگو، شامل
+تصمیم سه‌برنامه‌ای، mpu.zip، موفقیت فرمان‌های C/X و شکست محدود BCM، اصل استقلال
+تی‌باکس، طراحی/تصحیح‌های امنیت و محدودیت قدیمی تحویل عکس. نه همهٔ تاریخچه بی‌نهایت
+و نه خروجی تست خودرو مرور/تأیید دوباره نشده؛ شواهد تازه در SECURITY.txt ثبت شد.
+وضعیت فعلی: وابستگی غلط اندروید حذف، GPS تی‌باکس در سورس متصل و تست‌شده؛
+مسیر فایل عکس هنوز اثبات و پیاده نشده است. آمادهٔ اعلام تکمیل/کامیت نهایی نیست.
+
+ممیزی تکمیلی همان روز به درخواست مالک:
+- شکست سرویس SMS دیگر عامل اصلی ریموت را متوقف نمی‌کند.
+- حذف برنامه حتی با خطای توقف سرویس، بازگردانی overlay پیامک را اجرا می‌کند.
+- وضعیت نامشخص دوربین کارت قبلی را حفظ نمی‌کند؛ پاسخ دیررس متن پیام پس از
+  تغییر صفحه اعمال نمی‌شود.
+- باینری‌های عامل/جمع‌آورنده، نصب‌کننده‌های مک و ویندوز، گیت‌وی و staging وب
+  از سورس جدید ساخته و checksum هر دو payload بررسی شد.
+- go test -race ./... و go vet ./...، تست‌های patch پیامک، برگشت uninstall و
+  مرورگر SMS/Security پاس شدند. مرورگر همچنان از دادهٔ ساختگی تست استفاده می‌کند.
+- مشکل تحویل فایل عکس هنوز حل نشده؛ بنابراین شرط اعلام تکمیل/کامیت نهایی برقرار نیست.
+
+مرحلهٔ پاک‌سازی تصاویر/کش به درخواست صریح مالک و اجازهٔ کامیت:
+مرجع artwork از مخزن به parent-Voyah/work/remote-artwork-archive-20261120 منتقل شد؛
+ASSETS.txt مسیر آرشیو و سیاست کش را ثبت می‌کند. 17 تصویر runtime بلااستفاده حذف شد.
+کش تمام فایل‌های ثابت با revision محتوایی، بدون کش اطلاعات خصوصی/پاسخ API است.
+این کامیت ثبت وضعیت اصلاح‌شده است؛ به معنی تکمیل مسیر تحویل JPEG یا تست خودرو نیست.
+
+نصب واقعی 2026-11-20 روی رام VT/C:
+فرض‌های اشتباهِ مسیر X، Python نصب‌شده، سوکت فایل‌سیستمی و فضای /data اصلاح شد.
+مرجع دقیق نصب در بخش Live VT/C installation سند SMS.txt است. سه سرویس فعال،
+مجوز true، یک گوشی جفت‌شده و درخواست احرازشدهٔ تازه تأیید شد. تست ارسال پیامک،
+اثر فرمان شارژ و ماندگاری پس از خاموش/روشن هنوز انجام نشده‌اند.
+
+2026-11-20 — تست زندهٔ ریموت روی VT/C:
+فشارهای bcm_tyre{LF,RF,LR,RR}Pressure در دادهٔ خام وجود داشتند ولی نگاشت
+به tire{FL,FR,RL,RR}Psi جا افتاده بود. واحد خام bar با ضریب14.5037738 به PSI
+تبدیل شد. vcu_remainingMileage به batteryRange نگاشت شد؛ مقدار1023 نامعتبر
+است. ic_RemainingMileage نامعتبر و برد دینامیک با برد استاندارد قاطی نشدند.
+پس از نصب collector هر چهار فشار و برد176km در snapshot واقعی تأیید شدند.
+GPS: نبودن پیام NMEA به معنای نبودن fix نیست؛ مسیر getter حافظهٔ مشترک
+سرویس کارخانه موقعیت تازه برگرداند. جزئیات ABI و محدودیت X در SECURITY.txt.
+
+2026-11-20 — iPhone layout/navigation:
+Viewport budget now counts safe areas/navigation once; bottom tab content62px
+plus bottom safe area. Shared page frame fits panels to available height;
+vehicle stage scales uniformly with all markers. Inbox uses four-row client
+pagination with previous/next rather than an ever-growing list. Navigation: owner approved explicit Google Maps, Waze, Neshan, Balad chooser
+following clarification of native iOS vs Telegram Open In. Replaces Web Share.
+HTTPS coordinate links are populated from the latest car fix on every opening.
+No installed-app detection claim; OS/provider controls app vs web handoff.
+Chromium393x852 with simulated iPhone59px/34px safe areas: all four page shells
+fit without document scrolling; temperature bottom748, nav top756. Browser SMS
+regression passed. This is emulation, not a physical iOS/WebKit test.
+Private renders/test/deployment record: parent work/remote-iphone-layout-20261120.
+Published web-only with hashes verified; backup /root/vi-remote-ui-20261120-165248.
+Gateway, subscriptions and TBox binaries untouched by this web deployment.
+
+2026-11-20: owner reports brief SMS wake after deep sleep. Offline VT audit found
+120s wake-source grace, versus stock C15s, and our missing CPU lock/active renewal.
+Not yet verified on sleeping hardware; no ADB connected. See SECURITY.txt sleep
+audit and parent work/remote-wake-audit-20261120. No wake behavior changed yet.
+
+2026-11-21: implemented bounded active CPU/MCU/vehicle wake leases (30s,
+renew at most every10s on entitled snapshot/security-state requests). Unique
+names avoid OEM duplicate-name no-op. Logs validate returned boolean. Agent
+race tests pass, ARM64 shared installer payload rebuilt; no device deployment
+or deep-sleep validation yet. Initial wake from unreachable sleep still separate.
+
+2026-11-21 installation cleanup:
+Only install_mac.command / install_win.cmd are supported current entry points;
+install_telemetry aliases removed. Both call telemetry-installer, and matching
+uninstall launchers now call its -uninstall path for /data/vi-remote, retaining data.
+Legacy v1 installer source/package script and old install-* dist binaries removed;
+backup outside repo: parent work/remote-legacy-installer-20261121. remote/build.sh
+now dispatches current build-telemetry.py, so it cannot regenerate old installers.
+macOS ARM64/x64 and Windows x64 installer binaries rebuilt. Mac shell syntax and
+fake-ADB install/uninstall passed. Windows runtime not tested. README.txt is now
+the current installation guide; full historical README retained in backup.
+No live TBox installation/uninstallation performed during this cleanup.
+
+2026-11-21 — تب موقت «کنترل» جای عنوان دیاگ:
+دکمه‌های خام از vehicle-command رمزگذاری‌شده به job مستقل تی‌باکس وصل شدند.
+مسیر native همان VnsProxy احرازشدهٔ آزمون شیشه‌هاست؛ کلید خودرو را تغییر نمی‌دهد.
+کتابخانه و هر سه فایل فرمان/اتم/DBC با هش پروفایل تطبیق داده می‌شوند. زمان هر
+سیگنال خام محلی ثبت می‌شود تا نتیجه از دادهٔ قبل فرمان تأیید نشود. هیچ فرمانی
+پس از قطع ارتباط دوباره ارسال نمی‌شود. فرمان‌های پیچیدهٔ دارای زمان‌بندی،
+پارامتر پویا و تنظیم مشترک هنوز غیرفعال‌اند؛ تکمیل همهٔ فرمان‌ها انجام نشده است.
+جزئیات پوشش و باقی‌مانده در آخر SECURITY.txt. این مرحله فقط سورس است؛ بیلد،
+تست، نصب و انتشار بنا بر دستور مالک انجام نشده‌اند.
+
+2026-11-21 — با درخواست جدید مالک، بیلد و نصب انجام شد:
+تی‌باکس متصل به‌روزرسانی شد؛ هر سه سرویس فعال، فهرست واقعی96/46 و timestampهای
+خام تأیید شدند. اطلاعات اتصال و اشتراک حفظ شد. رابط سرور منتشر و هش فایل‌ها
+روی HTTPS تأیید شد. بک‌آپ و شواهد در work/remote-controls-deploy-20261121.
+فرمان حرکتی ارسال نشده؛ تست عملکرد با مالک است. فرمان‌های غیرفعال هنوز باقی‌اند.
+
+2026-11-21 — ادامه آفلاین پس از تأیید تست عمومی توسط مالک:
+مرجع این مرحله Voyah Tweaks است، نه Voyah Remote. مالک تست و بیلد را بعداً
+روی خودرو انجام می‌دهد؛ تی‌باکس متصل نیست. دکمهٔ تست صرفاً به دلیل تست‌نشدن
+نباید غیرفعال باشد. محدودیت busy/فرمان در حال اجرا و کنترل اشتراک باقی است.
+پارامترهای تهویه، شاخه‌های اختیاری و صف زمان‌بندی ماندگار سمت تی‌باکس اضافه شد؛
+زنگ بیدارباش از powermanager خود رام است. فرمت پیام مشترک تنظیمات شارژ حفظ
+می‌شود و بدون baseline تازه خطای صریح برمی‌گردد. جزئیات شواهد و محدودیت‌ها
+در ادامه SECURITY.txt ثبت شده. این تغییرات هنوز بیلد/نصب/منتشر نشده‌اند؛
+باینری‌های فعلی همچنان متعلق به انتشار قبلی هستند.
+
+2026-11-21 — owner requested commit/publication and installer preparation.
+Built agent/collector ARM64 and installers macOS ARM64/x64, Windows x64 with
+remote/build-telemetry.py; verified all22 payload manifest entries including
+control_parameters.py. Published PWA and verified every asset through HTTPS.
+Server backup: /root/vi-remote-sms-web-backup-20261121-173104. Gateway/config
+unchanged. Current install_mac.command / install_win.cmd use rebuilt payload.
+No connected-TBox installation or physical command/test performed this stage.
+
+2026-11-21 — بیدارباش پیامکی مجاز، فقط سورس:
+در وویا ایران زیر هر گوشی جفت‌شده دو شمارهٔ بیدارباش (حداکثر۶ شماره) اضافه شد.
+مرجع شماره‌ها روی تی‌باکس و وابسته به گوشی است؛ حذف گوشی مجوز را حذف می‌کند.
+پیام «وویا بیدار شو» از شمارهٔ مجاز قبل از ذخیرهٔ صندوق مصرف می‌شود و بازهٔ
+۱۸۰ ثانیه‌ای مستقل از اتصال گوشی، درخواست‌های OEM بیدارباش را تمدید می‌کند.
+پاسخ رمزگذاری‌شدهٔ تمام تب‌ها زمان باقی‌مانده را حمل می‌کند؛ کنار آنلاین m:ss
+نشان داده می‌شود. ارقام فارسی/عربی و09/+98/0098 یکسان می‌شوند. جزئیات و
+محدودیت‌های restart/تست خودرو در SMS.txt. بیلد، تست و انتشار انجام نشده‌اند.
+
+2026-11-22 — owner authorized commit, server publication and installation preparation.
+Built ARM64 agent/collector and macOS ARM64/x64 + Windows x64 installers using
+remote/build-telemetry.py; all payload SHA256SUMS verified. Android headunit
+:app:assembleDebug succeeded; APK at voyah-iran/app/build/outputs/apk/debug/app-debug.apk.
+PWA deployed and every asset verified through HTTPS. Backup on server:
+/root/vi-remote-sms-web-backup-20261122-082238. Gateway/subscription config unchanged.
+Both updated headunit app (number entry) and TBox payload (SMS wake) are needed.
+No vehicle installation, actuation or physical/deep-sleep test performed.
+
+2026-11-22: owner confirms sleeping-vehicle test works after PERIOD3 wake fix.
+PWA control catalog limited to21 owner-selected actions in exact requested order.
+Heating49:1/cooling48:1 keep parameter dialogs. Other OEM definitions retained
+for later investigation, not displayed. Camera request success is not independent
+proof of JPEG delivery. Source/UI cache updated; not published in this turn.
+
+2026-11-22: owner-approved21-control PWA published via deploy-static.py; all assets verified through HTTPS. Server backup /root/vi-remote-sms-web-backup-20261122-124848. Gateway/config unchanged; no TBox installation or commit this publication.
+
+2026-11-23 — Home shortcut layout only, owner-selected exec-17b concept:
+Two rows of four buttons below temperatures: unlock/find/flash/trunk, then
+power/windows/sunroof/HVAC (RTL). No command handlers added. Existing control
+tab execution unchanged. Uniform vehicle-stage scaling reserves summary and
+shortcut space; 10px gaps and bottom navigation safe area retained. Browser
+render at393x852 with simulated59/34px iPhone safe areas uses sample telemetry;
+no physical iPhone test, build, deployment or commit. Render evidence under
+parent work/remote-home-shortcuts-20261123. Button state/action wiring deferred
+explicitly by owner.
+
+2026-11-23: Home shortcuts connected except HVAC. Availability comes from the
+TBox's same OEM interpreter, current validation target owner custom VT-C.
+Shared button uses click-to-explain grey state, no HTML disabled blocking popup.
+Source only; agent/helper must be rebuilt/installed with PWA for capability data.
+See SECURITY.txt 2026-11-23 section for exact commands, guards and tested scope.
+
+2026-11-23 release preparation authorized by owner:
+Rebuilt shared ARM64 agent/collector and macOS ARM64/x64 + Windows x64 installers.
+Verified all22 payload checksums and94 staged web asset hashes. Updated deploy
+script to create new asset subdirectories before SFTP upload. No live TBox
+installation in this step; new home availability requires updated TBox payload.
+
+2026-11-24 — الزام کانسپت تهویه از مالک:
+قبل از هر imagegen کانسپت ریموت، اسکرین‌شات اجرای فعلی اپ را رفرنس بده؛
+هدر بدون لوگو/نام برند، عنوان صفحه در جای فعلی عنوان، نه زیر آنلاین.
+تهویه از تصاویر واقعی و فریم‌های انیمیشن کارت‌های لانچر شاگرد استفاده کند؛
+صندلی/داشبورد تازه اختراع نشود. انیمیشن گرمکن/سردکن و جریان هوا بازاستفاده شود.
+دو وضعیت شمارش مشخص: زمان باقی‌مانده تا توقف خودکار برای اجرای فعال، و زمان
+باقی‌مانده تا روشن شدن برای برنامه ثبت‌شده. زمان از deadline تی‌باکس، نه بازشدن
+صفحه؛ نتیجه واقعی فرمان و زمان‌بندی باید جدا تایید شوند. فعلاً مرحله کانسپت.
+
+2026-11-24 — پیاده‌سازی تب تهویه (سورس؛ هنوز روی خودرو نصب/تست نشده):
+تب کنترل در ناوبری با تهویه جایگزین و میانبر خانه متصل شد. climate.js مستقل
+از کارت لانچر است اما تصاویر/آیکون‌ها/تمام فریم‌های باد دقیقاً از passenger
+بازتولید lossless شده‌اند؛ ماساژ اضافه نشده. هدر مشترک و چیدمان آیفون حفظ شد.
+فرمان‌ها از همان کانال رمزگذاری و شناسه ضدتکرار به TBox می‌روند. کنترل‌ها
+optimistic مستقل هستند؛ تأیید صرفاً با fieldTimes جدید و مقدار CAN مطابق،
+بازگشت به آخرین وضعیت دریافتی پس از10ثانیه، بدون ارسال مجدد. داده کهنه برای
+ارسال فرمان کافی نیست. FIFO محدود8 فرمان، مهلت شروع صف8ثانیه؛ CAN سریال.
+مدت10..60 گام5؛ مدت فقط در حالت روشن، شروع زمان‌بندی فقط خاموش. لغو قرمز
+فقط برنامه را حذف می‌کند. deadline ماندگار از TBox؛ شمارش از بازشدن صفحه نیست.
+این صفحه برای پروفایل hash-matched VT-C پیاده شد. بسته نصب بازسازی نشده؛
+قبل تست خودرو باید agent/collector/helper جدید در بسته مشترک بازسازی شوند.
+رندرها: parent work/remote-climate-20261124، داده نمونه؛ تست مرورگر و یونیت
+جای تست عملگرها، ثبت RTC روی ماشین و تأیید پارامتر دما را نمی‌گیرند.
+
+2026-11-24 — اصلاح وفاداری چیدمان تهویه پس از بازخورد مالک:
+مرجع exec-324256fa: دما بلافاصله زیر هدر، سپس تهویه کابین، صندلی‌ها و
+دو ردیف افقی مدت/زمان‌بندی؛ دکمه تنظیم/لغو در انتهای راست. کارت‌ها تمام
+عرض محتوای صفحه؛ scale سراسری صفحه تهویه حذف شد چون حاشیه جانبی اضافه
+می‌ساخت. تناسب عمودی با flex انجام می‌شود. تغییر منطق فرمان در این اصلاح نیست.
+2026-11-24 — تغییر بعدی مالک: ردیف‌های زمان RTL، جمع‌شدن فاصله‌های صندلی،
+عنوان کابین راست، ردیف پایین از راست power/AC/temp با آیکون‌های اصلی لانچر.
+A/C فقط نمایش خاکستری با پیام عدم دسترسی؛ فرمان مستقل کمپرسور در مسیر
+VT-C اثبات نشده و به سرمایش سریع متصل نشد. بخارزدایی در انتهای ردیف حفظ شد.
+2026-11-24 — درخواست صریح بعدی مالک: A/C فعلاً همان سرمایش وان‌تاچ باشد.
+کلید A/C به900:6 (power_on,cool_start) و900:5 (cool_stop) وصل شد، بدون
+باندل صندلی یا power_off. بازخورد AC_OneTouchCoolSts با نام hvacCool؛ همان
+تأیید telemetry و rollback مستقل. ردیف RTL power/AC/glass/temp، پس‌زمینه
+اصلی air_bg_operation به‌صورت یک‌تکه، مثبت/منفی متنی قبلی حفظ شد. خط صندلی
+همان35x1 واحد از عرض556 لانچر و رنگ#22bfc9de است. تست خودرو هنوز انجام نشده.
+2026-11-24 — اصلاح ردیف کنترل تهویه: دما و مثبت/منفی یک گروه فشرده چپ‌چین؛
+سه کلید دیگر گروه راست. دو پس‌زمینه جدا از air_bg_operation اصلی با برش
+گوشه‌های ثابت، بدون کشیدگی افقی گردی گوشه‌ها. منطق فرمان تغییری نکرد.
+2026-11-24 — تنظیمات ظریف تهویه: دما با°C و تراز مرکزی، مربع‌های مثبت/منفی
+10درصد کوچک‌تر؛ عنوان صندلی‌ها روی مرکز پشت‌سری با رنگ20درصد تیره‌تر؛
+فاصله‌های عمودی صندلی فشرده شد. بخارزدایی اصلاح تراز نوری دارد. ساعت تنظیم
+هم‌فونت شمارش معکوس است؛ نشانگر ساعت مرورگر با calendar.png موجود جایگزین
+شد و ورودی بومی time حفظ شد. تست مرورگر393x852 پاس شد؛ منطق فرمان ثابت است.
+2026-11-24 — دما: عرض جای عدد به66px قبلی برگشت و فونت°C کوچک شد.
+پس‌زمینه‌های کنترل به28px ارتفاع نزدیک نسبت55/770 لانچر برگشتند. دو کارت
+زمان اکنون grid مشترک عنوان/آیکون/مقدار و دکمه دارند؛ هر دو مقدار108px،
+ارتفاع32px و فونت22px. آیکون ساعت برای مدت و تقویم برای برنامه همواره حفظ
+می‌شوند، حتی هنگام شمارش. رندر مرورگر و بررسی بدون اسکرول پاس شد.
+2026-11-24 — اصل معماری UI در AGENTS.md ثبت شد؛ CSS تهویه یکپارچه و overrideهای
+انباشته حذف شدند. تایمرها از چپ action/value/icon با gapمشترک8px و مقدار با
+عرض ذاتی هستند؛ نمایش زمان ورودی همان تایپوگرافی output است و time picker
+بومی روی آن حفظ می‌شود. دما18px (10درصد کاهش)، پس‌زمینه متناسب با محتوا.
+اندازه قبلی28px تخمین بود و اصلاح شد: مبنا در PassengerClimateView.kt گروه
+215x50، ضریب1.1، scaleX=width/770، scaleY=height/370. گروه سه کلید در رندر
+393x852 برابر112.656x23.484px شد؛ انتظار112.721x23.486 (گردکردن مرورگر).
+آزمون مرورگر این فرمول را کنترل می‌کند. پس‌زمینه اصل OEM همانند drawBitmap
+لانچر روی bounds رسم می‌شود. عرض گروه دما طبق درخواست مالک محتوامحور است؛
+همسانی عرض ثابت گروه OEM برای این گروه ادعا نمی‌شود. بدون تغییر فرمان‌ها.
+
+اصلاح بصری تهویه — 2026-11-24:
+فاصله مشترک زمان/آیکون/دکمه 5px؛ فونت دما 17.1px و مربع‌های +/- برابر21.87px.
+پس‌زمینه دو گروه کنترل با pseudo-element مستقل 10٪ بزرگ‌تر از حدود گروه است؛ محتوا همچنان اندازه ذاتی دارد.
+سه آیکون عملیات 15٪ بزرگ‌تر؛ شکل و مرکز هر دو استیت از همان آیکون OEM خاموش ساخته می‌شود، حالت فعال فقط آبی و نشانگر نارنجی اصلی اضافه می‌کند. تست مرورگر ثابت بودن bounds و بررسی alpha ثابت بودن خود شکل را تأیید می‌کند.
+فاصله جفت آیکون صندلی 7px؛ با padding جبرانی8px آیکون بیرونی هر طرف ثابت می‌ماند.
+
+تنظیم دما اسکرولی — 2026-11-24:
+طبق اصلاح مالک کنترل +/- حذف شد. climate-temperature.js هندسه wheel لانچر PassengerClimateView (step56، baseline171، سایز32..48.3 و کسر46٪) را در سمت چپ کارت رسم می‌کند. محدوده مجاز ریموت17.5..32.5 حفظ شده است؛ پس از رهاسازی/توقف اسکرول مقدار نیم‌درجه‌ای ارسال می‌شود، با همان optimistic state و rollback موجود. گروه سه دکمه وسط کارت و16px بالاتر از کف قرار گرفته است. تست مرورگر ارسال900:2 باtemperature24 و ثابت بودن جای آیکون‌ها را پوشش می‌دهد؛ تست روی ماشین انجام نشده است.
+اصلاح نهایی محل کنترل‌های صندلی: فاصله جفت‌ها2px (5px کمتر)، آیکون داخلی هر جفت به سمت آیکون خارجی حرکت کرده و کل هر جفت10px به سمت بیرون منتقل شده است. جداکننده روی والد مرکزی ثابت است. اسکرول دما10px از چپ کارت فاصله دارد.
+تطبیق تایپوگرافی اسکرول دما: Arial اشتباه بود؛ همان فایل Roboto-Regular.ttf لانچر (برابری بایتی بررسی شد) با نام کامل LauncherClimate بدون محدودیت unicode-range استفاده می‌شود. اعشار46٪ عدد اصلی، ℃ سایز24.8 با offset76 و baseline مشترک171 مطابق PassengerClimateView؛ clip اعشار و بارگذاری فونت قبل از بازترسیم رعایت شد. canvas سه‌برابر برای وضوح رندر آیفون. برچسب راننده5px به چپ منتقل شد.
+
+استایل کارت‌های همه صفحات — 2026-11-24:
+مرجع: PassengerSeatsView.onDraw با canvas556 و radius16 و فایل اصلی passenger/baked/seats-dark.png. ابزار prepare-card-artwork.py نسخه WebP lossless همان پیکسل‌ها را تولید می‌کند؛ گرادیان و روشنایی پایینی بازطراحی نشده‌اند. cards.css مالک مشترک ظاهر کارت‌های اطلاعاتی و دیالوگ‌هاست و CSS هر صفحه فقط چیدمان اختصاصی را نگه می‌دارد. تصویر سطح به ابعاد هر کارت کشیده می‌شود؛ شعاع16/556 نسبت به عرض صفحه تطبیق می‌یابد. کارت کابین به‌مانند خود لانچر سطح اختصاصی climate-dark را حفظ می‌کند. دکمه‌های عملیاتی و فیلدهای ورودی کارت اطلاعاتی نیستند و حالت‌های عملکردی/رنگ هشدارشان حفظ می‌شود.
+تأیید: cards-browser.cjs هر پنج تب + جزئیات/نوشتن/مسدودی پیام را در393×852 DPR3 با داده نمونه رندر می‌کند؛ برابری سطح و شعاع کارت‌ها، بدون overflow، بدون خطای JS. نقشه فقط در harness آزمایشی است و سرویس واقعی نقشه تغییر نکرده. خروجی work/remote-launcher-cards-20261124 زیر والد پروژه. انتشار/بیلد/تست خودرو انجام نشده.
+رندرهای تحویلی از این پس با موکاپ آیفون ارسالی مالک و بیرون سفید: ابزار remote/tools/render-phone-mockup.cjs، ورودی screenshot واقعی کد و خروجیPNG. اصل قاب در ../work/render-frames/iphone-user-frame.png نگهداری می‌شود. نوار وضعیت و home indicator فقط در موکاپ شبیه‌سازی می‌شوند؛ داخل برنامه اضافه نشده‌اند.
+کارت‌های تایمر و زمان‌بندی در حالت بدون deadline فقط عنوان، آیکون و تنظیم دارند؛ زمان انتخابی داخل climateTimerDialog مشترک با دکمه‌های تنظیم/بیخیال است. بازکردن و ویرایش درخواست نمی‌فرستد؛ ثبت فقط با تأیید پاپ‌آپ، همراه با بازبینی شرط برق تهویه و تازگی داده انجام می‌شود. حالت فعال countdown/لغو را حفظ می‌کند. تست مرورگر bounds10..60، عدم ارسال در بازکردن، ساعت23:30، ثبت/لغو و guardها پاس شد. رندرهای موکاپ در work/remote-climate-20261124/timer-dialogs-board.png.
+پاپ‌آپ‌های زمان از number-wheel.js مشترک با scroll-snap، لمس/اسکرول/کیبورد استفاده می‌کنند: تایمر10..60 step5، ساعت00..23، دقیقه00..59؛ نمایش انگلیسی دورقمی زمان. عدد منتخب48.3 و همسایه32 با فونت اصلی لانچر، واحد دقیقه22.218 یعنی46٪ عدد. عنوان راست‌چین و آیکون متناسب سمت راست آن. تأیید مقدار نزدیک‌ترین ردیف را می‌فرستد؛ بیخیال پیش‌نویس را ذخیره/ارسال نمی‌کند. تست حدود، افزایش پنج‌تایی و ارسال23:30 و آیکون مخصوص هر پنجره پاس شد.
+هماهنگی دکمه‌های تهویه: button.climate-action مرجع واحد تنظیم/بیخیال/باشه در کارت و پاپ‌آپ است:64×32، فونت VI70013px، radius10 و آبی یکسان. قواعد اختصاصی بزرگی دکمه پاپ‌آپ حذف شد. واحد دقیقه با RTL گروه در چپ عدد قرار دارد. تست computed style برابری فونت/ابعاد/radius و موقعیت واحد پاس شد.
+اصلاح صریح مالک: یکسان‌سازی استایل دکمه به معنی تغییر ابعاد یا محل آن نیست. پاپ‌آپ‌ها دو دکمه هم‌عرض پرکننده ردیف با ارتفاع42px دارند، مطابق قبل؛ مثبت آبی، منفی خاکستری. فقط فونت13px VI700 و radius10 مشترک است. قاعده64×32 فقط ابعاد دکمه کارت است، نه پاپ‌آپ. این اصلاح جایگزین توضیح قبلی یکسان‌سازی ابعاد همه دکمه‌هاست.
+2026-11-24 — چهار میانبر نمایشی شیشه/سانروف زیر اسکجول، با createShortcut و کلاس مشترک home-shortcut اضافه شد. فعلاً فقط چیدمان و حالت نمایش است و ارسال فرمان جدید وصل نشده. ابعاد دکمه84.75×70 در viewport393×852، فاصله افقی10px؛ کارت صندلی از shrink محافظت شد تا اضافه شدن ردیف اندازه اجزای قبلی را تغییر ندهد. پایین ردیف764.02 و شروع تب‌ها756 است:8.02px هم‌پوشانی، عمداً طبق درخواست مالک با کوچک‌سازی جبران نشد. رندر work/remote-climate-20261124/climate-four-shortcuts-phone.png.
+2026-11-24 — به درخواست مالک فاصله همه کارت‌های تهویه و ردیف کنترل5px شد؛ ابعاد کارت‌ها/دکمه‌ها ثابت. override فاصله7px در ارتفاع کوتاه حذف شد تا توکن مشترک حفظ شود. مرورگر393×852: پنج فاصله دقیقاً5px، پایین دکمه744.02 و شروع تب756؛ حدود12px فاصله بدون هم‌پوشانی. صندلی369×220.52 و دکمه84.75×70 حفظ شد. رندر climate-uniform-gaps-phone.png.
+2026-11-24 — آیکون‌های زمان راست عنوان و انتهای راست کارت؛ ساعت و تقویم SVG با محدوده بصری2..22، قاب24×24 و stroke1.8 در کارت و پاپ‌آپ. ردیف میانبرها با ResizeObserver در فضای بین پایین اسکجول و بالای تب‌ها وسط می‌شود؛ بدون تغییر کارت‌ها، فاصله دو طرف8.49px در393×852. ترتیب RTL: تهویه شیشه، بازکردن شیشه، تهویه سانروف، بازکردن سانروف. دو SVG پنجره با قاب مشترک، باز کامل سه باد و سطح شیشه پایین؛ تهویه دو باد کوچک و حدود30٪ بسته‌تر. سانروف کامل همان فایل قبلی، نسخه تهویه پوشاندن نیمه پایین دهانه در SVG دارای artwork اصلی جاسازی‌شده. createShortcut پسوندهای SVG/PNG را پشتیبانی می‌کند؛ آیکون‌های قبلی صفحه اصلی تغییر نکرده‌اند. تست مرورگر تهویه، پاپ‌آپ‌ها و برابری فاصله‌های ردیف پاس شد. این چهار دکمه هنوز نمایشی‌اند.
+2026-11-24 — اصلاح آیکون‌ها پس از رد بازطراحی: SVGهای جدید پنجره/سانروف حذف شدند. prepare-climate-shortcut-variants.py از فایل‌های PNG تأییدشده دو حالت تولید می‌کند؛ قاب پنجره و فاصله شیشه از قاب حفظ، سطح شیشه باز کامل پایین و تهویه بالاتر، موج‌ها از خود فایل اصلی برداشته شده‌اند. سانروف باز همان اصل؛ تهویه دهانه نصف و تمام خطوط بازتاب اصلی بدون تغییر باقی است. ابعاد256×256 و کادر نمایش32×32 مشترک. چیدمان/اندازه کارت‌ها و ترتیب دکمه‌ها تغییر نکرد. رندر climate-original-style-icons-phone.png؛ ارسال فرمان این ردیف هنوز وصل نشده است.
+2026-11-25 — Home polish and telemetry correction:
+Header RTL: lock/state at right, shared connection/time left; labels خواب/بیدار/آماده حرکت.
+Home order RTL: unlock, hazard5:1, find1:2, power1:241 / trunk11:1(or0), window8:2(or0), roof9:2(or0), climate navigation. Home reuses assets/shortcuts/windows-vent.png and sunroof-vent.png used on climate; user-edited PNGs preserved.
+Battery/fuel <20 orange, <10 red, >=20 normal, number/icon/bar all affected; no new warning UI added.
+Charge UI requires chargeConnected===true (ports, card, battery view). Collector combines BMS charge state with fresh valid vcu_chargePortIsConnected; regeneration while unplugged no longer external charging. Dependency timestamp is oldest source; unknown/stale connector does not fabricate charging.
+Window position BCM_*WindowHorizontalSts0..100 overrides status when at least as fresh:0 closed,10 vent,any other positive open. Sunroof OEM DFVehicleState enums0 tilt,3 closed,1/2/4/5/6 open (includes partial/anti-pinch),7 unknown. Same normalized states drive warnings and close shortcut selection.
+Verified: collector Go tests including partial positions1/50/99, regen unplugged, stale data; home browser ordering, blocked reasons, climate navigation; port precedence and missing connector; mock low-battery/fuel and partial-window UI.
+NOT BUILT/DEPLOYED/INSTALLED. Vehicle confirmation pending.
+Range preference UNRESOLVED: OEM X ChargeFragment.updateOdometer reads InstrumentClusterManager/ClusterState.REMAIN_MILE_TYPE (1 real,3 WLTC,else standard). Current custom-C can-in.xml exposes vcu_remainingMileage, vcu_remainingMileageReal, IC_OilRemainingMileage, ic_RemainingMileage but not this selection. Archived window-before sample gives117/105/586/1023 respectively;1023 invalid, so do not substitute ic_RemainingMileage for EV. Added batteryRangeReal/clusterRange diagnostic telemetry, preserved existing displayed ranges until selection and both fuel variants are verified. Need capture CAN while owner toggles cluster range mode; do not invent fuel conversion.
+Warning candidates: hvacOn, hvacDefrost, driver/passengerHeat already decoded and available; bcm_pepsKeyInCarInd exists in custom-C DBC (added keyInCar telemetry only, interpretation needs physical check). No verified phone-left-on-wireless-charger indication found in current TBox DBC. ICM_ForgetPowOffRem and BCM_PowerHoldModewarning exist but no confirmed UI interpretation yet.
+Evidence under parent work/launcher-control-oem-x/smali_classes2/com/qinggan/{canbus/DFVehicleState.smali,app/vehiclesetting/fragments/charge/ChargeFragment.smali}; custom-C DBC parent work/tbox-firmware-audit/voyah-tweaks-2.2.2vtr1.9/extracted/appfwk.ubi/etc/vns/dbc/can-in.xml. Renders work/remote-home-polish-20261125.
+2026-11-25 — Owner-requested confirmations and HVAC warning:
+One shared marker at windshield center for hvacOn OR hvacDefrost OR either seat heat/vent>0, caption تهویه روشن; normal ready-state white vs non-ready orange follows existing marker styling. No individual extra HVAC markers.
+command-confirmation.js provides a single local dialog:1:241 titleاخطار/red triangle, red execute disabled10s;10:0 central unlock blue execute disabled5s;11:1 trunk opening blue execute no delay. Exact owner supplied text; negativeبیخیال grey. Countdown uses performance.now deadline, never auto-submits. Cancel/Escape/close sends nothing, reopening starts fresh; click execute rechecks command identity, connectivity, freshness and OEM availability. Close/lock opposite actions unaffected. Shared42px buttons and launcher dialog surface preserved.
+Browser tests passed: no send during delay/after automatic zero/cancel, unlock5s and power10s gating, stale revalidation, one confirmed trunk send, HVAC marker from defrost only; existing shortcut navigation/guard tests passed. Renders parent work/remote-confirmations-20261125. No build/deploy/vehicle operation performed.
+
+2026-11-25 — Header/dialog optical alignment: shared connection row height24px matches lock; online text raised2px, dot centered without separate offset. Confirmation title icons share25px box raised2px; trunk/unlock reuse existing shortcut PNG before RTL title. Browser renders inspected under work/remote-confirmations-aligned-20261125.
+
+2026-11-25 — Headlight render smoothing: original220x240 sprite retained; shared beam image filter blur(1.5px) suppresses raster grain/striping. No changes to dimensions, placement, scale, opacity or fade mask. Browser comparison verifies identical computed geometry/opacity/transforms/masks and no page errors; visually inspected393x852 DPR3. Evidence work/remote-headlight-smooth-20261125. No deployment.
+
+2026-11-25 battery polish: header raised; green/red cells only, gun-connected charging pulses top filled cell, static bolt hidden otherwise; four-wheel schedule popup reuses climate numberWheel. See README-battery.txt for failed charging-settings audit: raw one-shot0x7e is not OEM reservecontrol persistence/RTC; precise Tweaks route and vehicle fix remain unverified. Diagnostic logs enhanced; no deployment/build.
+
+2026-11-25 — Shared spacing referenced to climate at393x852/DPR3: card gap5px; climate control clearance measured8.492px, shared home design token8.5px. Home top/bottom clearance8.5, row gap5 (was10), horizontal gap10 unchanged. Energy-to-temperature5px. Actual nav/frame separation measured by viewport fit; remaining scene height291->304 automatically scales stage0.646667->0.675556 (~4.47% larger), not arbitrary per-piece sizing. Battery vertical card gaps5, top-packed; empty notice removed from layout. Browser computed measurements asserted; renders parent work/remote-spacing-20261125. No build/deploy.
+
+2026-11-25 Battery OEM policy correction: owner explicitly revoked stricter product
+inhibitors. SOC adjustment remains available during charging/full; schedule blocked
+only by raw AC3/DC3/BMS9, not connector alone. Both phone and agent updated; collector
+adds raw state fields. See README-battery.txt final audit, including 2500ms transient
+cooldown, transport freshness gates and command-executor limitation. Older notes
+requiring limit lock while charging/full are superseded. Disabled controls use grey
+visuals without altering layout. Native tests/build/install remain owner-run.
+
+2026-11-25 Climate rules: source changes in climate.js, climate.go/climate_timer.go,
+control_schedule.go/control_rtc.go and climate_commands.py/control_engine.py. Follow
+SECURITY.txt final climate rule revision for full contract. Runtime may be armed
+before activity and starts from actual fresh CAN feedback. Schedules persist desired
+seat levels separately from physical state; pending seats have no canvas effects.
+Temperature/seat changes wait4s after last edit. Power<=24 one-touch cool,>24 heat;
+A/C unavailable while off; defrost starts AC without cooling if initially off.
+Windows/roof vent and full-open buttons have separate close-state transitions.
+Render fixtures: parent work/remote-climate-rules-20261125. No deployment/build.
+
+2026-11-25 Climate battery floor: strict SOC<20 blocks activation, never off/cancel.
+Recheck at actual scheduled/native execution; include battery in climate telemetry.
+Waiting card includes selected minutes. Flow diagrams in climate-flow.mmd and
+climate-timers-flow.mmd; workflow limits and OEM window/ambient prerequisites in
+SECURITY.txt. No claim of live vehicle validation or deployment.
+
+Seat schedule indication (2026-11-25): each seat with a nonzero planned heat/vent level shows the shared yellow schedule calendar with “زمان‌بندی شده” underneath, in the seat controls row, on the inner side toward the central divider. Each seat has a centered three-item group (vent, heat, schedule; mirrored on the passenger side). Hidden schedule indicators reserve their slot to prevent controls jumping. Unselected seats have no badge; the badge disappears when the schedule stops being pending. Selected level icons remain, while pending seat artwork has no heat/air effect. The caption uses existing space without resizing cards.
+Seat schedule compact spacing: caption 7.2px (−10%), calendar 19px (−5%), group inner clearance 5px from divider. The schedule slot remains reserved when hidden, keeping heat/vent controls stable between states.
+Final seat badge placement: each three-item group moves outward 10px; the calendar and caption move down 5px together. Hidden badge explicitly retains flex layout (overrides global hidden display rule) and uses visibility:hidden. Browser regression asserts identical x/y of all four seat buttons before and after scheduling.
+
+Seat badge final adjustment: groups now offset outward 5px (5px closer to center); badge offset down 3px (2px higher). Hidden slot retention unchanged.
+
+Climate card flow: temperatures → start schedule → runtime → cabin HVAC → seats → shortcuts. DOM order follows visual order. Shortcut alignment derives from its preceding card, not a specific timer ID; card dimensions and gaps unchanged.
+
+Security polish: header/title and first-card top match climate; camera card/title removed. Three camera actions reuse home-shortcut styles and four-column button width, centered at the bottom with shared shortcut clearance. Security uses viewport flex layout without whole-panel scaling; capture IDs and behavior preserved.
+
+2026-11-25 — بررسی منبع عکس cloudlink:
+دیس‌اسمبلی فایل تی‌باکس توییکس نشان داد مسیر dcvp_send_data دادهٔ GVariant را
+ارسال می‌کند؛ نام media_upload به‌تنهایی اثبات انتقال JPEG نیست. پیام نتیجه
+فیلد file_url دارد ولی تابع نتیجهٔ بررسی‌شده آن را پر نمی‌کند. savePackageToFile
+ثبت لاگ بسته‌ها به صورت هگز است. منبع واقعی عکس هنوز پیدا نشده و مسیر دریافت
+عکس نباید کامل اعلام شود. جزئیات و آدرس توابع در SECURITY.txt ثبت شد.
+
+2026-11-26 — مرجع بررسی cloudlink: work/security-media-trace-20261125/audit-20261126.txt در پوشهٔ والد؛ API داخلی شش متد و۲۸ سیگنال دارد. گالری وب توییکس برای پیش‌نمایش و نمایش بزرگ از یک API فایل استفاده می‌کند و متن حذف از سرور دارد؛ فرض دانلود فقط بعد از لمس عکس تأیید نمی‌شود. محل تولید/آپلود عکس همچنان اثبات نشده؛ تغییر مقصد cloudlink یا وابستگی به هدیونیت اعمال نشده است. جزئیات در SECURITY.txt.
+
+2026-11-26 — تب‌های پایین: مجموعهٔ آیکون و عنوان با align-items:flex-end از کف ناحیهٔ امن چیده می‌شود؛ فاصلهٔ اضافی5px زیر مجموعه حذف شد و safe-area-inset-bottom حفظ شد. ارتفاع نوار ثابت است. رندر393x852 با safe-area پایین34px.
+
+2026-11-26 انتشار برای تست: وب‌اپ نسخهٔ6e60688 با deploy-static.py منتشر شد؛ تمام فایل‌ها ازHTTPS سرور تطبیق هش شدند و index/climate/precache/vehicle SVG از دامنهٔ عمومی هم تأیید شدند. بک‌آپ سرور /root/vi-remote-sms-web-backup-20261126-071018. گیت‌وی و تنظیمات دست‌نخورده. build.sh موفق؛ عامل/کالکتورARM64 و نصاب‌های مکARM64/x64 و ویندوزx64 آماده،23 فایل payload تأیید شدند. نصب روی تی‌باکس یا تست فیزیکی انجام نشده؛ نقطهٔ ورود همان TBox/TBox-remote/install_mac.command.
+
+2026-11-26 — بازیابی ارتباط با پیامک: کشوی پایین زیر لایهٔ تب‌ها، شمارهٔ
+تی‌باکس در حافظهٔ محلی و جدا برای هر خودرو؛ ارسال بیدارباش/لوکیشن فقط با
+بازکردن برنامهٔ پیامک و تأیید کاربر. دریافت «لوکیشن» از شمارهٔ مجاز همان
+بیدارباش180ثانیه را آغاز می‌کند و GPS واقعاً تازه را با پیامک پاسخ می‌دهد؛
+بدون اینترنت و هدیونیت. جزئیات و مرز تأیید نرم‌افزاری/تست خودرو در SMS.txt.
+
+2026-11-26 — سیاست مشترک تعامل موبایل در interaction.js/css:
+حالت ورودی از pointerdown واقعی و کلیدهای پیمایش تعیین می‌شود؛ بازگشت فوکوس
+از پاپ‌آپ دیگر برای لمس کادر آبی ایجاد نمی‌کند. فوکوس کیبورد با outline مشترک
+حفظ می‌شود؛ blur یا preventDefault سراسری نداریم. قواعد پراکندهٔ focus-visible
+در خانه/تهویه/تب‌ها حذف شدند. tap highlight بومی مرورگر و انتخاب/منوی لمس طولانی
+روی کنترل‌ها حذف؛ بازخورد فشردن موقت حفظ. متن پیام همچنان انتخاب و کپی می‌شود،
+اسکرول چرخ‌ها/نقشه و بزرگنمایی صفحه محدود نشده. overscroll ریشه مانع رفرش
+تصادفی هنگام کشیدن صفحه است؛ اسکرول داخلی باقی است. در CSS خود اپ hover
+تعریف نشده؛ هر hover آینده باید به hover:hover و pointer:fine محدود شود.
+ظاهر کارت‌ها/چیدمان/رنگ وضعیت و شروط اجرای فرمان تغییر نکرده‌اند.
+Validation: interaction-browser.cjs passed on Chromium and Playwright WebKit26
+at393x852 with mobile/touch emulation: HVAC tap→error dialog→close, five tabs,
+all focusable controls, keyboard outline restored, touch outline removed again,
+message text selectable and wheel pan-y/temperature drag preserved. This is
+browser-engine coverage, not a physical iPhone test. Safari-prefixed text selection
+is explicitly retained on SMS body. Native packages and server not changed.
+
+هدیونیت / صفحهٔ بدون گوشی — 2026-11-26
+- RemoteEmptyView نمای native جدید فقط برای list خالی است. تصویر Free318 خاکستری
+  با رینگ مشکی/کالیپر قرمز و پیش‌نمایش موبایل، شمارنده۰از۳ و افزودن گوشی.
+- فونت IRANSansX برنامه؛ متن و دکمه native هستند، تصویر جایگزین تعامل نیست.
+- افزودن گوشی به همان name -> invite -> QR موجود وصل است؛ مراحل جدید کانسپت
+  برای فرم دو شماره و صفحات گوشی‌های پیرشده هنوز در این مرحله پیاده نشده‌اند.
+- منابع سبک WebP در app/src/main/assets/remote؛ decode در IO و cache مشترک.
+- پنل و دکمه native با گرادینت و گوشه‌های گرد هستند؛ تصویر تمام‌صفحه ممنوع.
+  فقط تصویر خودرو/گوشی و نور تزئینی کوچک asset هستند؛ ریل سمت راست تغییر ندارد.
+- کانسپت و رندرهای واقعی Android: ../work/headunit-remote-concepts-20261126/.
+  رندر با Robolectric native در1775x670 و list خالی شبیه‌سازی‌شده؛ تست روی
+  هدیونیت واقعی یا جفت‌سازی تی‌باکس در این مرحله انجام نشده است.
+
+اصلاح قرارداد وفاداری هدیونیت — 2026-11-26
+- مالک روش screenshot/background plate با متن و hit-target روی آن را رد کرد.
+  فایل pairing-empty-dark.webp حذف شد؛ RemoteEmptyView پنل، شمارنده، دکمه و
+  متن native دارد. asset فقط pairing-free318.webp و pairing-light.webp است.
+- مختصات مرجع محتوا1658x763 است؛ پنل(45,173,1585,490)، دکمه(919,443,647,99)،
+  شعاع پنل34 و دکمه28 پیکسل مرجع؛ متن‌های کارت وسط‌چین. مختصات از یک مبنا
+  با ابعاد واقعی content تغییر مقیاس می‌دهند. فونتIRANSansX با وزنbold واقعی.
+- ناوبری سمت راست متعلق به shell فعلی است؛ نه ظاهرش و نه موقعیتش تغییر نکرده.
+- خروجی native و تست اندازه/کلیک دکمه در هر دو تم در پوشهٔ کانسپت‌ها نگهداری
+  می‌شود. تأیید روی دستگاه واقعی همچنان انجام نشده است.
+
+- اصلاح دکمهٔ افزودن گوشی: فونت44به39.6پیکسل مرجع (۱۰٪ کاهش)؛ علامت+
+  داخل همان متنRTLدکمه و هم‌خط با عنوان است؛ padding رزروشده و علامت جدا حذف شد.
+  اندازه و موقعیت خود دکمه ثابت ماند.
+
+ریموت کنترل / نمایش معرفی بدون دسترسی — 2026-11-26
+- تب ریموت کنترل همیشه قابل مشاهده است. تغییر remoteState در صفحهٔ باز باعث
+  بازخوانی همان صفحه می‌شود؛ کاربر به تنظیمات منتقل نمی‌شود.
+- بدون remoteAllowed، همان کارت با عنوان کنترل خودرو با گوشی و متن قیمت
+  ۵۰میلیون تومان و @hosseinabrar نمایش داده می‌شود. هیچ list/invite برای این
+  نما فرستاده نمی‌شود و دکمهٔ جفت‌سازی ندارد. محدودیت عملیات سر جای خود است.
+- شمارنده۰از۳ و پس‌زمینهٔ آن حذف شد. کاربران مجاز مسیر جفت‌سازی قبلی را دارند.
+- رندر native هر دو وضعیت و تست نبود دکمه/API در وضعیت بدون دسترسی پاس شد.
+
+هدیونیت / گوشی‌های جفت‌شده — 2026-11-26
+- RemoteDevicesView سه کارت هم‌اندازه دارد؛ ترتیب از راست است. تعداد۱و۲و۳
+  چیدمان یکسان دارند؛ جای خالی کارت با + و افزودن گوشی، قابل لمس برای invite.
+- شمارنده و پیام ظرفیت تکمیل است وجود ندارند. نام تب همان ریموت کنترل است.
+- کارت شامل نام، متصل‌شده (یعنی paired، نه online زنده)، دو شمارهٔ بیدارباش،
+  ویرایش و حذف است. ویرایش نام/شماره‌ها در یک dialog با همان normalization
+  قبلی انجام می‌شود. حذف همچنان تأیید دارد؛ مجوز عملیات در controller چک می‌شود.
+- رندرهای native paired-1/2/3 در work/headunit-remote-concepts-20261126 ذخیره‌اند؛
+  دادهٔ تست ساختگی است. assert تعداد ثابت۳کارت و تعداد صحیح کارت‌های خالی پاس شد.
+
+هدیونیت / جریان افزودن گوشی و نتیجه‌ها — 2026-11-26
+- فرم native نام گوشی، شمارهٔ اول اجباری و شمارهٔ دوم اختیاری؛ همان normalization
+  فارسی/عربی/09/+98؛ اطلاعات فرم قبل از QR به دعوت تی‌باکس ارسال می‌شود.
+- QR صفحهٔ مستقل با فقط بیخیال؛ کد واقعی ZXing، TTL180ثانیه با elapsedRealtime،
+  بررسی دوره‌ای list و تطبیق دقیق invitationId، نه افزایش صرف تعداد گوشی‌ها.
+- نتیجهٔ موفقیت با تمام؛ پایان مهلت و قطع تی‌باکس modal مشترک با retry/بیخیال؛
+  شکست تلاش دوباره اطلاعات draft را نگه می‌دارد. حذف، تأیید قرمز و درخواست واقعی دارد.
+- API محلی invite اکنون wakeNumbers را داخل Invitation ذخیره می‌کند؛ Pair شماره‌ها
+  و invitationId را اتمیک همراه Device ذخیره می‌کند. cancel-invite فقط دعوت معلق
+  را حذف می‌کند و روی گوشی قبلاً جفت‌شده اثر ندارد. حذف تکراری idempotent است.
+- این جریان به نسخهٔ جدید سرویس تی‌باکس همین سورس نیاز دارد؛ بستهٔ تی‌باکس در
+  این مرحله ساخته/نصب نشده و سرور منتشر نشده است. لغو دعوت best-effort محلی است؛
+  اگر دسترسی قطع باشد، دعوت پس از TTLسرور معتبر نیست.
+- تست Go برای persistence شماره‌ها، تطبیق invitationId، لغو و عدم پذیرش دعوت
+  لغوشده پاس شد؛ تست native شش مسیر فرم/QR/موفقیت/مهلت/قطع ارتباط/حذف اجرا شد.
+  تست QR تنها یک دکمه و لغو واقعی؛ حذف درخواست واقعی را با APIشبیه‌سازی‌شده بررسی کرد.
+- رندرها و harness: ../work/headunit-remote-concepts-20261126/flow/.
+
+اصلاح فرم افزودن گوشی ـ 2026-11-26:
+قاعدهٔ قبلی AGENTS.md دربارهٔ artwork اجرا نشده بود: شش vector و tint زمان اجرا و crop/Canvas گوشی وجود داشت. این مسیرها حذف شدند؛ آیکون‌ها PNG با دو theme، گوشی WebP آماده با cache و decode در IO است. QR چون دادهٔ متغیر است همچنان هنگام اجرا encode می‌شود. ابزارهای تولید آفلاین در tools/artwork هستند؛ داخل APK اجرا نمی‌شوند.
+verifyRemoteArtwork به preBuild متصل شد و vector آیکون‌های remote، tint و Canvas/crop ثابت را رد می‌کند. این guard محدودهٔ مشخص دارد و جای بررسی بصری را نمی‌گیرد.
+متن‌های فرم راست‌چین شدند؛ پس‌زمینه تزئینی پنل raster شد؛ کنترل‌ها native باقی ماندند. رندر واقعی: ../work/headunit-remote-concepts-20261126/flow/form-corrected.png. مقایسه: ../work/headunit-remote-concepts-20261126/comparisons/01-add-phone-corrected.png. تطابق پیکسلی کامل با کانسپت هنوز تأیید نشده؛ تصویر گوشی استخراج مولد از مرجع است، نه پیکسل‌های اصلی. سایر صفحه‌های flow هنوز باید جداگانه تطبیق داده شوند.
+
+پولیش فرم افزودن گوشی ـ 2026-11-26:
+لبه راست عنوان شماره‌های بیدارباش، توضیح و سه برچسب مشترک و برابر formRight=1560 است. رنگ پنل از نواحی خالی مرجع pairing-flow.png نمونه‌برداری شد (بالا حدود RGB34/43/58 و پایین24/31/44). حلقه روشن ورودی‌ها در remote_form_input.png آفلاین آماده شده است. گوشی با image_gen داخلی مجدداً ساخته شد: گوشی باریک و مایل مشابه مرجع، نماد سفید خودرو، انعکاس ملایم روی شیشه و نور خاکستری‌آبی بسیار لطیف زیر گوشی، بدون حلقه آبی درخشان و بدون اجزای UI، زمینه شفاف. فایل مصرفی assets/remote/pairing-phone.webp است. اندازه/جای عنصر بر اساس لبه واقعی بدنه در رندر تنظیم شد تا پایین بدنه نزدیک پایین شماره دوم قرار بگیرد؛ نور جزو حاشیه بدنه محسوب نمی‌شود.
+
+QR polish 2026-11-27: cancellation uses the former Back slot (1135,615,425,76 in reference coordinates), with no Back button. Right-aligned heading/name/status/instructions, raster phone icon and three separator lines restored. Scaled line heights clamp to at least one pixel. QR display reduced to400 reference units with rounded white native container; encoder margin2 plus container padding. Countdown separated from its label for bold typography. QR panel colors sampled from the approved QR concept and baked offline. Native QR render/cancel test passed; physical scan remains untested. Render: ../work/headunit-remote-concepts-20261126/flow/qr-polished.png.
+QR spacing 2026-11-27: name right edge moved toward visible raster phone bounds for ~10px visual gap at1775x670; countdown moved17 reference units (~15px) right. QR outer width/height reduced11 reference units (~10px), centered on previous bounds; retained5px corner inset so the white bitmap cannot cover the rounded container corners. Native QR render/cancel check passed.
+QR margin follow-up 2026-11-27: name moved5 actual render pixels down. RemoteQrView separates dynamic encoded content from white surround: surround reduced20px per dimension, prior QR scale retained. Render bounds verified: white353x341 ->333x321; black QR272x272 ->273x273 (integer rounding, not reduced). QR/cancel native test passed. No static artwork generated at runtime.
+Success screen polish 2026-11-27: measured from third pairing-flow concept panel. Increased success title/name/button typography, tightened vertical grouping, adjusted checkmark and Done bounds. Dedicated offline success surface restores soft top/bottom edge lights, without changing QR/form artwork. Native success render test passed. Render: ../work/headunit-remote-concepts-20261126/flow/success-polished.png.
+Success follow-up 2026-11-27: panel bottom restored to shared703 reference baseline (height=703-panelTop). Checkmark reduced10% about unchanged center; success title font reduced10%. Title, phone name and Done shifted down12 reference units matching restored panel height. Native success render passed.
+Timeout polish 2026-11-27: modal geometry derived from390x228 reference, width390/1161 of screen. Icon44, title23 bold, body18, buttons22 reference typography. Cancel143 vs positive176 width,44 height, measured vertical spacing. Dedicated offline theme artwork adds correct blue-gray surface and edge lighting. Other modal layouts unchanged. Render harness now uses actual dialog window width rather than hardcoded700. Native timeout render passed; screenshots flow/timeout-polished.png and comparisons/04-timeout-polished.png in ../work/headunit-remote-concepts-20261126.
+Owner correction 2026-11-27: timeout buttons MUST have equal widths. Both159.5x44 reference units; original outer bounds and15-unit gap preserved. Supersedes unequal button-width interpretation above. Other modal geometry unchanged. Native timeout render passed.
+Unified popups 2026-11-27: RemoteDialog.kt is the only Dialog construction point for headunit remote. Timeout, offline, delete and edit share panel artwork, width, spacing tokens, font sizes and equal action buttons. Destructive/edit header puts raster icon beside title; informational header retains accepted stacked icon/title. Form content expands common panel height. Removed legacy AlertDialog edit path and duplicate old modal implementation. Native timeout/offline/delete tests passed, including actual delete action; edit physical interaction not tested. Render: ../work/headunit-remote-concepts-20261126/flow/delete-unified.png.
+Panel palette correction 2026-11-27: timeout and QR had independent, brighter/bluer surface colors. All four panel assets now use PANEL_PALETTE in tools/artwork/bake-remote-panel.py; per-panel geometry, edge-light strength and border remain unchanged. Both themes regenerated offline. Verified center samples identical across four: dark28/36/50, light242/244/248. Preview ../work/headunit-remote-concepts-20261126/panel-palette.png. Supersedes previous per-panel base-color choices.
+Edit form owner change 2026-11-27: edit now uses the SAME phoneForm layout as add-phone, including artwork, labels, input sizes, spacing and panel. Existing name/two numbers prefilled; actions are Save/Cancel only. Save validates and normalizes numbers, uses existing rename/wake-numbers requests; Cancel returns without writes. Existing edit policy allows empty wake numbers. Modal edit path replaced by the approved full form. Add/edit native render checks passed; physical save still needs vehicle test. Render ../work/headunit-remote-concepts-20261126/flow/edit-shared-form.png.
+
+Web install guide polish 2026-11-27:
+Reference ../work/remote-mobile-concepts-20261114/onboarding-fa-v2.png and onboarding-v2-prompt.txt. Previously a plain ol and OS-only branch. install-guide.js/css now provide shared three-card RTL layout with browser/OS badge, separate Persian bold instructions and English menu labels, numbered chips, pre-baked PNG icons and explanatory footer. Safari/iOS share flow and Chrome/Android menu flow selected automatically; Chrome iOS uses share flow, Samsung/Firefox/Edge labelled separately with generic menu fallback. Later approved black background and title without header branding retained. No camera/pairing layout changes.
+All icons/static card background baked offline by tools/artwork/bake-install-icons.py. prepare-web-cache.py inventory regenerated. Tested5 browser profiles, beforeinstallprompt preventDefault/prompt/reset, no JS errors. Both393x852 browser-UA renders have no page overflow. Presentation emulates59/34 safe insets for supplied iPhone frame; Android Chrome also displayed in same owner-required frame, not a physical Android screenshot. Actual iPhone/browser install not tested. No deploy/commit requested or performed.
+Evidence ../work/install-guide-polish-20261127: before-safari/chrome.png, after-safari/chrome.png, safari-phone.png, chrome-phone.png, installed-guide-comparison.png. Official flow verification: https://support.apple.com/en-az/guide/iphone/iphea86e5236/26/ios/26 and https://support.google.com/chrome/answer/9658361 .
+
+Install guide correction 2026-11-27 (supersedes generic-flow/footer notes above):
+- Exact intro: برای شروع برنامه را نصب کنید. OS badge text and footer removed.
+- Official Apple Safari/Share/More artwork; Add to Home Screen symbol extracted from Apple's published screenshot, bounds60,778,92,810. Chrome logo/More/install images downloaded from Google Help. URLs in tools/artwork/install-icon-sources.json; bake-install-icons.py fetches instead of redrawing. Icons cached locally.
+- Safari compact layout explicitly includes More→Share; other Safari layouts direct Share. iOS26 Open as Web App instruction retained inside step3. Chrome Android follows current Google documentation Install and create shortcut→Install; actual older versions can use different menu wording. Chrome/Firefox iOS share flow; Firefox Android Install→Add automatically; Samsung Menu→Add page to→Home screen. Unknown/Edge/desktop guides redirect to a verified mobile browser instead of claiming unverified menu paths. Samsung/Firefox menu artwork is not yet verified: those steps use text labels, no invented symbols.
+- Official sources: https://support.apple.com/en-az/guide/iphone/iphea86e5236/26/ios/26 ; https://support.google.com/chrome/answer/9658361 ; https://support.mozilla.org/en-US/kb/use-web-apps-firefox-android ; https://support.mozilla.org/en-US/kb/add-website-shortcut-your-home-screen-ios ; Samsung moderator https://community.samsung.com/uk/conversations/other-smartphones/save-page-to-home-scrren/eu_10144051 .
+- Browser UA checks and simulated install prompt lifecycle passed; official-safari/chrome screenshots393x852 have no overflow. Physical browser/OS installation remains untested; OS toolbar preference cannot be detected by web UA. No deploy or commit.
+
+Safari owner correction 2026-11-27: four separate steps Page Menu→Share→Add to Home Screen→Add. Replaced incorrect More/ellipsis artwork with actual three unequal horizontal lines from Apple's Page Menu asset. Source https://support.apple.com/guide/iphone/browse-the-web-iph1fbef4daa/27/ios/27 . Other browsers unchanged; numbering now supports four steps. This follows owner's observed toolbar; Safari's alternative toolbar layouts may expose Share directly.
+
+Install icon style correction 2026-11-27: every step symbol in Safari/Chrome uses white RGB with transparent alpha, baked offline from the same official silhouettes; removed system-symbol light tiles/padding. The app mark also has a dedicated transparent white asset, without changing the actual launcher icon. Shared96x96 assets and42px display frame; browser identity badges retain original logos.
+
+Install icon optical-size correction 2026-11-27: bounding-box-only normalization made dense symbols disproportionately large. Offline normalizer now uses visible alpha area (1100px target at96px canvas) with common76px envelope; low-alpha source margins excluded. Same42px UI image frame for every step, no per-icon runtime sizing.
+
+Pair scan polish 2026-11-27: matched onboarding-fa-v2 right panel geometry, title29/instructions16, scanner440:332 with baked blue corners, full-width camera activation button54px and permission helper. Black/title-only later requirements retained. Live preview uses transparent corners instead of opaque panel; exchange unchanged. Render393x852 no overflow; physical camera test pending. Evidence ../work/install-guide-polish-20261127/pair-before.png and pair-after-phone.png.
+
+Pair owner correction: copy now «در نمایشگر خودرو وارد برنامه «وویا ایران» شوید و از قسمت ریموت کنترل گزینه افزودن گوشی را بزنید.» Camera action anchored via flex auto margin12px above bottom safe area, permission helper above it. Scanner geometry retained; flow grows naturally if content needs more space.
+
+Wake drawer startup correction 2026-11-27: removed initial10s grace from offline-sms.js. App starts with lastCarReply=0 (cached telemetry does not establish a connection). Drawer appears immediately when vehicle-scoped phone lookup completes, without waiting for next connection tick. Live vehicle reply closes it. Async lookup reconciles current active/online state to avoid reopening after a reply or leaving page; dismiss/tab reopen behavior retained.
+
+Inline feedback audit 2026-11-27: removed batteryNotice, smsNotice, controlsNotice,
+pairError and unused notice nodes/styles. Shared feedback.js renders action outcomes
+in the existing shortcut dialog style outside page flow. Battery pending/success
+status lines removed; failed actions retain Persian popup feedback. SMS background
+poll failure is silent; explicit action errors are allowlisted Persian text, never
+raw socket/HTTP exceptions. Legacy control errors deduplicated, pairing failures
+use popup, map load failure no longer adds error text (waiting-for-location is a
+normal state). Existing climate/home/camera feedback already uses dialogs. Form
+validation inside dialogs and wake sheet retained. Browser failure-injection checks:
+SMS background timeout silent; SMS action timeout sanitized popup; battery pending
+no inline node and failure popup. No deploy or commit in this change.
+
+
+Global command feedback / optimistic UI — 2026-11-27
+Supersedes the inline-feedback audit above: feedback.js now owns one top banner,
+not a dialog. Pending spinner → green check or red exclamation + «خطایی رخ داد»;
+terminal result hides after3.5s with180ms slide. Manual Popover top layer keeps it
+visible above editors; it never takes focus or changes layout. PNG artwork is
+baked offline by tools/artwork/bake-command-feedback.py,96px cached assets.
+
+command-state.js owns mutation lifetime independently of tabs. Vehicle/battery
+optimism is an overlay, never saved as telemetry. Failed requests remove their
+own overlay; newer user intentions and newer actual telemetry are preserved.
+Successful overlays reconcile against post-confirmation field timestamps. Native
+job polling verifies job ID; plain accepted state-changing requests require fresh
+matching fields. Climate results additionally correlate the encrypted reply ID
+with climate-state.result.id. No mutation retry: only status/snapshot reads.
+Timeout bounds: native job180s (native deadline175s), climate queue240s, battery45s.
+Ordinary5s telemetry cadence remains unchanged. Active command result polling is
+separate and continues across tabs. It does not promise execution while iOS has
+suspended the entire web app; later telemetry remains authoritative.
+
+Browser controls use this one gateway: home, climate, battery, SMS and legacy
+controls. Climate4s adjustment debounce retained. Timer edits/cancellation,
+seats/HVAC, battery values and SMS drafts/list mutations roll back on failure.
+Security owns a banner token through capture, chunk transfer, SHA256 and decode;
+leaving its tab does not release/cancel the capture. Off-tab successful photo is
+kept in memory for returning to Security. Failures no longer open a fullscreen
+cross or modal. Old inline validation/error elements removed; validation uses the
+same banner. Only confirmation, editing, navigation and photo-viewer dialogs remain.
+Background read/poll failures stay silent; raw transport exceptions never render.
+
+Source audit: telemetry-agent/{controls.go,climate.go,climate_timer.go,snapshot.go,
+battery.go}, telemetry-payload/{control-plans.json,climate_commands.py}.
+Do not infer optimistic effects from labels: native1:241 sets power on,56:0 unlocks;
+VT-C48:1/49:1 are bundle-stop recipes. These mappings affect presentation only;
+no command payload/native execution or vehicle safety rule was changed.
+
+Validation: tests/command-state.cjs covers rollback, newer concurrent intent,
+stale telemetry rejection, accepted→confirmed, correlated climate failure and no
+mutation replay. tests/command-feedback-browser.cjs passes Chromium and WebKit:
+windows/HVAC/timer/battery/SMS rollback, cross-tab camera failure, job polling,
+auto-hide, feedback above an editor, no page exceptions or inline result text.
+Renders393x852 with emulated59/34 safe areas; mock transport only, no physical
+vehicle verification. Evidence ../work/command-feedback-20261127/. User iPhone
+frame composition by remote/tools/render-phone-mockup.cjs. Not deployed/committed.
+
+Feedback refinement2026-11-27: fixed180×52px frame across all three states; labels
+اجرای فرمان / انجام شد / خطایی رخ داد share identical typography. Entrance slides
+from fully above viewport in180ms, result content animates in140–160ms, exit slides
+fully upward in140ms after3.5s. Spinner700ms. Reduced-motion preference respected.
+Browser verified all three texts, identical measured dimensions and automatic hide;
+command-feedback regression suite passed. No deployment or commit.
+
+Feedback optical alignment2026-11-27: Persian label shifted3px down inside the
+unchanged180×52 frame. Pending uses a byte-identical copy of passenger/baked/
+loading-dark.png from the launcher; LauncherDashboard map placeholder rotates
+this artwork once per1200ms, matched in feedback.css. Generator copies the source
+instead of redrawing the ring. Transition geometry and other state icons retained.
+
+Messages layout2026-11-27: owner explicitly requests scroll for inbox. This
+supersedes the original no-scroll rule for this list.50 previews per UI page,
+previous/next at bottom; full-size cards in an internal scroll container. Details
+in remote/TBox/TBox-remote/SMS.txt. Other panels retain their viewport behavior.
+
+Home energy alignment2026-11-27: percentage/icon row uses flex-end. Roboto Bold
+32px/1 in the Numbers/VI stack has approximately7.67px visible-ink bottom inset
+(measured from the actual3x browser raster); shared .24em translation aligns visible
+percentage bottoms with25px icons. Both PNG alpha bounds fill their canvases.
+Removed obsolete5/10px amount transforms from style.css; viewport.css owns the
+alignment. Both icon/percentage raster bottoms align within one physical pixel at393×852; card dimensions,
+range/bar placement and icon/font sizes unchanged. Browser render evidence:
+../work/command-feedback-20261127/energy-aligned.png. No deploy or commit.
+
+Home header2026-11-27: entire vehicleState group (lock icon, lock caption, power
+state) scaled to90% about top right. Group layout reservation retained so online,
+car and cards do not move. Browser bounds verified0.9 ratio with invariant top/right.
+Render ../work/command-feedback-20261127/header-scaled-phone.png. No deploy/commit.
+
+ترنزیشن‌های وب‌اپ — ۲۰۲۶/۱۱/۲۷
+همه پنجره‌ها از openDialog/closeDialog در motion.js عبور می‌کنند. خروج ۱۴۰ و ورود صفحه ۱۸۰ میلی‌ثانیه است. کشوی SMS با reveal ورود ۲۲۰ و خروج ۱۶۰ میلی‌ثانیه، محوشدن سایه و تغییر نرم ارتفاع فرم دارد. بازگشایی سریع خروج قبلی را لغو می‌کند. کنترل‌ها هنگام خروج inert هستند. فوکوس بومی dialog حفظ می‌شود. reduced-motion بدون انتظار اجرا می‌شود. تعویض تب و بخش‌های پیامک فقط هنگام تغییر واقعی صفحه انیمیشن دارد. تلمتری انیمیشن کل صفحه را تکرار نمی‌کند. تست motion-browser.cjs موتورهای Chromium و WebKit را پوشش می‌دهد.
+
+Headunit remote motion — 2026-11-27
+RemoteMotion.kt owns native content swaps (welcome, device list, add/edit form,
+invitation preparation, QR, success): 180ms Fade targeting whole compositions,
+with previous transitions ended on replacement/RemotePage.close. Shell navigation
+and approved layout/artwork bounds are untouched. Existing content remains during
+list refresh; welcome artwork is loaded before its composition is installed,
+avoiding a blank intermediary and late decorative pop-in. System animator-disable
+is respected. All RemoteDialog paths share native window enter/exit animations
+(180/140ms opacity + centered 98–100% scale); native dismissal, Back, focus and
+callbacks retain their original timing. Window animation scale remains OS-owned.
+Validation: XML parse and diff whitespace checks, source lifecycle review. Per
+owner instruction no Android build, emulator run or headunit test performed.
+
+Headunit-driven TBox installation feasibility — 2026-11-27
+Owner asks whether USB installation/antenna enablement/updates can be initiated
+inside Voyah Iran. No implementation or device modification authorized/performed
+in this research. RemoteApi.kt already addresses local172.16.104.20:18782/local;
+that API depends on the installed agent and cannot bootstrap a stock TBox.
+Archived system.img trees under ../work/tbox-firmware-audit/extracted and
+voyah-tweaks-2.2.2vtr1.9/extracted contain sshd, sshd.socket ListenStream22,
+sshd@.service (sshd -i), sshd_config[_readonly] ListenAddress172.16.104.20,
+PermitRootLogin/PasswordAuthentication/PermitEmptyPasswords yes, UsePAM yes.
+No SSH enablement links found under extracted etc/systemd; other activation paths
+not yet audited. Config does not prove reachable service, valid credentials, empty
+root password or successful root login. Stock-X identity must not be inferred
+from the older extracted image; follow firmware/SOURCE-CORRECTION.txt.
+telemetry-installer/main.go only discovers via ADB, transfers telemetry-payload
+to /tmp/vi-remote-install and invokes install.sh. Device-side install requires
+root/aarch64/schema hashes, validates SHA256SUMS, installs services/persistent files.
+An SSH transfer/exec adapter can reuse this shared payload instead of duplicating
+Mac/Windows installation logic. Antenna installer similarly runs device-side;
+current kit is specific to validated2.0.7 binary hashes, not arbitrary C/X firmware.
+For productization: authenticate local privileged access, verify signed packages,
+preflight model/hash/storage/power, retain backup and rollback, run install detached
+from the connection with persistent status, reconnect/verify after network restart.
+First physical check: awake headunit -> stock TBox TCP22, authentication and id,
+small temporary transfer/checksum/removal; then controlled install/reconnect test.
+Without preexisting privileged LAN access, first-time bootstrap may still need USB.
+No universal firmware flashing or recovery capability established by SSH access.
+
+SMS drawer first-entry/exit correction — 2026-11-27
+Page-root entry now fades without translation: translating the main element creates
+a containing block for its fixed bottom navigation. Drawer clearance measures the
+actual dock top relative to its fixed root bottom (not dock height alone), updates
+on window/visual viewport resize/scroll and first animation frame. Removed unused
+CSS entry keyframes. Drawer entry/exit240ms; exit retains sheet opacity while
+sliding behind tabs, fading only the shade, so it does not vanish before movement.
+Regression offline-sms-motion-browser.cjs exercises first entry with saved number,
+clickable edit link above dock, actual entry/exit travel, reopening, dock offset,
+edit/cancel and online exit in Chromium/WebKit. Shared motion interruption/Escape/
+reduced-motion regression passes. No physical iPhone validation or publication.
+
+2026-11-27 publication: SMS drawer correction published before commit as requested.
+All6 changed/runtime manifest files verified through server and public HTTPS.
+Backup: /root/vi-remote-sms-web-backup-20261127-103855.
+Gateway, TBox and server configuration unchanged.
+
+SMS drawer initial delay — owner correction2026-11-27: first automatic opening
+waits for window load + document.fonts.ready, then500ms and two animation frames
+before the existing slide animation. Subsequent tab reopenings are immediate.
+The callback rechecks current vehicle eligibility/offline/dismissed state; incoming
+data or leaving the page during the delay cannot open an obsolete drawer. Browser
+regression checks initial hidden state and online-before-delay suppression.
+
+Drawer flash / downloaded-update notice — 2026-11-27
+First drawer preparation decodes the baked surface image before opening. A fresh
+reveal conceals sheet/shade until WAAPI effects are attached; nested content entry
+is reserved for form/action switches, avoiding double entrance fades.
+app-update.js observes registration.waiting/installed after existing SW completes
+its SHA256-verified cache. First install, incomplete/failed download and repeated
+events do not show a notice. Shared native dialog asks user to fully close/reopen;
+it waits behind existing dialogs and while document is hidden. No skipWaiting,
+forced reload or command interruption. Rechecks updates on visible resume after
+60s. Notification capability starts once this client version has been loaded.
+Source lifecycle reference: https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerRegistration/waiting
+Tests: browser state flow in Chromium/WebKit; actual service-worker lifecycle on
+isolated localhost fixture in Chromium; drawer entry/exit regressions both engines.
+Physical iPhone flash verification still required; not published in this step.
+
+Home startup flash correction — 2026-11-27
+Owner clarified flash affects the whole initial vehicle screen, not SMS drawer.
+Removed whole-vehicle entry fade. Inline black html/body canvas is available before
+stylesheets. Vehicle composition remains visibility:hidden (measurable) until fonts
+and the first viewport fit are ready; data-layout-ready reveals it at final scale.
+Motion helpers skip hidden composition ghosts; first decoded image assignment is
+direct, later image changes retain transitions. First20 RAF samples in Chromium
+and WebKit verify black canvas, measured first visible frame, opacity1, no root
+animation, stable stage transform and no placeholder ghosts. Drawer regression
+also passes. Physical iPhone cold launch still needs owner validation. Not deployed.
+
+2026-11-27 publication: initial vehicle-screen flash correction published before
+commit. All7 web files verified through server and public HTTPS. Backup:
+/root/vi-remote-sms-web-backup-20261127-110639. No gateway/TBox/config changes.
+
+۲۰۲۶-۱۱-۲۸ — رفع دورخط کنترل‌های تهویه در حالت pending:
+قانون climate.css برای button[aria-busy=true] حذف شد. این قانون با یک فرمان
+ترکیبی دور چند کنترل هم‌زمان کادر می‌کشید؛ مشکل فوکوس لمس نبود. aria-busy
+حفظ می‌شود، اما نمایش انتظار/نتیجه فقط در اعلان عمومی بالای صفحه است.
+فوکوس مخصوص کیبورد در interaction.css همچنان برای دسترس‌پذیری حفظ شده است.
+
+2026-11-29 — responsive climate/cards polish:
+Shared --card-unit derives from capped content width/369. Cabin preserves369:160;
+shortcuts preserve339:280 on home/climate/security. Climate geometry scales with
+width; canvases preserve intrinsic ratios. Battery artwork and map use aspect
+ratios; text/message cards retain intrinsic content height and scroll behavior.
+Schedule placeholder conflict fixed: panel [hidden] excludes .seat-schedule,
+whose visibility:hidden retains its width. No movement of four seat controls
+between scheduled/unscheduled, in C and X. Tests climate-responsive.cjs passed
+393x852 and430x932 with no horizontal overflow or shortcut/tab overlap.
+Screenshots/mockups: ../work/remote-responsive-20261129/. Browser fixtures, not
+physical iPhone tests. No server deployment or vehicle command in this change.
+
+2026-11-29 correction: climate shortcuts dock8.5px above tabs (not centered
+in remaining space). X timer/schedule cards remain visible. X plans encode heat
+0/1 plus seat settings, without a fake temperature; temperature plans remain C.
+Scheduled heat/cool selection belongs to the existing cabin buttons, never the
+time picker. While scheduled, button changes save a debounced draft, no actuator
+request. Native X recipes support900:1 for one-touch+front heat,900:8 suspend heat,
+900:9 stop cool/heat/front heat. Unknown X seat ventilation remains guarded.
+Scheduler persistence/RTC/duration lifecycle reused unchanged. Go climate tests,
+24native tests, X browser draft/no-immediate-send and C/X responsive tests pass.
+Source/payload helper updated, no agent release build/device install/deploy yet;
+physical timed wake/start/stop on X remains unverified.
+
+2026-11-29 X seat refinement: ventilation controls hidden entirely only in X.
+Heat+reserved schedule slots form a centered pair beneath each seat cushion.
+Hidden schedule stays in flow, so heat position remains unchanged. C retains
+three slots. Responsive browser checks both sizes, visibility, fixed positions,
+and captures both seats scheduled/unscheduled. No deployment performed.
+Evidence: ../work/remote-x-seat-layout-20261129/.
+
+2026-11-29: owner refinement, X seat control pairs move15 CSSpx inward
+(left +15,right -15), including reserved schedule slots; C unchanged.
+Responsive/stable-position checks pass; unscheduled render in
+../work/remote-x-seat-inset-20261129/x-pro-phone.png. Not deployed.
+
+2026-11-29: final X seat offset refined5px outward: left+10/right-10 CSSpx
+relative to centered pairs. Reserved schedule slots move with heat controls.
+
+2026-11-29 — عمر لایه‌های crossfade هنگام تعویض تب:
+- motion.js لایهٔ موقت را به زنجیرهٔ والدهای مبدأ وابسته نگه می‌دارد؛
+  app.js پیش از تعویض تب یا خروج از vehicle آن را هم‌زمان حذف می‌کند.
+- پاسخ دیررس برای عنصر زیر والد hidden انیمیشن قابل‌نمایش نمی‌سازد.
+  hidden فرزندان در کپی انیمیشن نیز حفظ می‌شود.
+- تست مرورگر motion-page-lifecycle.cjs: پاک‌شدن فوری، پاسخ دیررس، ورود دوباره
+  و حذف مبدأ پیش از پایان انیمیشن. تأیید روی مرورگر دسکتاپ؛ بررسی Safari واقعی
+  پس از انتشار باقی است. این اصلاح به‌تنهایی منتشر نشده است.
+
+2026-11-29 — تشخیص گان با سیگنال‌های مستقل AC/DC باتری مقدم بر VCU است؛
+جزئیات و تست‌ها در README-battery.txt. علامت جریان فقط در نمایش معکوس شد
+(شارژ مثبت، مصرف منفی)؛ قرارداد خام تی‌باکس تغییر نکرد.
+
+2026-11-29 — اصلاح خواستهٔ دکمهٔ روشن کردن صفحهٔ خودرو:
+فرمان همان ورود بدون کلید56:0 تست‌شده در صفحهٔ کنترل سابق است، نه برق1:241.
+تأیید قرمز با تأخیر10ثانیه حفظ شد. availability تی‌باکس از شروط همین فرمان
+استفاده می‌کند. جزئیات و محدودیت پروفایل X در SECURITY.txt ثبت شد.
+
+2026-11-29 — صندوق پیام‌ها:
+توضیح نگهداری یک‌ماهه ابتدای inbox زیر تب‌ها قرار دارد. صفحه‌بندی مشترک
+خاکستری با فلش‌های < و > و شماره فارسی جاری/کل وسط‌چین است؛ برای صفر تا50
+پیام کل نوار مخفی، ابتدا فقط بعدی و انتها فقط قبلی نمایش داده می‌شود.
+تعداد هر صفحه50 و بستهٔ انتقال20 حفظ شد. پاسخ Store.Query(list) اکنون total
+پس از prune دارد؛ برای عامل قدیمی وب‌اپ با شمردن batchهای باقی‌مانده تعداد
+واقعی را محاسبه می‌کند (در عامل جدید درخواست اضافی لازم نیست).
+تست مرورگر120 پیام و مرزهای0/1/50/51 با پاسخ جدید و قدیمی پاس شد؛ تست Go
+internal/sms پاس شد. این تغییر منتشر یا روی تی‌باکس نصب نشده است.
+
+2026-11-29 — آماده‌سازی انتشار و کامیت‌های موضوعی:
+شبکه/DNS، مسیر فرمان X/C و ورود بدون کلید، باتری، چیدمان تهویه، عمر انیمیشن،
+پیام‌ها و GPS در کامیت‌های جدا ثبت شدند. go test ./...، همه12 فایل تست native،
+تست‌های مرورگر keyless/messages/motion/climate-responsive و battery-policy پاس شدند.
+build-telemetry.py بسته‌های عامل/collector، نصب‌کننده‌های macOS ARM/Intel و
+Windows را ساخت؛ صحت تمام هش‌های payload بررسی شد. تست اجرای نصب‌کننده
+روی Windows انجام نشده و هیچ نصب تی‌باکسی در این انتشار انجام نشده است.
+شناسهٔ وب ساخته‌شده: vi-remote-static-77168762861ac07e67e9.
+انتشار موفق: پس از دو قطع اتصال در ارسال تک‌فایلی، بستهٔ واحد5.5MB منتقل شد؛
+تمام170 فایل از HTTPS با هش خروجی build تطبیق داده شدند. سرویس gateway فعال
+و هش تنظیمات و credentials ثابت ماند. بکاپ سرور:
+/root/vi-remote-bundle-20261129-090642/backup
+اسکریپت انتقال بسته در ../work/deploy-remote-bundle.py نگهداری شده است.
+
+2026-11-29 — انتشار افزایشی وب:
+deploy-static.py اکنون هش آخرین انتشار موفق را در پوشهٔ work/remote-deploy
+روی لپ‌تاپ ذخیره می‌کند؛ با یک درخواست هش واقعی سرور را نیز می‌خواند و فقط
+فایل‌های متفاوت را در یک بسته می‌فرستد. ابزار قدیمی تک‌فایلی کنار گذاشته شد.
+جزئیات قفل، بکاپ، rollback و سازگاری کش در server/DEPLOYMENT.txt است.
+آزمون واقعی بدون تغییر: صفر فایل از170، مدت2.2ثانیه. پنج تست تراکنش پاس شد.
+
+2026-11-29 — سیاست مالک برای بکاپ انتشار:
+فقط یک نسخهٔ قبلی در /root/vi-remote-previous نگهداری می‌شود؛ هر انتشار دارای
+تغییر همان محل را جایگزین می‌کند. بدون تغییر، بکاپ تازه ساخته نمی‌شود. آرشیو
+و stage موقت پاک می‌شوند. 29 پوشه/بستهٔ قدیمی حذف شدند (76,072,609 بایت)؛
+بکاپ ضروری آخر25,414 بایت باقی ماند. هش همهٔ فایل‌های وب پیش/پس یکسان و
+سرویس فعال بود. شش تست تراکنش، از جمله جایگزینی بکاپ قدیمی، پاس شدند.
+
+2026-11-29 — هدر مشترک و حفظ مرجع پرو:
+مرجع هندسهٔ پرو کامیت e8f601b3c6142c92deacf6030b7dcaf102c95ab0 است.
+کارت‌های تهویه و ردیف عملگرها در393×852 با آن تطبیق داده شدند؛ ردیف عملگر
+در y=674.5 و nav در y=756 است. فاصلهٔ پایین ردیف تا nav برابر11.5 واحد است.
+پوسته، تب‌ها و فاصله‌ها با --card-unit مقیاس می‌گیرند؛ safe area مستقل است.
+ارتفاع اضافهٔ ناشی از نسبت نمایشگر بالای ترکیب لحاظ می‌شود.
+استایل‌های پراکندهٔ عنوان حذف شدند. viewport.js پس از بارگذاری فونت، فقط
+متریک متن را اندازه می‌گیرد تا بالای حروف عنوان و آنلاین تراز شود؛ هیچ تصویر
+یا متن نمایشی با canvas تولید نمی‌شود. عنوان‌ها مرجع بصری مشترک «تهویه» دارند.
+پنج صفحه در393×852 و430×932 بررسی شدند؛ اختلاف لبهٔ قابل مشاهدهٔ عنوان‌ها
+زیر0.4px و اختلاف آنلاین با عنوان زیر1.4px بود. تست C/X و ثابت ماندن محل
+کنترل صندلی هنگام زمان‌بندی پاس شد. رندرها: work/remote-reference-e8f601b/final.
+
+
+2026-11-29 — قطع ارتباط مشترک صفحات:
+connection() همان وضعیت پاسخ خودرو با مهلت10ثانیه را برای inert کردن محتوای
+هر پنج صفحه و کنترل شماره‌های مسدودشده به کار می‌برد. تهویه، امنیت و پیام‌ها
+نیز کلاس stale می‌گیرند؛ freshness مستقل خودرو/باتری حفظ شده است. تب‌های
+اصلی و کشوی SMS بیرون این محدوده‌اند و فعال می‌مانند. با پاسخ تازه inert و
+کلاس قطع ارتباط برداشته می‌شوند، بدون تغییر disabledهای شرطی خود کنترل‌ها.
+تست مرورگر قطع/وصل/قطع در هر پنج تب پاس شد؛ فرمانی به خودرو ارسال نشد.
+
+2026-12-02 — Climate tab displays explicit remote bundle state, not manual HVAC.
+Removed C fallback hvacOn && !hvacCool => heat. Both X and C now require explicit
+exclusive hvacHeat/hvacCool flags with hvacOn; unknown/conflicting modes remain
+unselected and no cabin-air animation. Vehicle page keeps actual hvacOn warning.
+C collector now maps AC_OneTouchHeatSts (official C 0x2f1 bit34, length1) in addition
+to AC_OneTouchCoolSts bit33. X already maps both; no temperature inference is used
+for received state. Scheduled intent and optimistic own-command selection remain
+supported, with both mode booleans set for C/X. Collector/agent tests and browser
+mode matrix passed (manual HVAC at30C, missing flag, cool, heat, conflicting flags,
+HVAC off, C/X command overlays). Web delta published:3files/16530bytes/2.6seconds.
+
+اصلاح حرکت متن وب‌اپ ـ ۲۰۲۶-۱۲-۰۳:
+تغییر متن و عدد، برچسب‌های خودرو، ردیف پیام و متن اعلان فرمان بدون کراس‌فید
+یا حرکت مستقل انجام می‌شود. حرکت پنجره/کشو، تصاویر و انیمیشن شارژ حفظ می‌شود.
+
+رمز اختصاصی خودرو برای جفت‌سازی — ۲۰۲۶-۱۲-۰۳
+برای هر VIN در جدول subscriptions یک رمز تصادفی مستقل تولید می‌شود. ثبت/تمدید
+از مسیر RegisterOrRenew، رمز خودروهای جدید را در همان تراکنش می‌سازد و رمز قبلی
+را در تمدید تغییر نمی‌دهد. مهاجرت راه‌اندازی، رکوردهای قدیمی فاقد رمز را تکمیل می‌کند.
+ستون pairing_password_hash فقط Argon2id است؛ pairing_password_recovery نسخهٔ
+RSA-OAEP-SHA256 قابل بازیابی با کلید خصوصی مدیر است. کلید خصوصی روی سرور نیست.
+یک جفت کلید مدیر برای همهٔ خودروها کافی است؛ انتقال همان کلید به لپ‌تاپ جدید ممکن است.
+ابزار آفلاین: remote/tools/pairing-password/password-tool.py؛ کلید واقعی خارج از گیت
+در /Users/hosseinabrar/voyah/private/pairing-password نگهداری می‌شود.
+
+هدیونیت توکن اشتراک امضاشده را به تی‌باکس می‌دهد؛ تی‌باکس VIN را از امضای معتبر
+می‌گیرد و برای شناسهٔ مسیر موجود، تغییر VIN را نمی‌پذیرد. دعوت یک‌دقیقه‌ای ابتدا
+در سرور ثبت می‌شود. QR نسخهٔ ۳ شامل VIN است و هیچ رمز خودرو یا کلید بازیابی ندارد.
+گوشی بعد از اسکن رمز را می‌پرسد. پاسخ سرور مجوز امضاشده‌ای است که به VIN، شناسهٔ
+تی‌باکس، دعوت، کلید عمومی تی‌باکس و کلید عمومی همان گوشی مقید است. تی‌باکس قبل از
+ثبت گوشی، امضا و همهٔ قیود و انقضا را بررسی می‌کند. حذف فرم وب، شرط تی‌باکس را حذف نمی‌کند.
+رمز فقط در حافظهٔ درخواست گوشی است؛ در ذخیره‌سازی مرورگر یا QR نگهداری نمی‌شود.
+موفقیت یا شکست تأیید رمز، مهلت اصلی یک‌دقیقه‌ای دعوت را تمدید نمی‌کند.
+محدودیت تلاش ناموفق برای VIN در دیتابیس نگهداری می‌شود و با ری‌استارت پاک نمی‌شود.
+
+جفت‌سازی جدید نیازمند نسخهٔ جدید هدیونیت، تی‌باکس ۱.۰.۱۳/کد ۱۴ و وب‌اپ جدید است.
+دسترسی گوشی‌های قبلی تغییر نکرده؛ عملیات انتقال مالکیت به درخواست مالک اضافه نشده است.
+ورود مستقیم SQL مسیر ثبت محصول نیست؛ رکوردهای جدید باید با سرویس ثبت شوند تا رمز
+در همان تراکنش تولید شود. درج دستی رکورد فاقد رمز تا مهاجرت بعدی امکان جفت‌سازی ندارد.
+
+اعتبارسنجی: تست‌های Go جفت‌سازی و SMS، تست‌های backend و مهاجرت PostgreSQL،
+تست HTTP با دیتابیس جدا و آزمون مرورگر گذشتند. روی سرور ۱۳۵ VIN موجود رمز یکتا گرفتند؛
+فیلدهای قبلی اشتراک با مقایسهٔ هش تجمیعی ثابت ماندند و بازیابی واقعی به‌صورت محلی تأیید شد.
+وب‌اپ با آپلود تفاضلی ۵ فایل منتشر شد. تست فیزیکی جفت‌سازی روی خودرو در این نوبت انجام نشد.
+
+اصلاح نمایش رمز خودرو: VIN از DOM و متن پنجرهٔ دریافت رمز حذف شد؛
+رمز حضوری تحویل مالک می‌شود. VIN همچنان در قرارداد داخلی QR و درخواست تأیید
+وجود دارد؛ این اصلاح صرفاً حذف نمایش است و مخفی‌سازی پروتکل محسوب نمی‌شود.
+ابزار آفلاین رمز اکنون بدون آرگومان منوی بازیابی/تولید دارد. تولید رمز از کلید عمومی
+فعلی استفاده می‌کند و دو ستون هش Argon2id و بازیابی RSA-OAEP را همراه SQL تراکنشی
+چاپ می‌کند. هیچ اتصال یا تغییر خودکاری در سرور ندارد و دسترسی‌های قبلی را لغو نمی‌کند.
+آزمون ابزار آفلاین: هر دو گزینهٔ منو، رد VIN نامعتبر، بازیابی رمز تولیدشده و
+سازگاری دوطرفه با PairingPasswords.cs واقعی سرور تأیید شد؛ هیچ رمز واقعی تغییر نکرد.
+
+۲۰۲۶-۱۲-۰۴ — انتقال نصب هدیونیت به X با همان ADB بهینه شد: توافق maxdata،
+تجمیع readهای کوتاه ZIP و فریم‌های SYNC، اتصال مشترک چند فایل و deadline محدود.
+هیچ SSH daemon یا پچ ریبوت جدیدی اضافه نشد؛ مسیر C و نصاب USB دست‌نخورده‌اند.
+شرح و شواهد آزمون: docs/tbox-x207-inactive-install-test-20261202.fa.txt.

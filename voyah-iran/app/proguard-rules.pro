@@ -41,6 +41,7 @@
 # Keep protection boundaries/auditable class identities, but obfuscate names.
 # Generated sealing key and reader must be selected into DPT, never plain root DEX.
 -keep,allowobfuscation class com.abrar.raha.intent.** { *; }
+-keep,allowobfuscation class com.abrar.voyahiran.feature.remote.install.** { *; }
 # JNA resolves these custom native interfaces and their method names reflectively.
 -keep interface * extends com.sun.jna.Library { *; }
 
@@ -48,3 +49,37 @@
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;
 }
+
+# JSch selects negotiated algorithms by class name.
+-keep class com.jcraft.jsch.** { *; }
+-dontwarn org.bouncycastle.**
+-dontwarn com.jcraft.jsch.agentproxy.**
+
+# JSch desktop agent, Kerberos and optional log adapters are not used by the
+# Android TCP/password/private-key installer transport. Keep SSH algorithms above.
+-dontwarn com.sun.jna.platform.win32.BaseTSD$ULONG_PTR
+-dontwarn com.sun.jna.platform.win32.Kernel32
+-dontwarn com.sun.jna.platform.win32.User32
+-dontwarn com.sun.jna.platform.win32.WinBase$SECURITY_ATTRIBUTES
+-dontwarn com.sun.jna.platform.win32.WinBase
+-dontwarn com.sun.jna.platform.win32.WinDef$HWND
+-dontwarn com.sun.jna.platform.win32.WinDef$LPARAM
+-dontwarn com.sun.jna.platform.win32.WinDef$LRESULT
+-dontwarn com.sun.jna.platform.win32.WinDef$WPARAM
+-dontwarn com.sun.jna.platform.win32.WinNT$HANDLE
+-dontwarn com.sun.jna.platform.win32.WinUser$COPYDATASTRUCT
+-dontwarn org.apache.logging.log4j.Level
+-dontwarn org.apache.logging.log4j.LogManager
+-dontwarn org.apache.logging.log4j.Logger
+-dontwarn org.ietf.jgss.GSSContext
+-dontwarn org.ietf.jgss.GSSCredential
+-dontwarn org.ietf.jgss.GSSException
+-dontwarn org.ietf.jgss.GSSManager
+-dontwarn org.ietf.jgss.GSSName
+-dontwarn org.ietf.jgss.MessageProp
+-dontwarn org.ietf.jgss.Oid
+-dontwarn org.newsclub.net.unix.AFUNIXServerSocketChannel
+-dontwarn org.newsclub.net.unix.AFUNIXSocketAddress
+-dontwarn org.newsclub.net.unix.AFUNIXSocketChannel
+-dontwarn org.slf4j.Logger
+-dontwarn org.slf4j.LoggerFactory

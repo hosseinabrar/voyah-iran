@@ -1,0 +1,12 @@
+{
+  "2.0.7": {
+    "file": "sms-2.0.7.bin",
+    "target": "hrild",
+    "sha256": "f4ce52c96f78e8790753da5f5ab6519ace823698fdeeb6ee8c1bddb56233e1d0"
+  },
+  "2.2.2": {
+    "file": "sms-2.2.2.bin",
+    "target": "rild",
+    "sha256": "053284b31f47e7616e1509c9afac28b7015aaa5698f12b8a5d9a2bd96d163f43"
+  }
+}

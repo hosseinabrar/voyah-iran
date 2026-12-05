@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+. /data/vi-remote/bin/oem-env.sh
+unset PYTHONPATH PYTHONHOME PYTHONSTARTUP LD_PRELOAD LD_AUDIT
+exec /data/vi-remote/bin/r7 "$@"

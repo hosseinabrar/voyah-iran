@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="RemoteDialogMotion">
+        <item name="android:windowEnterAnimation">@anim/remote_dialog_enter</item>
+        <item name="android:windowExitAnimation">@anim/remote_dialog_exit</item>
+    </style>
+</resources>

@@ -53,7 +53,8 @@ try {
     try {
         $minifyValue=([bool]$settings.MinifyEnabled).ToString().ToLowerInvariant()
         Write-Host "Release minify: $minifyValue"
-        & (Join-Path $android 'gradlew.bat') --no-daemon "-Pvoyah.minify=$minifyValue" :app:assembleRelease
+        $protectionValue=([bool]$settings.ProtectionEnabled).ToString().ToLowerInvariant()
+        & (Join-Path $android 'gradlew.bat') --no-daemon "-Pvoyah.minify=$minifyValue" "-Pvoyah.protection=$protectionValue" :app:assembleRelease
         if ($LASTEXITCODE -ne 0) { throw 'Android release build failed.' }
     } finally { Pop-Location }
     $built = Join-Path $android 'app/build/outputs/apk/release/app-release.apk'

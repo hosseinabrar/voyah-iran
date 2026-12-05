@@ -1,0 +1,20 @@
+
+#controlsPanel{height:100%;display:flex;flex-direction:column;gap:14px;min-height:0}
+#controlsPanel[hidden]{display:none}
+#controlsGrid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(4,minmax(0,1fr));gap:12px;flex:1;min-height:0}
+#controlsGrid button{font:inherit;font-weight:700;font-size:15px;border-radius:12px;border:1px solid #536575;background:#1b2935;color:#f3f6fa;padding:10px;overflow-wrap:anywhere}
+#controlsGrid button:disabled{opacity:.4}
+.controls-paging{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.controls-paging button{padding:9px 18px;font:inherit}
+
+#controlParametersDialog{box-sizing:border-box;width:calc(100% - 24px);max-width:440px;max-height:85dvh;overflow:auto;background:#1b2935;color:#f3f6fa;border:1px solid #536575;border-radius:16px;padding:18px}
+#controlParametersDialog::backdrop{background:rgba(0,0,0,.7)}
+#controlParametersTitle{font-size:20px;margin:0 0 14px}
+.control-parameter-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.control-parameter-grid label{display:flex;flex-direction:column;gap:5px;font-size:14px}
+.control-parameter-grid input,.control-parameter-grid select{box-sizing:border-box;width:100%;min-width:0;padding:8px;font:inherit;color:inherit;background:#101820;border:1px solid #536575;border-radius:8px}
+.control-wide{grid-column:1/-1}.control-wide small{font-size:12px}
+#controlOptionalParameters{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+#controlOptionalParameters label{font-size:14px}
+.control-dialog-actions{display:flex;gap:10px}.control-dialog-actions button{flex:1;font:inherit;padding:10px}
+#controlsCancelSchedule{font:inherit;font-size:14px;padding:6px;background:#273744}

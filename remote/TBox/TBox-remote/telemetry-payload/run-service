@@ -1,0 +1,40 @@
+#!/bin/sh
+set -eu
+export PYTHONDONTWRITEBYTECODE=1
+. /data/vi-remote/bin/oem-env.sh
+case "$1" in
+ agent)
+  /data/vi-remote/bin/r5 r09 || { echo "Version presentation failed" >&2; exit 1; }
+  /bin/sh /data/vi-remote/bin/factory-network.sh apply >/data/vi-remote/factory-network.log 2>&1 || echo "OEM domain policy failed; inspect factory-network.log" >&2
+  /data/vi-remote/bin/r5 r08 restore >/data/vi-remote/ivi-init.log 2>&1 || echo "Presentation restore failed" >&2
+  exec /data/vi-remote/bin/r1 -listen 172.16.104.20:18782 -headunit 172.16.104.40;;
+ collector)
+  vns_hash=$(sha256sum /mnt/hirain_app/usr/lib/libvns.so 2>/dev/null | cut -d ' ' -f 1)
+  if [ "$vns_hash" = c12b887d5981052f1b44f3c583e5e60953d674596676b45e6b78f6f49d75729c ]; then
+   exec /data/vi-remote/bin/r3 --collect-x
+  fi
+  exec /data/vi-remote/bin/r2 -xml /mnt/hirain_app/etc/vns/dbc/can-in.xml;;
+ sms)
+  # Serial autologin may start us before the OEM bus/rild is ready.
+  # Re-discover the bus each time; keep one small log for this boot/attempt.
+  log=/data/vi-remote/sms-init.log
+  : > "$log"
+  ready=0
+  n=0
+  while [ "$n" -lt 30 ]; do
+   . /data/vi-remote/bin/oem-env.sh
+   if busctl --address="${VI_OEM_BUS_ADDRESS:-unix:path=/tmp/.hirain-dbus}" --no-pager --timeout=2 introspect gdbus.hcommon.rild /gdbus/hcommon/rild gdbus.hcommon.rild.sms >/dev/null 2>&1; then
+    ready=1; break
+   fi
+   sleep 2; n=$((n+1))
+  done
+  [ "$ready" = 1 ] || { echo 'ERROR: I133' >> "$log"; exit 1; }
+  for attempt in 1 2 3; do
+   . /data/vi-remote/bin/oem-env.sh
+   echo "SMS initialization attempt $attempt" >> "$log"
+   if /data/vi-remote/bin/r5 r03 >> "$log" 2>&1; then exit 0; fi
+   [ "$attempt" = 3 ] || sleep 3
+  done
+  exit 1;;
+ *) exit 2;;
+esac

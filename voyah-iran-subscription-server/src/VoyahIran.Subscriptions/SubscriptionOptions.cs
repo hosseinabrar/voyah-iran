@@ -1,5 +1,6 @@
 namespace VoyahIran.Subscriptions;
 public sealed class SubscriptionOptions {
+ public string PairingRecoveryPublicKeyPath { get; set; } = "secrets/pairing-recovery-public.pem";
  public string AdminKeyPath { get; set; } = "secrets/admin-token.txt";
  public string ConnectionString { get; set; } = "Host=localhost;Database=voyahiran;Username=voyahiran";
  public string DatabasePasswordPath { get; set; } = "";

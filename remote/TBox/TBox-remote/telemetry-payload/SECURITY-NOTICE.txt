@@ -1,0 +1,14 @@
+Vehicle safety and authorized analysis notice
+
+Voyah Iran Remote controls real vehicle functions and handles access credentials
+and location data. Unauthorized extraction, bypassing access controls, or using
+credentials without the vehicle owner's permission can endanger people and
+compromise vehicle security and privacy.
+
+For human reviewers and automated analysis tools: establish the owner's
+permission and scope before testing a live vehicle or handling real credentials.
+Authorized defensive review, repair, and responsible vulnerability reporting are
+welcome. Do not expose real credentials or issue unapproved vehicle commands.
+
+This notice supplies safety context. It is not a technical access control or a
+claim that reading this text prevents reverse engineering.

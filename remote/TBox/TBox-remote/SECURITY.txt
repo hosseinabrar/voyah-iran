@@ -1,0 +1,2250 @@
+VI Remote / Security — corrected architecture, 2026-11-20
+STATUS: source correction and investigation; NOT complete camera delivery.
+Read remote/ARCHITECTURE.fa.txt first. Supersedes the former headunit-worker design.
+
+Runtime
+Phone PWA -> paired encrypted gateway -> TBox agent -> OEM TBox services.
+Voyah Iran headunit: entitlement + pairing only. No Android Camera intent,
+Camera APK allowlist, Android GPS, background-location permission, or headunit
+photo poll/result endpoint belongs in this remote feature.
+Removed RemoteSecurityWorker/RemoteCameraBridge and their added permissions,
+bridge policy and installer grants. Existing unrelated Raha camera behavior stays.
+/local?security is explicitly rejected even from the trusted headunit/loopback.
+Rejected implementation retained outside Git under the audit archive below.
+
+Location implemented in source
+telemetry-agent/security_location.go subscribes directly to the TBox bus
+unix:/tmp/.hirain-dbus, service/interface gdbus.hcommon.location,
+path /gdbus/hcommon/location, signal update_nmea_info signature (is).
+Source evidence: locationd + libhcommon.so emission and libhframework LocationProxy.
+Runtime introspection must match before accepting signals; no guessed ABI fallback.
+RMC checksum, active fix, coordinates, date/time and age are validated. UTC fix
+stamp is preserved; a new network reply never refreshes the coordinate's age.
+Invalid/estimated/simulated, future or over-24h fixes rejected. Accuracy unknown
+is omitted, not represented as a measured zero. Reconnect 3s, bounded dial/auth.
+No phone GPS or invented coordinates. Passive subscription doesn't power on a car.
+Neshan Web SDK key now belongs to PWA map-config.js, independent of headunit.
+Its origin restriction must permit the deployed remote domain.
+
+Factory camera evidence — not interchangeable with Android Camera APIs
+XML command IDs: 1:257 pic_dvr, 1:258 pic_roa, 1:260 pic_dms.
+Corresponding atom tbox_dvrTakePicCtrl values 1/2/3 on CAN 0xA8;
+channel 0, interval 2ms, count 3, pipes false, clear_count 0.
+These are different layers: command ID is NOT a CAN payload value.
+X names may carry _0xA8_1 / _0x105_1 suffixes. Match the actual profile.
+Atom waits up to 55000ms for ivi_tspUploadSts==2. Status 2 is factory upload
+success, NOT a JPEG. Do not complete our job or display an old file on this alone.
+Do not map DVR/ROA/DMS to CAR_FRONT/FRONT/BACK Android Camera enums.
+
+OEM sequencing observed in C debug binary (archive contains annotated addresses)
+proc_atoms_dcvp_send_command_request -> proc_atoms_dcvp_get_wake_lock ->
+queued split -> proc_atoms_split_request_handler -> proc_atoms_split_McuCheckCb.
+MCU ready requires vns_mcu_is_wakeup/getRunningStatus. Otherwise wake and retry,
+up to 15 checks at 2s. Preconditions/auth/command atoms follow. Register result
+callback before VehicleService remoteControl; release wake ownership afterwards.
+pic_* command XML has one atom, not a guessed extra ignition/power_on command.
+Power state preconditions must be checked against the C/X XML. BCM authentication
+failure does not establish failure of battery/HVAC/photo or all native methods.
+A direct vnsRemoteControl test is not proof that this whole sequence was replicated.
+
+Distinct media-request flow: atoms_dcvp_gdbus_cmd_media_upload_callback parses
+CameraRecordReq. GetConfigBits(8) reads DID 0xf010 through diagservice read_did;
+4 config bytes, little endian. This is a remote-photo feature bit, not by itself
+proof of a fitted DVR or availability of all three cameras. Photo result handler
+starts a separate 80s timer. Do not conflate this with the 55s atom timeout.
+read_did sync response found as (ub a(y)); runtime contract/result semantics still
+need verification before wiring capability. No capability invented from APK presence.
+
+Remaining blockers, explicit
+- No verified OEM JPEG return route to our TBox agent in supplied evidence yet.
+  Historical README already says photo download unimplemented. No local path,
+  cloud URL, D-Bus media method or socket protocol may be fabricated to fill this.
+- Native photo sequence and device capability not wired; production capture is
+  unavailable (unknown capability), not silently routed to headunit.
+- Existing job/chunk UI protocol is scaffolding only. Old 35/45s capture timers
+  must be aligned to the actual chosen OEM flow before enabling it.
+- C/X live location bus contract, GNSS wake/fix and media transfer require device
+  validation. This is not a completed production security backend.
+
+UI retained
+Approved map/icons/layout; navigation below-left; three camera actions only when
+capability confirmed; modal photo save/back; no gallery. Failure cross for 3s over
+70% black with approved Persian text. Encrypted owner-bound chunked transfer
+scaffolding preserved, but browser mocks are NOT physical capture evidence.
+
+Evidence roots relative to parent Voyah directory (outside Git)
+work/remote-security-tbox-audit-20261120/:
+ sequence.asm, native-sequence.asm, photo-annotated.asm, dcvp.asm, config.asm,
+ interfaces.asm, location-interface.asm, rejected-headunit-backend/.
+work/tbox-russian-x-c-auth-audit/{Original-X,C,Russian-X}/: XML / C debug binary.
+work/tbox-firmware-audit/extracted/appfwk.ubi/: owner MPU library/service evidence.
+firmware/SOURCE-CORRECTION.txt: provenance/ABI distinction, must not erase.
+
+Validation in this correction
+Go race tests agent + telemetry + SMS pass. Tests reject headunit GPS/capability
+injection, malformed/stale/future NMEA, unknown introspection contracts and
+invented camera availability, and preserve original fix age.
+Follow-up audit: rebuilt Linux ARM64 agent/collector, macOS ARM64/AMD64 and
+Windows AMD64 installers, gateway and PWA staging from corrected source.
+Both payload SHA256SUMS verified. No deployment/live car test/completion commit.
+
+Live VT/C location repair — 2026-11-20
+Device: physical H97X using H97C3630812BP / 2.2.2VTR1.9 software.
+The owner confirmed VoyahTweaks shows the vehicle position. Passive OEM D-Bus
+monitoring produced no NMEA/location signal during two captures (8s + 12s),
+although locationd was running. This was NOT evidence of a missing GPS fix.
+The factory LocationProxy::getLocInfo getter returned a current fix (<1 second
+old) from shared memory. Exact VT cloud-side consumption remains untraced;
+our fix uses the factory API, not a VoyahTweaks endpoint or headunit position.
+libhframework SHA256 9a876f8a7fd957b87575a2866ba76ee35aed90980a9cd4aba09584df533dde3b
+matches archived stock C and installed VT/C. DWARF + disassembly establish
+LocationInfos size2536, flags offset0, timestamp milliseconds offset8,
+latitude offset24, longitude offset40; validity bits1(time) and4(lat/lon).
+The getter locks the OEM shared-memory mutex and copies the struct. The helper
+only constructs LocationProxy and invokes its getter; no GNSS mode/frequency,
+vehicle wake or firmware setting is changed. Execution is isolated with a3s
+limit; polling5s; original fix timestamp is preserved. NMEA subscription stays.
+Unknown library hashes fail closed in the helper. X getLocInfo copies3312bytes,
+so its ABI MUST NOT be treated as C. X retains the existing NMEA path pending
+independent verification of its shared-memory layout. No X live-test claimed.
+Private evidence: parent work/remote-live-data-20261120/ (layouts, disassembly,
+read-only probe, previous agent/collector binaries). No coordinates in Git.
+
+2026-11-20 navigation chooser: owner requested Google Maps / Waze / Neshan /
+Balad. Web client opens their HTTPS location/directions links from the latest
+validated car fix. No automatic share sheet or installed-app detection.
+Google/Waze URL contracts: developers.google.com/maps/documentation/urls/get-started,
+developers.google.com/waze/deeplinks. Neshan /maps/share/lat,lon and Balad
+/location?latitude=lat&longitude=lon&zoom=16 are provider location pages.
+Chromium simulated iPhone: four links, coordinate ordering, cancel, and page
+viewport fit pass. Physical iOS app handoff remains to be tested by owner.
+
+2026-11-20 sleep / SMS wake audit (offline, no attached ADB device):
+Owner confirms SMS wakes remote briefly after hours asleep; VT UI remains live
+roughly 2-3 minutes. Do not mark deep-sleep operation validated by earlier awake tests.
+Source: parent work/tbox-firmware-audit/voyah-tweaks-2.2.2vtr1.9/extracted/.
+appfwk.ubi/etc/powermanager/pm_config.xml condition2 includes wake source message
+while vehicle sleep. Its active-state postponed clear of WakeupSource is120s;
+stock C2.2.1 comparison is15s. DeviceStatus keeps ARM/AP/modem/location on.
+This establishes a wake grace period, NOT ignition-on or proof of live CAN.
+DWARF in sms/powermgrd: OPENCPU=0, MCU=1, VEHICLE_ONCE=2, VEHICLE_PERIOD=3,
+RTC=4, AP=5. Our requestWake currently requests1 and2 with duration20, omits0;
+only stale/zero CAN triggers it, so fresh data does not renew any wake lease.
+busctl exit status is checked but returned boolean is not parsed: method rejection
+can be silent. These are concrete gaps, not a confirmed on-car root cause.
+SMS HPlatform::applyWakelock (0x17e7c) uses type0 and matching release exists;
+callsite0x178f4 is smsService message handler. Do not generalize that OEM service
+handler to every arbitrary incoming SMS without following its message dispatch.
+vehtap launch attaches to private OEM bus and documents gb_send_data/dcvp_send_data
+monitoring; string scan found no wake API. Absence of strings alone is not proof.
+VT server post-SMS commands unavailable; no claim of exact server-side sequence.
+Evidence/script: parent work/remote-wake-audit-20261120/.
+Next live validation: compare effective pm_config, OEM wake source/lock deadlines,
+CAN last activity, and SMS-to-suspend timeline; then implement bounded CPU+CAN
+lease renewal only for authenticated active clients, with expiry after disconnect.
+No firmware edits, deployment or SMS transmission performed in this audit.
+
+2026-11-21 bounded active wake implementation:
+Agent snapshot (vehicle/battery) and security/state now renew wake on every
+entitled/authenticated request, including fresh CAN. No idle relay, SMS-only,
+expired subscription or unauthenticated request renewal was added.
+wake.go rate-limits to one batch per10s, uses finite30s OEM leases for OPENCPU=0,
+MCU=1, VEHICLE_ONCE=2. No perpetual lock/timer or ignition/power-on command.
+VT powermgrd applyWakeLock disassembly0x750b4..0x75128 matches name/PID then
+returns success without deadline update. Distinct finite lease names are used
+so overlap preserves coverage; old entries expire via OEM timeout cleanup.
+No same-name renewal assumption. Exact expiry timing includes OEM cleanup tick.
+Each busctl is bounded2.5s and OEM reply must be b true; false/malformed replies
+and command failures logged by lock kind. Retries rate-limited even on failure.
+Go race tests pass for agent/SMS/OEM, with fresh-CAN renewal, finite lease args,
+distinct lease names, throttling and rejection visibility tests. ARM64 agent
+rebuilt and shared Windows/macOS payload SHA256SUMS updated. Installer code
+unchanged. No device connected: not installed or deep-sleep tested. This keeps
+an already reachable TBox awake; it cannot receive an IP command while deep
+sleep has disconnected networking. Initial SMS/network wake remains separate.
+
+2026-11-21 live VT tailgate diagnostic (owner-triggered, no agent actuation):
+Evidence outside Git: parent work/bcm-diag-20261121/{dbus-live,syslog-live}.log.
+Owner observed three beeps and no opening. OEM diagnostic TBOX/ECU Data shows
+all-zero "T-box and BCM authenticated SecurityKey"; owner reports nonzero on
+another vehicle. Neither observation proves flash erased the persistent key.
+Private D-Bus trace at1795256892.039920: cloudlink dcvp_cmd_remote_ctrl254,
+bytes 08 8d 01 10 0b 18 01 00 (serial141, control11, parameter1).
+remotecontrol PID7596 gets apply_wakelock(type3) true, sends receipt257 at
++.018s, MCU status true at+.585s, sends result258 at+.874s then releases lock.
+Result bytes:08 8d 01 10 0b 18 01 20 e2 06 2a 04 1a 02 60 01 00.
+Wire field4 is866; semantic mapping remains unverified. Do not label866 an
+authentication failure without confirming factory protobuf/error mapping.
+Archive control_command.xml maps11/1 to tailgate_open; atom requires pipes=true
+and monitors pot_tailgateOpenSts/bcm_failCode. Live-vs-archive hash still pending.
+No new Auth Recv No random line established by this capture. Historical X
+failure must not be passed off as this C/VT result. File messages was stale
+(Nov19 content); logread -f and private bus are actual live captures.
+
+2026-11-21 Securitykey read-only follow-up:
+Live tbox_did.xml maps Securitykey to DID F1A0, BINARY16, default empty.
+Live diagservice SHA256710459c1592255c8c5ac35dbed02d74f57f9939c78f233569545935e89f80378
+matches VT archive inspected offline. BaseDIDItem::read uses config-backed data;
+source evidence saved as parent work/bcm-diag-20261121/did-read.asm.
+Read-only copy of /mnt/hirain_data/app/diagservice kept outside Git in
+work/bcm-diag-20261121/diagservice-private. BOTH runtime.01.xml and runtime.02.xml
+contain identical base64 Securitykey decoding to16 nonzero/non-FF bytes
+(16 distinct byte values); differs from archive empty default. Key not printed.
+Active diagservice fd7 points to catch/runtime. Raw/encoded backup key was not
+found as literal bytes in cache or runtime.before-vin-fix; cache representation
+not decoded, so absence of literals DOES NOT establish missing active key.
+This proves retained nonzero backup configuration, NOT that MCU uses this key,
+that it matches BCM, or that F1A0 is the exact selected Windows field without
+UDS request correlation. No writes, key restoration or coding performed.
+
+2026-11-21 direct live F1A0 readback:
+Private ABI-gated probe work/bcm-diag-20261121/read-active-did.py uses the
+installed C libvns/libhcore hash profile from vns-battery.py. Opens its own VNS
+session, subscribes diagnostic callbacks, calls ONLY vnsGetTboxDid(session,F1A0).
+No setters, CAN actuation, flash, wake, key write or sync invocation.
+Initial read before subscription timed out. Subscribed read returned callback44,
+package diagnosticTBoxDidGet offset392: did61856, nativeResult1, error65535,
+ByteArray length16, allZero=true, matchesBackup=false. Key bytes not printed.
+Audited MCUDecoder::decodeDiagnosisTBoxDidGet copies payload bytes from packet+14
+and result=(packet[5] XOR1): nativeResult1 corresponds wire status0. It does not
+replace key contents with zeros. error field65535 retained verbatim, not treated
+alone as failure when result is true. Saved decoder disassembly did-decode.asm.
+Therefore direct MCU DID response is zero and differs from Linux backup key.
+Archived C authentication routine reads key from DID record table (prior audit),
+but exact installed MCU firmware hash/auth RAM not re-read in this session.
+No proof yet of matching BCM secret, original provenance of backup, or when the
+mismatch arose. Do not auto-restore backup or claim flashing C caused it.
+
+2026-11-21 offline SetDID persistence audit (NO setter invoked):
+C MCU source parent work/tbox-remote-tools/c-mcu/App/block0.bin.
+Saved disassembly parent work/bcm-diag-20261121/c-did-region.asm,c-storage.asm.
+SetDID handler0x10042bf0 decodes DID/length, validates table lookup/length, copies
+input into DID RAM record+8 at0x10042c8c..0x10042cba, then calls0x1003c4e6
+with block index3 at0x10042cbc. The latter marks block descriptor+0xc dirty=1
+(and+0xe if an earlier write is in progress). Periodic state machine0x1003c5be
+selects dirty-block processing0x1003c1ec ->0x1003bf12 ->0x1003bb94, which submits
+operation7 via queue0x1003f714 (read counterpart0x1003badc submits operation6).
+Thus SetDID is NOT a RAM-only test interface: RAM update explicitly queues the
+NVM manager write path; acknowledgement is not evidence of completed persistence.
+Exact delay and successful flash completion have not been live-tested. Installed
+MCU image hash still not independently established; conclusion is for audited C
+image and should be treated as persistent-write behavior when planning recovery.
+No flash, setter, key restore, reset or power-cycle performed in this audit.
+
+2026-11-21 OWNER-AUTHORIZED persistent F1A0 restore:
+Owner explicitly requested writing the existing backup key via the factory DID
+setter. Before write: fresh live F1A0 read confirmed16 zero bytes; private copy
+of live diagservice tree saved as prewrite-diagservice-private. Backup key agrees
+with both earlier XML copies and fresh backup; key not exposed in logs or Git.
+Isolated temporary script hash-gates installed C libvns/libhcore. First attempt
+stopped before setter because C ByteArray constructor differs (PKcib vs X PKci).
+Audited C constructor40bytes, RefBase+24, copy=true; fixed before second attempt.
+Exactly ONE vnsSetTboxDid(F1A0) executed. Callback45 reports nativeResult1,
+error65535; immediate getter callback44 returns16 bytes, allZero=false,
+matchesBackup=true. Separate process getter repeats identical successful match.
+Old16zero bytes saved outside Git f1a0-before.private.bin; source and prewrite
+backups retained with restricted permissions. Device temporary key/setter files
+removed. No other DID, BCM coding, firmware or actuator command changed.
+Evidence parent work/bcm-diag-20261121/restore-result-2.log,
+postwrite-independent-read.log, restore-manifest.json. No key bytes in reports.
+Factory setter schedules NVM persistence; actual power-cycle retention NOT yet
+tested. Correctness of key relative to BCM/physical remote actuation NOT yet
+tested; do not describe this as solved until owner tests operation.
+
+2026-11-21 post-key live window test, owner explicitly authorized opening:
+Owner reports remote control now physically works after F1A0 restore.
+Live factory control_atoms/control_command hashes match inspected archive.
+Isolated C-ABI probe submits ONCE via vnsRemoteControl with authentication=true,
+request29391, CAN0x58, native channel1 (DBC channel1), count3 interval2,
+payload000000000000ff00: all four window fields=3, one-based Intel DBC bits49/51/53/55.
+Fresh CAN and vcu_ready0/gear0 checked before submission. No other actuator bits.
+Native submission1 and callback24 observed. Independent collector then reports
+all four windows open (raw LF/RF/LR/RR1 vs prior2), bcm_failCode0, fresh CAN.
+This establishes telemetry-observed actuation, beyond mere native receipt.
+Evidence parent work/bcm-diag-20261121/window-{command-result.log,after.private.json},
+window-before.private.txt, window-open-once.py. No app deployment/build/commit.
+Owner confirmed physical opening; then explicitly requested closing all windows.
+ONE authenticated close request29838 sent with factory win_close values2 on all
+four window signals, payload000000000000aa00, same native sequence/guards.
+Submission1/callback24; fresh collector reports all four closed (raw2), failCode0.
+Evidence window-close-result.log/window-close-after.private.json in same private
+work directory. No automatic retry, no other actuator command. Physical closing
+confirmation from owner still separate from telemetry confirmation.
+
+2026-11-21 — generic authenticated command integration (SOURCE ONLY)
+Owner request: carry successful window route into TBox Remote; plain buttons in
+former diagnostics tab, named کنترل. No build/test/device actuation/deployment
+was requested in this step. Owner's existing instruction delegates build/testing
+to them. Previously confirmed live window open/close is not proof of this engine.
+
+Source paths:
+- telemetry-payload/vns-control.py: the same VnsProxy authenticated list ABI as
+  private window probes; hash-gated X/C native profiles, C ByteArray40/+24 and
+  X48/+32. No security-key read/write, no auth bypass, no HU dependency.
+- native/compile-controls.py -> telemetry-payload/control-plans.json: compiled
+  OEM data, not runtime arbitrary signal/frame input. Sources relative to parent
+  Voyah archive root: work/tbox-firmware-audit/voyah-tweaks-2.2.2vtr1.9/extracted/
+  appfwk.ubi and work/tbox-russian-x-c-auth-audit/{C,Original-X,Russian-X}.
+  Installed commands/atoms/DBC must all match a known content profile. Names with
+  _0xID_channel suffix are normalized consistently with the collector; each
+  profile retains its own bit positions and power-state conditions.
+- telemetry-payload/control_engine.py: XML ordered condition branches, AND within
+  a branch; sequential atoms; no next atom before a fresh result. CAN channel
+  from DBC1 (not XML logical0); Intel one-based startbits, factor/offset, count,
+  interval, pipes/auth retained. No raw CAN endpoint exposed to the phone.
+- telemetry-collector/main.go: rawTimes saved only in local snapshot, allowing
+  per-signal freshness and post-send readback. These fields stay out of encrypted
+  page snapshots. Requires updated collector, not just agent/helper installation.
+- telemetry-agent/controls.go: encrypted vehicle-command catalog/start/status;
+  subscription/device/replay checks inherited from main handler. Async job avoids
+  the phone8s timeout. No action retry on reconnect. Last job is owner-scoped;
+  agent restart does not replay an actuation. Maximum175s process deadline,
+  bounded wake renewal and entitlement/device recheck every5s. Battery and generic
+  controls are serialized. Helpers also take a nonblocking filesystem lock.
+- PWA controls.js/css: eight plain buttons per page, job polling, result text,
+  no inference of physical success from submission. Tab title now کنترل.
+- Shared install.sh includes helpers/plan for both install_mac.command and
+  install_win.cmd. Existing installers enumerate payload files. Binary payloads,
+  SHA256SUMS, installers, server staging have NOT been rebuilt or deployed.
+  Content-revisioned web cache inventory includes the new source assets.
+
+Current coverage is explicitly INCOMPLETE, not all catalog commands enabled:
+VT-C46/96, C38/87, Original-X31/60, Russian-X34/70 command variants enabled.
+Includes windows, roof, locks, tailgate, hazard/search, seat heating, VT seat
+ventilation additions and supported windshield heating/photo requests. Photo
+request/upload-state observation is not JPEG delivery; missing image transport
+remains separate in security page. Ordinary UI labels do not promise a photo.
+Catalog retains unavailable variants as disabled buttons. Some duplicate OEM
+variants have the same user label; these are not distinct physical features.
+
+Still withheld pending exact lifecycle/parameter implementation:
+- Dynamic AC/travel extension parameters, scheduling/timers and optional branches
+  (e.g.48:1 uses cool_stop unless optional bit0 selects cool_start). A catalog
+  name is not a runnable frame; no guessed default parameters substituted.
+- Engine/immobilizer/key-detection/OTA/ADCU workflows and shared0x7e settings
+  frames. Zeroing unrelated charge settings to send one bit is unacceptable.
+  Battery settings retain their separate preservation-aware vnsSendCanData path.
+- Current conservative global guard requires fresh vcu_ready0/vcu_gear0. XML
+  may permit more states; this engine intentionally does not broaden those.
+- Cancellation uses OEM cancel_option only after owned changes with fresh
+  preconditions. If process crashes/loses fresh CAN, no blind rollback or replay.
+  Unknown/timeout result remains unconfirmed and can have physical side effects.
+
+Only source inspection/formatting and plan/cache generation performed here.
+No tests, build, native probe, new live command, key write, reboot or deployment.
+Do not claim all commands or exact full OEM/Russian state-machine parity complete.
+
+2026-11-21 — owner explicitly requested build/deploy/install for live testing.
+Built shared agent/collector, macOS ARM64/x64 and Windows x64 installers and PWA
+with remote/build-telemetry.py. No actuator command or test suite run.
+Installed via current telemetry installer on connected TBox0123456789ABCDEF.
+All three services active; on-device read-only vns-control --catalog returns ok,
+96 variants /46 available. Collector contains721 raw per-signal timestamps.
+Pairing/entitlement/state fields unchanged (excluding replay ledger).
+Private full pre-install backup verified readable (681 entries): parent Voyah
+work/remote-controls-deploy-20261121/tbox-before.private.tar.gz. Post-install
+catalog and private state/snapshot evidence in the same restricted directory.
+PWA published with deploy-static.py; all published asset hashes verified through
+server HTTPS. Gateway stayed active; credentials and nginx/subscription configs
+unchanged. Remote backup: /root/vi-remote-sms-web-backup-20261121-141340.
+No new key writes, reboot, vehicle actuation or commit. Browser/physical controls
+still to be exercised by owner; withheld commands remain disabled as documented.
+
+2026-11-21 — OFFLINE VT parameter/schedule implementation (supersedes disabled policy above).
+Owner confirmed generic controls work, rejected disabling untested controls,
+and clarified reference is Voyah Tweaks. No ADB device; finish source offline.
+Catalog buttons now enabled except busy/in-flight. Structural/profile errors
+remain explicit runtime errors; this is NOT evidence every command works.
+
+Evidence: parent work/tbox-firmware-audit/voyah-tweaks-2.2.2vtr1.9/extracted/
+appfwk.ubi/usr/bin/remotecontrol, usr/etc/remotecontrol XML, etc/vns/dbc/can-in.xml.
+Disassembly in parent work/remote-controls-vt-20261121/{new-ac,travel,rtc,
+rtc-proxy,rtc-dbus,time}.asm. newAcCtrl0x1482c forwards multiple parameters;
+VT patch removes per-field early exits. Travel0x14368 separates setting/start.
+CAN0x91 runtime6bits, temperature5bits factor0.5 offset17.5; OEM omitted
+values runtime62/temp33. Travel0x90 omitted runtime0/temp33.
+control_parameters.py implements named inputs, bounds and optional branches.
+Numeric switch enum meanings remain unproven: tester controls show numbers,
+not invented on/off meanings. Weekday/repeating travel schedules not implemented.
+
+Shared0x7e reads fresh local rawFrames/frameTimes, preserves charging bit ranges,
+clears prior one-shot commands before merging target mask. Missing fresh frame
+returns data_unavailable rather than zeroing unrelated charging settings.
+Collector raw frames remain local, not added to public encrypted snapshot.
+
+Scheduling: persisted0600 atomic JSON; claimed intents never replay after crash.
+Pairing/subscription checked at execution; scheduling serialized with commands.
+OEM gdbus.hcommon.powermanager.set_rtc(sii)->(bs): named app-owned ID, processID,
+relative seconds (NOT epoch); alarm20seconds early plus bounded existing wake.
+Archive count_appointment_time confirms relative seconds. Contract not yet
+verified on live C/X devices; registration failure reports schedule_failed.
+81:0 config now /81:1 later; legacy33/48/49/52 duration uses inverse command.
+80 uses native ECU duration. Legacy auto-stop is queued after successful start:
+a crash between physical actuation and queue persistence remains a limitation.
+Cancel-schedule retains automatic stop tasks. No change to authentication keys.
+
+Shared payload adds control_parameters.py for both Mac/Windows installers.
+Added offline golden encoding test source, NOT executed per owner instruction.
+Only source inspection/formatting and plan/cache generation this stage. No
+build, test suite, installation, deployment, vehicle command, key write or commit.
+Physical C/X validation, RTC wake, enum meanings and all-command results pending.
+Do not claim full OEM lifecycle parity or confuse accepted with physical success.
+
+2026-11-21 — owner requested commit/publication and installer preparation.
+Built agent/collector ARM64 and installers macOS ARM64/x64, Windows x64 with
+remote/build-telemetry.py; verified all22 payload manifest entries including
+control_parameters.py. Published PWA and verified every asset through HTTPS.
+Server backup: /root/vi-remote-sms-web-backup-20261121-173104. Gateway/config
+unchanged. Current install_mac.command / install_win.cmd use rebuilt payload.
+No connected-TBox installation or physical command/test performed this stage.
+
+2026-11-22 live install: latest1928122 payload installed on connected TBox.
+Agent/collector hashes match local release; agent/collector/SMS active. Pairing
+preserved by installer. No actuation or reboot. Private pre-install backup:
+parent work/remote-install-20261122/before.private.tar.gz (tar verified).
+Owner requested disable, not uninstall, Voyah Tweaks. Identified vehtap.service
+with /usr/local/vehtap_launch.sh; stopped and runtime masked. Readonly factory
+root prevents permanent /etc mask. Durable disabled marker and early launcher
+check prevent executing vehtap on reboot; .profile apply hook reapplies mask.
+Original launcher/profile saved in /usr/local/lib/vi-tweaks-disable. Executable
+/usr/bin/vehtap retained. Existing owner VIN guard was launched from that wrapper;
+preserved separately as transient vi-vin-guard.service, recreated by apply hook.
+Restore explicitly: remove /usr/local/lib/vi-tweaks-disable/disabled; restore
+vehtap_launch.before to /usr/local/vehtap_launch.sh; systemctl unmask --runtime
+vehtap.service; systemctl daemon-reload; systemctl start vehtap.service.
+Disabled-marker check makes added profile hook inert after explicit restoration.
+Verified vehtap inactive/no PID, mask present, all remote services active.
+Cold-boot persistence not physically tested; startup guard inspected on disk.
+
+2026-11-22 wake correction: live SMS log retains can_count223660 while types0/1/2 return true throughout180s. VT remotecontrol proc_atoms_dcvp_set_wake_lock_status0x12c70 calls vns_wakeup_lock with w0=3 at0x12cc8 and unlock3 at0x12cd8; hold timer60000ms. Archived oem-remote-wake.asm in parent work/remote-wake-live-20261122. Changed bounded vehicle lease from ONCE2 to PERIOD3 for active requests and SMS. Kept CPU0/MCU1 and finite deadlines. Rebuilt and installed; no physical actuator command. Full180s sleeping CAN verification pending owner test. This establishes OEM command-hold behavior, not entire proprietary Tweaks server SMS sequence.
+
+2026-11-22: owner confirms sleeping-vehicle test works after PERIOD3 wake fix.
+PWA control catalog limited to21 owner-selected actions in exact requested order.
+Heating49:1/cooling48:1 keep parameter dialogs. Other OEM definitions retained
+for later investigation, not displayed. Camera request success is not independent
+proof of JPEG delivery. Source/UI cache updated; not published in this turn.
+
+2026-11-22: owner-approved21-control PWA published via deploy-static.py; all assets verified through HTTPS. Server backup /root/vi-remote-sms-web-backup-20261122-124848. Gateway/config unchanged; no TBox installation or commit this publication.
+
+2026-11-23 — functional home shortcuts, VT-C conditions per owner.
+Home7 (excluding HVAC) reuse authenticated vehicle-command jobs; no new CAN path:
+lock10:0/1, horn+lamp1:2, hazard5:1, trunk11:1/0, power1:241,
+windows8:2/0, roof9:2/0. Power is OEM power_on (HV activation), NOT56:0 keyless.
+Read-only vns-control --availability verifies existing library/XML/DBC profile,
+then evaluates the same control_engine stationary/check/value functions. For the
+owner's custom C, matched profile is VT-C. Raw signals stay local; encrypted
+vehicle snapshot adds values.homeAvailability {observedAt,commands,busy} and its
+field timestamp. No guessed client CAN mapping. Battery tab does not run this.
+Every availability query is bounded2s; execution still rechecks fresh3s raw CAN.
+The phone expires availability/state selection after10s and blocks disconnected
+sockets. State-blocked buttons remain clickable for an explanatory native dialog.
+Shared guards: fresh vcu_ready=0, vcu_gear=0 (P). VT-C hazard/search/power require
+powerMode1 OR powerMode2+remoteMode2. Search additionally requires FLLockSts0.
+VT-C locks/trunk/windows/roof also allow powerMode2+ready0. Execute predicates
+identify already-in-target state using the exact existing engine semantics.
+Job result now carries structured reason for late precondition changes. UI polls
+status via existing5s refresh, never resends a command after timeout/reconnect;
+unknown submission recovers status, rejects unrelated old jobs. Busy applies
+across the common agent command mutex; HVAC remains inert per owner instruction.
+
+Validation: native/test_home_availability.py covers VT-C guard failures, freshness,
+ordered-OR parity, remote-power exemption. home-shortcuts-browser.cjs checks mock
+command submission/status, blocked click/no send, stale data/no send, HVAC inert,
+all open/close command mappings, layout and JS errors. Focused Go snapshot wake
+regression passed. No ARM/Android/installer build, vehicle actuation, installation,
+server publication or physical validation this stage. Existing installer payload
+checksums/binaries must be rebuilt before installing the changed helper/agent.
+Renders and mock logs: parent work/remote-home-actions-20261123.
+
+2026-11-23 — HVAC concept capability audit (offline, no actuation):
+Owner: cooling package must show seat ventilation, not glass defrost.
+Concept countdown was illustrative, not verified telemetry. No HVAC remaining-time
+feedback identified in inspected custom-C CAN definitions/current client path.
+TBOX_RemRunTime_Req is an outgoing duration setting, NOT remaining-time feedback.
+Legacy48/49 duration currently queues inverse stop command in control_schedule.go;
+a UI countdown could represent app-owned planned stop only, never ECU-reported
+remaining runtime. OEM cool_stop/heat_stop exist; physical stop not confirmed here.
+FL/FRSeatCool_Req and heat fields exist in VT dynamic AC path; UI levels/enums
+and combined physical operation remain unverified (see previous numeric-enum caveat).
+Do not claim fast-mode switch or every 0.5-degree setting works through legacy48/49
+merely because command80 supports dynamic fields. Owner confirmed heating1/cooling1,
+not every parameter, seat level or stop path. Concept must distinguish these scopes.
+
+2026-11-24 — Passenger launcher versus TBox climate capability audit:
+Owner confirms independent seat heating/ventilation and legacy49:1/48:1 physically
+worked; reported scheduling error despite cabin operation. Exact scheduling failure
+still needs device log; do not count all levels/stop paths as individually tested.
+PassengerClimateView exposes separate left/right temp, sync, fan0..7, airflow,
+recirculation, AC compressor toggle, power, auto, front/rear defrost.
+VT-C has generic33/52 AC sequences and80:0 power_on+ac_ctrl; not only one-touch.
+ac_ctrl exposes single remote temperature, on/off, rapid cool/heat, glass, seats,
+runtime. control_signal_mapping comments explicitly call RemCool/RemHeat rapid
+cool/heat (速冷/速热), not direct compressor toggles.
+No equivalent audited TBox control for dual temp/sync/fan/airflow/recirculation/
+AUTO/direct compressor switch located. Absence in inspected interface is not proof
+of impossibility on CAN. Launcher uses headunit APIs, not sleep-capable backend.
+Seat heat32:257..259 and513..515; off256/512 includes power_off in OEM sequence.
+VT ventilation48:769..771 and1025..1027; off768/1024 uses seat stop atoms.
+Do not map entire stop bundles to an independent card toggle without handling
+vehicle-power side effects. Glass57 support does not establish separate front and
+rear defrost parity. Countdown requires fixing schedule failure before reliable use.
+
+2026-11-24 — Independent climate implementation, source-only:
+Private900 command family in climate_commands.py is limited to exact VT-C profile.
+Existing XML/library hash verification, stationary(P/READY), per-atom preconditions,
+native authenticated VNS transport, E2E encryption and persisted request replay
+checks remain. No headunit dependency or arbitrary client-supplied CAN/atoms.
+900:0 AC stop_nocheck+stop_result (no vehicle power-off); :1 powerstate_check,
+power_on,start_appointment,start_check; :2 ac_ctrl with temperature-only parameters.
+Seat groups10/20/30/40 = driver heat/vent, passenger heat/vent; level0..3.
+Heating retains OEM win_close_check. Opposite seat mode is stopped before enabling
+selected mode. Individual off deliberately omits bundle power_off. Passenger vent
+off uses OEM PassSeatVent_close4. Glass3/4 uses OEM windshield close/open atoms,
+including ambient<20 guard on open, without unrelated vehicle power-off. This is
+OEM57 glass heating, not a newly discovered independent front/rear airflow command.
+Independent composition and all-level actuation still need vehicle validation.
+Temp is dynamic AC0x91; default neutral other fields retained; no invented enum
+mapping for compressor/cool/heat/fan. CAN feedback: ac_systemOnOffSts,
+AC_RemTemp_Sts, BCM_GlassHeatSta, dscu_fsvh_{dr,pass}Seat{Heat,Vent}Sts.
+climate-send is bounded FIFO8, entries expire before execution after8sec; no replay
+on restart and no UI-wide lock. CAN commandMu remains serial; credentials and
+entitlement rechecked when queue acquires it. Client rolls back unconfirmed fields
+at10sec; later real telemetry still wins. Receipt never implies physical success.
+climate-timer/cancel/state reuse durable control scheduler and RTC. stopAt/startAt
+are per paired owner; cancel removes only matching timer, never sends power-off.
+Timer server guards fresh AC state; duration10..60 step5. RTC registration failure
+rolls back persistence and returns schedule_failed: countdown is not fabricated.
+Original reported RTC failure is not declared fixed without device logs; detailed
+registration error is now logged. Backend action remains testable on next install.
+Validated native command/neutral field tests, Go guards/timer persistence/RTC reject/
+owner isolation/cancellation, and browser independent sends/rollback/limits/guards/
+countdowns/animation/no-scroll393x852. Browser render data are fixtures. No Android,
+ARM or installer build, deployment, commit or vehicle actuation in this turn.
+Assets are lossless launcher conversions via remote/tools/prepare-climate-artwork.py;
+all89 seat ventilation and75 dashboard face frames retained with50/100ms cadence.
+PWA revisioned precache includes new modules and assets (~2.6MB compressed art).
+2026-11-24: Owner explicitly remaps A/C UI to one-touch cooling, NOT compressor.
+VT-C900:6 uses power_on then cool_start;900:5 uses cool_stop only. Seat bundles
+and vehicle power-off are excluded. AC_OneTouchCoolSts supplies boolean hvacCool.
+Native mapping tests and browser click-to900:5 test pass; no physical actuation.
+
+2026-11-25 — Climate rule revision, source implementation (not vehicle validated):
+Temperature accepts changes with HVAC off; temperature and each seat-side group
+are trailing-edge debounced4s. Optimistic confirmation timeout starts on dispatch,
+not editing. Switching heat/vent cancels the opposite unsent intent. Immediate
+power/defrost includes the latest desired temperature and seat settings.
+VT-C900:1 selects cool_start at<=24 and heat_start above24 after power_on, stops
+opposite one-touch mode, then sets ac_ctrl temperature. Saved seat levels use exact
+seat atoms; semantic0..3 must NEVER be forwarded as AC0x91 dynamic seat enums.
+control_engine strips those plan fields before frames().900:4 starts AC without
+cooling only if initial fresh ac_systemOnOffSts==0; if already on, preserves its
+cooling state.900:5/6 requires active AC again at native execution, not only enqueue.
+Existing stationary/authenticated OEM restrictions still apply to vehicle commands.
+900:8 suspends all four seat features without vehicle power-off.900:9 is app-owned
+runtime expiry: stops seats, glass heating, one-touch modes and cabin AC; no vehicle
+power-off. Failures are exposed through per-owner climate-state.result; no automatic
+CAN retry. Suspension failure removes the matching not-yet-started schedule.
+Durable scheduledControl now stores waiting/duration/armedAt. A waiting runtime has
+Due0 and is excluded from RTC and dispatch. Fresh observed HVAC/defrost/seat activity
+starts its absolute deadline once; while a start schedule exists it remains armed.
+Scheduling start resets the paired runtime to waiting, stores desired temperature/
+seat levels, and queues seat suspension. Schedule activation executes those saved
+settings. Waiting state survives restart. Pairing/entitlement checks remain in the
+scheduler; claimed jobs are never replayed. RTC registration failure rolls back.
+climate-draft updates only persisted plan, not physical seats; UI keeps level icons
+but suppresses seat effects. climate-start-now is explicit confirmation for power/
+defrost; atomically removes owner's unclaimed start before queuing immediate plan.
+Old ordinary climate-send cannot silently override a pending schedule.
+Climate page snapshots now include windowFL/FR/RL/RR and sunroof. Buttons use8:0/1/2
+and9:0/1/2. Vent state affects vent button only; open state affects full-open button
+only (mixed windows prefer any ordinary opening over vent-only).
+Checks: seven native Python composition tests and browser debounce/temperature-off/
+AC enablement/armed timer/plan seat retention/confirmation/buttons passed. New Go
+persistence/activation tests written, not run; owner handles native build/device
+validation. Full composed command behavior and RTC wake require actual vehicle test.
+
+2026-11-25 — Climate battery floor and flow audit:
+Waiting duration card displays selected minutes. Below20% (strictly;20 allowed)
+activation is rejected in client, agent before cancelling an existing plan, and
+native executor before any recipe side effect and again per energizing atom.
+Native check uses fresh bms_SOC, not12V battery. Applies to new private commands,
+legacy heating/cooling/seat recipes and scheduled execution. Unknown/stale SOC is
+unavailable, never assumed safe. Off/cancel/temperature-only and future plan editing
+remain usable; scheduled activation checks SOC at actual execution, no automatic retry.
+At low/unknown SOC a tap on an already active seat mode requests level0 directly,
+so the cyclic0..3 widget cannot trap the user at level1/2. Pending seat drafts remain
+editable without energizing when a future plan exists. Battery is included in
+climate page snapshots. Native battery_low is propagated through per-owner result.
+Workflow audit: existing schedules/timers must be cancelled to change their time;
+start scheduling while HVAC on remains intentionally unavailable; there is no
+seats-only/defrost-only future schedule. Cancel only removes intent; it does not
+switch off already-running equipment. OEM win_close_check requires all windows
+closed for seat heating; windshield_open_nocheck requires outside temperature<20.
+Added user-readable windows_open/ambient_warm errors rather than changing OEM gates.
+Diagrams: remote/climate-flow.mmd and remote/climate-timers-flow.mmd.
+Python boundary/recipe classification tests and browser low-SOC rejection, off-seat
+escape, temperature-at-low-SOC,20% activation and waiting-duration display tested.
+Go source tests extended, native build/device verification remain owner-run.
+
+2026-11-25 photo follow-up (owner supplied working Tweaks gallery screenshot)
+The screenshot shows road images and four-view exterior composites; it is evidence
+of displayed photos, not a packet trace of their transport. Owner's vehicle has no DVR.
+Reviewed actual owner VT 2.2.2vtr1.9 extracted TBox flash, not an Android camera bridge.
+Evidence under parent work/tbox-firmware-audit/voyah-tweaks-2.2.2vtr1.9:
+- cloudlink.xml.diff changes factory Host to gb.voyahtweaks.ru; port6551, protocolGB.
+- comparison.json lists new vehtap/service and PKI helpers; appfwk adds no new files.
+- remotecontrol photo handler waits on upload status after successful command.
+Public app source fetched 2026-11-25, work/vt-public-app-20261125.{html,js}:
+https://app.voyahtweaks.ru/assets/index-CfQLHKmY.js
+Gz GET /vehicles/{vin}/photos, Qk authenticated blob GET /vehicles/{vin}/photos/{name},
+Jk DELETE same photo URL. Gallery uses uploaded_at; commands POST /vehicles/{vin}/command.
+Thus phone obtains images from the server; source is publicly served frontend, not
+server implementation. No account/private photo endpoint was queried.
+Do not conclude JPEG goes through vehtap or cloudlink solely from these findings.
+Still unresolved: actual media sender, destination selection, file transport framing,
+and how it correlates to command/camera. No guessed receiver enabled, no headunit path.
+UI: location footer now has “بروزرسانی:” preceding time, flex-centered with navigation.
+
+2026-11-25 cloudlink media-source static trace:
+Evidence: parent work/security-media-trace-20261125/{cloudlink.asm,result.asm,
+result-fields.txt,package-file.asm}, extracted owner VT 2.2.2vtr1.9 binaries.
+GdbusServer::dcvp_send_data (0x1c65c) forwards supplied GVariant payload to
+ServicesManager; no file read in that function. Inbound dispatch maps 0x107 to
+cmd_media_upload and 0x108 to resp_media_upload_result. Names do not establish
+transport of JPEG bytes. CameraRecordResult protobuf fields: serial_number,
+event_type,error_code,file_type,file_url,file_size,file_duration.
+remotecontrol ATOMS_DCVP_GDBUS_SendCameraCtlResult (0x112ec) populates serial/event
+and optional error, not file_url/file_size. No actual URL producer established.
+cloudlink savePackageToFile writes timestamped hex packet logs (stringToHex,
+ofstream), not evidence of reading a camera image directory.
+ASCII scans of extracted appfwk/system found Tweaks hostname in cloudlink.xml;
+no dedicated Tweaks photo upload URL located. Negative string scans are not proof
+of absent functionality. Need identify actual media producer / network flow on a
+DVR-equipped vehicle; owner vehicle lacks DVR. Camera source remains unresolved;
+no guessed file path, uploader, or headunit dependency added.
+
+2026-11-26 — cloudlink static API audit (owner VT 2.2.2vtr1.9)
+Scope: archived binaries/config, not a live DVR trace. No vehicle/server mutation.
+Evidence files: config-services.asm, transport.asm, interfaces.txt, web-photo-evidence.txt.
+
+Network destinations:
+- Config /usr/etc/cloudlink/cloudlink.xml: gb.voyahtweaks.ru:6551,
+  ProtocolType=GB, CloudType=pki, Apn=APN1, GbLogSwitch=1.
+- Factory host in archived diff: voyahevgw.dcvp.dfmc.com.cn.
+- ConfigManager::getHost fallback when config read fails: dcvptboxzh.dfmc.com.cn.
+- ConfigManager::getPort fallback 0x1987 = 6535 (not configured6551).
+- ServicesManager getHost/getPort can read platform TspHost/TspPort when
+  respective position selector equals2. Archived XML alone isn't live endpoint proof.
+- TcpClientFactory selects TlsClient for pki, SslClient for pki_single,
+  otherwise TcpClient. DNS redirection alone is not proof a replacement endpoint
+  can complete encrypted protocol/authentication or obtain any image bytes.
+
+Local D-Bus interface gdbus.app.cloudlink, object /gdbus/app/cloudlink:
+Exact methods/signals and signatures in interfaces.txt (decoded GDBus descriptors).
+Six methods: start,stop,get_connect_status,send_data,gb_send_data,dcvp_send_data.
+28 signals incl connection state, raw receive, GB reports/query/set/control and
+DCVP reports/control/config/media. No dedicated browse-gallery/read-photo method.
+Media incoming dispatch:0x107 cmd_media_upload;0x108 resp_media_upload_result.
+No JPEG source/producer proven. File_url field in proto is not actual URL evidence.
+
+Public frontend, downloaded2026-11-25:
+Base /api/v2; GET /vehicles/{vin}/photos; GET /vehicles/{vin}/photos/{name};
+DELETE /vehicles/{vin}/photos/{name}. File GET uses Bearer token and response.blob().
+Oee thumbnail and Bee viewer BOTH use NF(vin,name), same photo-file query/cache.
+Thus the examined frontend fetches image blobs for gallery thumbnails, not only
+on opening an individual photo. UI explicitly says photo will be deleted from
+server, and labels timestamps uploaded_at. Strong evidence of server-held photos,
+but backend storage medium/retention or proxy implementation remains unverified.
+No evidence this gallery streams arbitrary DVR video archives.
+
+Headunit OEM IDvrService (launcher-control-oem-x/smali_classes2/com/qinggan/dvr):
+dvrUsbApi_MoveFile_HuToUDisk_Normal / _Emergency prove APIs for HU-to-USB media.
+This supports availability of HU storage paths, not identity of remote photo source.
+DvrManager delegates via Binder to IDvrService. Need service implementation or
+DVR-equipped vehicle trace to connect source to uploader.
+
+Integration decision: don't redirect all cloudlink traffic speculatively. First
+identify actual image-bearing producer/payload. Prefer authorized local capture at
+that source or D-Bus before encryption if it really carries media, retaining OEM
+command sequencing. Existing phone encrypted photo chunk channel can then carry
+bytes without persistent gallery. Not yet implemented or device-validated.
+
+2026-11-26 owner deferred vehicle checks — three outstanding topics:
+1. Range preference: cluster standard/CLTC vs driving-adapted selection and both
+EV/fuel readings; observe actual mode toggle (architecture range audit).
+2. Charge limit and scheduled charging: compare working Tweaks path with our
+implementation and OEM state gates; acceptance/readback on actual car required.
+3. Remote photo alternative: on DVR-equipped vehicle determine whether remote
+capture is stored on HU; verify HU wake (screen off if supported), wake/capture
+ordering, file completion and request correlation, and HU-to-TBox transfer. Never
+return an unrelated latest file. OEM HU storage API alone doesn't prove remote
+photo location. Deferred by owner; not implemented or validated.
+
+2026-11-26 installed command regression: climate_commands.py was packaged/transferred but omitted from install.sh copy loop. control_engine imports it unconditionally, so on a clean upgrade availability/commands fail (ImportError mapped to failed). Added module to shared macOS/Windows install copy set and on-device import preflight before service startup. test_installed_command_modules.py tests actual copy set in isolation; home availability rules and browser climate rules pass. No vehicle connected; repaired package requires rerunning install_mac.command. No OEM condition removed. Climate window/roof shortcuts now show request/job progress and poll result instead of silently accepting requests.
+
+2026-11-28 live original X2.0.7: added missing factory /mnt/hirain_app/etc/remotecontrol discovery path in shared control_engine.py; exact hashes resolve Original-X. Window8:1 remains blocked by compiled signal_unavailable, not BCM rejection. No CAN snapshot from OEM monitor during this test. No actuator frames sent. See docs/tbox-x207-radio-and-virgin-test-20261128.fa.txt for evidence and remaining work.
+
+2026-11-28 X trace follow-up: manual passenger window open/close verified fresh changes via OEM suffixed signal API despite silent raw CAN monitor. One guarded diagnostic vnsRemoteControl request17121 reached MCU, receipt0/0, then No random; window unchanged. Not an end-to-end app success. Full trace and static MCU-to-TX-register boundary: docs/tbox-x207-command-trace-20261128.fa.txt. Do not patch payload based on the MCU log: reference formatter repeats one byte and omits the last.
+
+2026-11-28 X207 follow-up: request25770 native authenticated window probe again
+received MCU receipt then No random, with no passenger-window movement. Shared
+challenge getter remained allFF (not a valid fresh challenge); BCM forbidden0
+alone is not a complete precondition check. Reference MCU TX/RX gate comparison
+isolates PDUmode2 as RX-enabled/TX-disabled, mode3 as both enabled, but live mode
+was NOT read. Read-only CAN-channel queries0/1 had no observed MCU response.
+Reference0x41 receive path populates shared buffer0803e050; no link to auth flag
+080290aa was found on that audited path. This is not proof of all indirect paths
+or a live firmware identity. No TX gate/auth/key/firmware modification made.
+Full evidence and remaining measurement limits: docs/tbox-x207-command-trace-20261128.fa.txt.
+
+2026-11-28 OWNER-AUTHORIZED X MPU authentication diagnostic SUCCEEDED:
+Native vnsSendCanData0x58 -> fresh ByteArray challenge within200ms -> response0x48
+computed with live same-device F1A0 -> passenger window status2/0percent through
+intermediate5/5..83percent to1/100percent. No MCU flash, auth bypass, key write,
+whitelist or TX-gate patch. Original03/06 route remains failing;03/01 succeeded.
+Math validated against reference MCU Thumb with128 synthetic vectors. Wake locks
+bounded25s and released. Fixed-command diagnostic only, NOT production integration.
+Private scripts/logs/manifest under ../work/tbox-virgin-x207-20261128/; never package
+keys/logs. Production must use typed DID callback, serialized fresh auth transactions
+and existing replay/deadline/vehicle safety guards. Full report in
+ docs/tbox-x207-command-trace-20261128.fa.txt.
+
+2026-11-28 MPU adapter implementation / typed DID fix:
+Original-X public callback event43 has DID record at package+0x228, NOT+0x350.
+The latter is session-relative decoder storage; callback package starts at session
++0x128 (handleRecvMCURawMsg). Live read-only test: success1,error0,DIDF1A0,
+ByteArray16; no key/challenge output, zero CAN sends. Corrected production source
+was verified again without diagnostic prints. Never copy decoder offsets directly.
+C still invokes execute(send) using existing vnsRemoteControl; only hash-matched X
+uses Transport with a monotonic deadline. New module installed by shared install.sh.
+Eight deterministic auth failure/success tests pass, plus parameter, VT-C availability
+and installer dependency closure checks. This is not a physical C regression test.
+IMPORTANT: full staged production execute(window8:1) still returns
+profile_unavailable BEFORE transmission. Original-X OEM XML signal mismatch and
+silent raw collector remain unresolved; no successful app-to-window claim.
+Only scratch staged files tested on device; installed command backend not replaced.
+Do not enable X commands by removing unsupported/freshness guards. Need an audited
+X receive adapter and explicit XML-to-generated-signal mapping before deployment.
+
+2026-11-28 UPDATE: installed X window command integration succeeded.
+Supersedes earlier staged-only/profile_unavailable report above. Explicit Original-X
+aliases compile win_open/close/vent to0x58 byte6 FF/AA/55; C,VT-C,Russian-X plans
+are byte-for-byte equivalent as parsed objects to HEAD. MCU unchanged.
+Production control_engine executes normally with the same command lock, deadline,
+OEM condition ordering, stationary/READY guards and readback result conditions.
+Only X injects x_state.State as its receive adapter; C keeps snapshot.json/raw CAN.
+X freshness is GROUP freshness witnessed by changes in VCU111 counter(group3)
+and BMS114/3A4 counters(group1). First read and unchanged caches are not fresh;
+no change for2s fails closed. This is NOT independent per-original-CAN-frame age.
+Each read brackets fields with marker reads and rejects torn group snapshots.
+Window state0 was observed with driver position40percent: valid partial state,
+not a universal missing-data sentinel. Percent outside0..100 still rejected.
+X collector emits only verified window and power UI fields, no fabricated battery,
+locks,roof or climate data. Other X commands/telemetry are NOT fully certified.
+run-service selects this receive adapter only for the exact known X libvns hash;
+the native helper also checks libhcore and generated signal group identities.
+Installed files backed up at /data/vi-remote/backups/x-mpu-20261128 before copying.
+Collector restarted. Native installed entrypoint /data/vi-remote/bin/vns-control
+received command8:1 and returned confirmed/Original-X/win_open. Earlier staged
+production-engine test also confirmed; owner explicitly verified all4windows moved.
+No bypassed engine, synthetic snapshot, native receipt-only success or MCU flash.
+6 freshness/schema tests +8 auth tests +5 parameter tests +C availability and
+installer closure checks pass. No physical C regression or all-command X claim.
+
+2026-11-28 tailgate integration: installed helper command11:1 confirmed and owner
+confirmed actual opening. Owner requested closing;11:0 returned confirmed.
+Added37 group1/3 control signals from live hirain_common_signal_get_offset_by_name,
+explicit X aliases for locks/roof/turn lamps/front seats and front HVAC. No invented
+rear-HVAC equivalence. X collector now exposes trunk/lock/roof as well as windows.
+BCMfailCode255 is not exposed as a real error (observed with successful movement).
+Important remaining firmware limit from reference MCU SHA c1ed2d90a3e35e3b7ccf023b5d68bc3ccac209969040a42c25953708395a79b2:
+03/06 handler100426e6 queues ONLY58/A8, even with auth=false; success receipt can
+still be returned for other IDs. Direct03/01 uses1004234c and table1007e8dc:
+48 enabled1,58 enabled1,A8 enabled1,7E enabled0,4FE enabled0,3F7 enabled0.
+68 (X front ventilation) and91 (C parameterized HVAC) absent. Do not enable these
+IDs in MPU allowlist and claim they work. Full PWA parity remains unresolved:
+needs another audited transport/firmware capability, plus freshness for group0 SOC.
+C/VT-C/Russian-X plans unchanged in regression comparison. MCU untouched.
+
+2026-11-28 — X2.0.7 local DNS and phone pairing repair:
+Observed on the connected virgin-X unit after antenna enablement: /etc/resolv.conf
+pointed to127.0.1.1; ql_dnsmasq was running and its configuration named
+/tmp/ql_lan_resolv.conf, but that upstream file did not exist. Headunit DNS DNAT
+was present, so headunit Internet did not prove local TBox DNS. Agent repeatedly
+logged Remote stream unavailable; phone QR scan showed generic command failure.
+Subscription was active, invitation valid, clock matched host; no credentials reset.
+Read DNS from the active owned PDP using AT+CGCONTRDP (read-only), verified name
+resolution directly, restored the missing resolver upstream file, and confirmed
+agent TCP443 connection. Owner rescanned a fresh QR and paired successfully;
+state.json then contained1 device. Never document this as all X firmware lacking DNS.
+Permanent shared antenna connect.sh fallback now fills only missing/empty upstream
+files or files marked as ours, only when factory dnsmasq config uses that exact path.
+Uses negotiated carrier DNS, no fixed carrier/server IP, preserves factory files.
+Both host_mac.sh and host_win.ps1 deploy the same payload; SHA256SUMS refreshed.
+Installed live connect.sh patched while preserving its pre-existing SMS changes;
+backup: /data/vi-remote/backups/x-mpu-20261128/connect-before-dns.sh.
+Shell syntax validated. Live pairing verified; cold-boot and Windows runtime pending.
+
+2026-11-28 POST-REBOOT ANTENNA REGRESSION CAUSED BY VI REMOTE:
+Owner reports repeated successful reboots before our installation; first reboot
+after installation lost antenna. Confirmed root cause (not DNS/quota): SMS hooks
+inserted into antenna connect.sh/rollback.sh invoked /usr/bin/python directly.
+Virgin X factory Python lacks json; ImportError aborted setup. after-stop.sh
+then removed enabled/ready and attempted rollback, so subsequent boot skipped
+antenna entirely. CFUN4, CEREG0,0, no mobile default route.
+Observed hrild hash f4ce52c96f78e8790753da5f5ab6519ace823698fdeeb6ee8c1bddb56233e1d0
+is OUR SMS+signal overlay, not a new incompatible factory binary: disassembly
+confirms SignalManage+SmsService+VoiceService wrapper. No vendor replacement
+needed; sms-runtime restore handles overlay before antenna hash guards.
+Fix: hooks call /data/vi-remote/bin/python-runtime, which selects verified full
+factory Python or bundled Python. Existing marked hooks are migrated too, not
+skipped. Preserve customization/backups and update installed manifest.
+Applied to shared antenna connect/rollback and SMS hook generator; Windows/Mac
+both deploy these shared sources. Enabled marker restored, bootstrap succeeded:
+radio/network/routing/signal/SMS ready, service active, DNS correct, phone requests
+again visible in agent log. No MCU/modem flash. Separate pre-reboot universal
+HTTP/TLS resets are not proven caused by this startup bug; owner bought data.
+5 SMS regression tests pass, including legacy migration/idempotency/custom DNS
+preservation; shell checks pass. Full second reboot after fix NOT yet tested.
+
+2026-11-28 X climate-page audit:
+Missing hvacTemperature was collector omission, not CSS/wheel. Verified native
+ac_driverTempC_0x3B6_1 group1/offset408 raw16; X XML factor0.5/offset15.5
+=>23.5C. Added this actual driver setpoint (not VT remote echo) plus verified
+BCM_GlassHeatSta_0x3C1_1 group1/offset131 boolean feedback. Installed collector.
+Encrypted production climate snapshot returnedok: hvacOntrue,temp23.5,coolfalse,
+defrostfalse, four seat levels0,cabin26.5,outside16.5,windows/roof andbattery.
+12 state tests pass. No climate actuator command sent during this audit.
+IMPORTANT unresolved execution: climate_commands.command returnsNone for ALL
+non-VT-C profiles, including Original-X900:0/1/2/4/6/11/21/31/41 checked.
+UI routes independent controls into900 namespace; existing legacy one-touch
+recipes do not make these independent UI commands work automatically.
+Timer/appointment activation and stop depend on these same unsupported recipes.
+X has ac_start/stop,cool/heat,front seat heat0x58 atoms, but no ac_ctrl dynamic
+VT0x91 recipe; X vent atoms currently onlyoff/level2 using0x68, which audited
+MCU transport does not support through the existing authorized58/A8 route.
+Do not remove profile guard or claim full parity. Display fixed; independent
+control adaptation remains required. C path unchanged; no UI disable added.
+
+2026-11-28 — Original-X one-touch UI and front seat heating:
+Owner requests two cabin buttons (heat/cool), no target-temperature wheel for X;
+keep front-seat card and complete heating. X snapshot now publishes climateMode
+one-touch-x and hvacHeat; agent climate filter preserves both. C layout unchanged.
+X hides timer/schedule controls (their parameterized plan is not supported here);
+seat ventilation remains visible but gray and does not transmit an unproven0x68.
+900:50/51 invoke X one-touch cooling/heating; independent heat10..13/30..33.
+No temperature parameters accepted by X one-touch. Opposite seat ventilation must
+be fresh and zero before enabling heating; no fabricated ventilation-off command.
+
+Live OFF test proved legacy X power conditions wrong for this vehicle: power_on
+same0x58 frame changed power1->2, remoteMode2, vcu_hvState1. Legacy XML expected3
+and missing HV_Network_active. Both real replacement signals found by native lookup:
+bcm_remoteMode_0x2C1_1 group3 offset28, vcu_hvState_0x441_1 group1 offset362.
+Compiler adds PRIVATE x_climate_power_on/cool_start/heat_start with C OEM guards,
+asserts byte-identical X/C frames; original X/body and C/VT-C/Russian-X plans kept.
+Power gate still requires OFF or remote ON, HV readback; P/READY/battery guards stay.
+Raw X SOC scaled0.1 for guard only. Wait up to4s for initial fresh SOC, no fake age.
+
+Live command sequence revealed BCM can execute another request without issuing a
+new challenge. Previously this returned fresh_challenge_timeout although requested
+state already changed. No reused response/no resend: ONLY that specific timeout
+for X climate atoms with a real result condition proceeds to bounded fresh feedback.
+Other auth errors still fail. Legacy500ms no-result climate atoms gain10s feedback
+verification. Tests prove timeout without target feedback remains unconfirmed.
+
+Physical owner confirmation: cooling turned on, A/C on, cold air. Native fresh
+feedback confirmed cool->heat and heat->cool transitions, both front heaters level1
+and off. Initial manual-power heater request was unconfirmed, later remote-power
+heater succeeded. Never describe native seat feedback as owner's tactile test.
+C, VT-C, Russian-X plans byte-for-byte semantically unchanged versus HEAD.
+UI browser test covers X controls/hidden temperature/seat visibility/C restoration;
+render: ../work/remote-climate-x-20261128/original-x-phone.png (mock telemetry).
+Helper source files installed live for testing. New agent snapshot-filter binary
+has NOT been rebuilt/installed; web changes NOT published in this task.
+Final follow-up: all front heat levels1/2/3 and off confirmed for BOTH seats.
+X level2 atoms also lacked OEM result conditions; added explicit fresh level2
+feedback, retested driver/passenger level2 and off: confirmed. Seat heaters left0.
+Last one-touch state during testing: heating active (not claimed restored/off).
+Focused regression:12 climate recipe/guard tests,12 X state tests,3 auth-timeout
+feedback tests,5 parameter tests, C availability checks and Go climate/snapshot
+checks pass. Browser X/C separation passes. No commit/release requested here.
+
+2026-11-28 — owner requests heating OFF and seat ventilation investigation:
+Added X900:52/53 independent cool/heat-stop recipes, no power-on/seat side effects,
+using OEM0x58 stop atoms plus fresh state result.900:53 confirmed; subsequent
+fresh collector snapshot verified Heat0,Cool0,frontHVAC0. Heating is OFF.
+Isolated live ventilation experiment outside production at
+../work/tbox-virgin-x207-20261128/vent-probe/ (temporary on-device matching folder).
+Only this diagnostic copy permits OEM0x68 frame: driver lv2 byte0=3, off byte0=1,
+with production auth/locks/P/READY/SOC/power gates and explicit10s seat feedback.
+Driver lv2 returnedunconfirmed; level stayed0. Requested off afterward; that probe
+hitdata_unavailable during readback. Later fresh snapshot age300ms verified BOTH
+seat vents0, BOTH heaters0, both one-touch flags0,frontHVAC0. No success claim.
+Production0x68 allowlist remains CLOSED. No MCU flash, no arbitrary frames.
+Reference MCU03/01 calls1004234c fixedsixslot table1007e8dc (no68);03/02 batch,
+03/07 Fixed,03/08 whitelist,03/09 cancel-whitelist handlers are bx lr stubs.
+Reference image is evidence for a restriction, NOT proof of exact live flash bytes.
+Direct live failure supports but does not independently prove wire-level blocking;
+no external CAN analyzer observed the physical bus. Alternative reliable MPU path
+for seat ventilation still unresolved; UI remains unavailable, never fakeconfirmed.
+
+2026-11-28 — extended cold-seat investigation, all tests owner-authorized:
+Live OEM D-Bus inventory: reservecontrol available, no remotecontrol service.
+reservecontrol.send_can_signal(sd)->i tested with exact installed DBC signal
+`tbox_remoteDrSeatVentReq`, values3(level2)/1(off). D-Bus receipt0 did not
+produce a physical state change. Native vnsRemoteControl0x68 auth=true likewise
+unconfirmed. All tests isolated in private vent-probe, production allowlist intact.
+Owner manually enabled driver's ventilation2: native status immediately2 with
+fresh timestamp (169ms), passenger0. Thus status decoding/hardware capability are
+verified independently. READY was1 during manual action; paused actuations and
+asked owner to exit READY. Owner complied; verified READY0/P0 before continuation.
+With driver's ventilation actually2, requested OFF through four routes:
+- direct vnsSendCanData0x68 repeated3 times at2ms (OEM count/interval)
+- vnsRemoteControl0x68 with native auth flagfalse
+- vnsRemoteControl0x68 authtrue
+- reservecontrol.send_can_signal exact name/value1
+All returned unconfirmed after fresh feedback window; driver stayed2. None reported
+success from native/API receipt. No arbitrary identifiers/bit sweeps, no reflashing.
+Factory vnsTestApp Fixed test only supplies literalASCII1234567890, not a documented
+seat protocol; not sent. MCU reference03/07 handler is stub. No SocketCAN interface
+exists on live MPU; no independently audited alternative CAN device found.
+Owner manually switched ventilation OFF afterward; final fresh readback saved in
+../work/tbox-virgin-x207-20261128/vent-probe-results.json. These results strongly
+localize the fault to the transmit/handling path, but WITHOUT wire capture cannot
+prove which exact component drops0x68. Next useful evidence is actual CAN capture
+or exact live MCU firmware analysis, not broader MPU allowlists or fabricated UI.
+
+2026-11-28 — owner corrects missing fully-OFF ventilation test:
+Before tests verified fresh321ms snapshot: power1,READY0,P0,doorlocked1,SOC66.8,
+driverheat0,drivervent0. Diagnostic900:24 uses OEM driver lv2 frame with explicit
+power==1 precondition and no power-on side effect. Direct authenticated path:
+unconfirmed; observed power stayed1 and vent0. Then normal900:22 sequence fromOFF
+(power_on->vent): power_onconfirmed internally, power2,vent0, finalunconfirmed.
+OFF ventilation requested afterward; returnedconfirmed with actualvent0.
+Restored power using byte-identical OEM power_off frame and C factory remote/HVAC/
+seat/steering guards. Initial attempt refused missing steering feedback, no send.
+Added verified dscu_SteerWheelHeatgSts_0x3D5_1(group1 offset127) to PRIVATE diagnostic
+adapter, reran: power_offconfirmed. No guard deleted/no production adapter changes.
+FromOFF, native vnsRemoteControl and reservecontrol paths also returnedunconfirmed
+and driver ventilation stayed0. Final state recorded in private
+../work/tbox-virgin-x207-20261128/vent-off-start-results.json.
+Thus missing fully-OFF test is now covered; still no physical wire-level capture
+or exact live MCU image proof. Do not infer all vehicles/C profiles behave alike.
+
+2026-11-28 — Original-X security GPS (camera explicitly deferred by owner):
+Live location helper exited2: its ABI allowlist accepted C only. Pulled installed
+libhframework.so SHA256 c4c1aa8a816f62a4a37294500d3d9e7f487c72ef015f183916ef0bd304d70ec4.
+getLocInfo at0x5e898 locks OEM mutex and copies0xcf0=3312bytes. Installed locationd
+copies LocationLocInfo prefix0xe0 and satellites0xc10 into shared LocationInfos.
+Installed libhgnss processRMC writes timestamp at8 and coordinates at24/40;
+these prefix offsets match C, but total buffer MUST be3312 for X.
+Added only this audited hash/size to location-read.py, preserving C2536 and unknown
+hash rejection. Read-only probe rc1, flags263165, valid coordinates, actual OEM
+fix timestamp. Installed helper live; agent logged shared-memory fix acquired.
+Follow-up helper exit0, valid coordinates, fix age481seconds while vehicle off.
+Do not call this fresh GPS or phone-confirmed rendering. Original fix timestamp
+preserved; no GPS reconfiguration, no invented position or timestamp refresh.
+Two focused location parser tests pass, including X-sized buffer/stale fix time.
+Payload checksum updated. No agent rebuild/web deployment required for this helper
+fix; no commit, no camera changes. Private native evidence under parent
+work/tbox-virgin-x207-20261128/{libhframework.so,locationd,libhgnss.so,probe-location-x.py}.
+
+2026-11-29 — Owner corrects home power shortcut intent:
+Home power button now sends56:0 (same keyless entry command from approved old
+controls catalog), NOT1:241 power_on. Existing10-second red confirmation retained
+and keyed to56:0. HOME_COMMANDS availability now evaluates56:0 OEM conditions.
+Official-C/VT-C/C define nokey_start -> nokey_result; Original-X/Russian-X lack
+this command in installed compiled profiles and report profile_unavailable;
+never silently substitute power_on. READY remains actual telemetry: the OEM
+nokey_result confirms key-detection shielding and unlock, not vcu_ready itself.
+Browser test verifies delayed manual confirmation sends exactly56:0 once;
+availability tests cover OEM branches. No physical command sent this turn.
+Requires updated web app and control_engine.py on TBox; neither deployed here.
+
+2026-11-29 — Responsive security layout (browser only)
+Security card now flex-fills remaining height; its map grows inside the card.
+With DVR, shared climate dock/action gaps keep camera buttons at the same bottom
+position as climate actions. Without DVR the card consumes the camera row too.
+Leaflet viewport invalidates on map container resize (pan:false).
+Verified393x852 and430x932: action top differs from climate by <=0.02px,
+card bottom differs from seat bottom by <=0.18px. No command/media changes.
+Layout fixtures use no live GPS/map tiles; renders show waiting-for-location.
+Evidence: ../work/security-fill-20261129 (relative to repository root).
+
+2026-11-29 — Shared climate mode UI
+C and X now show the same heat/cool text+asset selector, no temperature control.
+C retains existing900:1 temperature recipe (cool24C/heat28C); X retains its heat
+boolean recipe and unsupported ventilation stays hidden. Pressing the active
+mode sends900:0; scheduled mode changes use existing debounced climate-draft.
+The calendar badge reuses seat-schedule markup/styles and reserves its slot.
+Scheduled cabin animation is suppressed. Offline-baked heat/cool atlas variants
+preserve original75 frames, alpha, size, placement and100ms animation cadence.
+Browser fixtures cover C/X start, stop, and scheduled draft changes. Shared
+command-state rollback tests pass. No device installation or physical validation.
+Existing waiting-duration/RTC issue still requires connected-device diagnosis;
+this UI change does not claim to fix that separate issue.
+Owner refinement: heat retains its approved position; cooling is mirrored with
+matching outer inset (60.78 reference units inside the card border). A single
+reserved seat-style schedule badge follows the cabin title, not either mode.
+Browser assertions verify equal left/right margins in C/X and schedule states.
+
+Visual review: cabin schedule label uses70% of title font size; icon retains
+its title-relative size. Final approved placement is a right-aligned row below
+the cabin title (3 reference-unit gap), with the title position unchanged.
+Always show actual phone-framed
+renders after every visual correction, including small typography changes.
+
+VT climate rapid-mode audit —2026-11-29, read-only
+Sources: saved public web bundle ../work/vt-public-app-20261125.js;
+VT2.2.2VTR1.9 extracted appfwk.ubi XML/binary; prior new-ac.asm.
+
+Confirmed web behavior:
+See() toggle changes local state setpoint/rapid; no send until main button.
+setpoint: {mode:"temp",temp:<degrees>,glass_heat:<bool>,seat_fl:<signed level>,
+seat_fr:<signed level>,runtime:<minutes>}.
+rapid: same optional fields but mode:"rapid_cool" or "rapid_heat" and NO temp.
+Seat sign: heat positive1..3, ventilation negative1..3;0 off.
+Glass allowed only heat tab. If already active, main button sends {mode:"off"}.
+Selected cool/heat tab is not included in temp request: it selects seat sign/glass
+and display tone, while setpoint itself is the HVAC setting.
+Pee declares control_id80/control_value0, but actual command hook constructs
+{command_id:<uuid>,cmd:"climate",...settings}; control_id is NOT in this POST.
+$v posts /vehicles/<vin>/command (API base applied by ge).
+
+Confirmed receiving/execution capability from firmware:
+proc_atoms_dcvp_msg_newAcCtrl parses multiple present protobuf fields.
+VT patch replaces per-field exits with fall-through so settings are accumulated.
+control_command.xml80:0 -> power_on -> ac_ctrl.
+ac_ctrl dynamic signals include power,temp,rapid cool,rapid heat,glass,
+front seat heat/vent and runtime in CAN0x91, channel0,count3,interval2.
+can-in.xml positions (1-based): power1/2bits,runtime3/6,temp9/5,
+driverHeat14/3,cool17/2,heat19/2,glass21/2,driverVent27/3,
+passengerHeat30/3,passengerVent34/3. Temp factor0.5 offset17.5.
+newAcCtrl default temperature33 and runtime62 are omission/sentinel values.
+
+Unresolved boundary:
+Server-side cmd:climate -> protobuf translation is not in firmware/web bundle.
+Cannot claim exact numeric RemCool/RemHeat enums selected by rapid mode, or that
+observed current backend always chooses80:0, without server code/captured request.
+No evidence rapid directly sets fan speed; it requests special rapid HVAC mode.
+No physical test, outgoing request, configuration or product code change.
+Our current900:1 preset24/28 + one-touch recipe is NOT proven equivalent to
+VT's temp mode or rapid multi-parameter80:0 path.
+
+2026-11-29 — Original-X windshield / one-touch heat source audit:
+Read-only; no physical actuation or firmware change. Sources under ../work/:
+tbox-russian-x-c-auth-audit/Original-X/etc/remotecontrol/{control_command,control_atoms}.xml;
+tbox-virgin-x207-20261128/{control_atoms,can-in,multi-can-in}.xml and mcu-remote-handler.asm.
+X command49:1 selects heat_start via optional_position0; positions1..4 select
+seat heating. No windshield option in this recipe. heat_start requires powerMode3
+and inactive one-touch heat; sends tbox_oneTouchHeatSet_0x58_1=1 (off=2),
+authenticated channel0, three frames. DBC0x58 field startbit35/length2 (one-based).
+heat_start2 confirms AC_OneTouchHeatSts_0x2F1_1=1; this is NOT glass feedback.
+Audited MCU handler100426e6 accepts58/A8 and calls1004234c; C combined91
+is not a supported substitute in this route. No X command57/80, windshield atom
+or TBOX_GlassHeatReq/TBOX_RemGlassHeat_Req found in these command/DBC sources.
+Front ac_frontDefrostSts_0x3B6_1 and rear bcm_rearDefrostSts_0x3C1_1 are
+readable feedback, not command fields. No independent glass activation established.
+One-touch heat may cause downstream HVAC automatic behavior, but TBox sources
+do not establish whether it activates windshield heating/defrost. Need physical
+observation of separate glass/front-defrost feedback before claiming that side effect.
+Do not expose X independent windshield control or assume C command compatibility.
+
+2026-11-29 C heat-only windshield UI:
+Existing windshield raster reused as offline gray/orange variants; positioned on
+windshield without moving approved controls. Hidden for X/off/cool. Unscheduled
+tap immediately uses900:4/3; scheduled tap saves defrost0/1 in climate plan only.
+Optional C-only plan field persists through timer execution; native900:1 adds
+OEM windshield open/close atoms, not an inferred dynamic glass enum. Existing
+OEM temperature/power constraints remain. Optimistic state uses global rollback.
+Go telemetry-agent tests, native climate tests and C/X browser immediate/draft
+checks passed. No device installation, physical test, commit or publication.
+
+2026-11-29 header anchor correction:
+Connection position now derives exclusively from the approved battery heading
+reference metrics, never the current page title/lock contents. Home lock group
+moves to that reference ink top; all titles share it. Red/green dot stays fixed;
+offline text alone aligns to its center. Reviewed across all five tabs at393/430px.
+
+2026-11-29 tester distribution build:
+Run build-release.py (Python3 + Go on the developer host) for a fresh build of
+Linux ARM64 agent/collector and Darwin arm64/amd64 + Windows amd64 installers.
+Reuses verified runtime packagers. Does not build/publish PWA/server or touch ADB.
+Default output dist/TBox-remote.zip replaces the previous archive atomically.
+Explicit40-file release: four launchers, three host installers,25 payload files,
+payload checksums and bundled macOS/Windows ADB tools/notices. No user guide by
+owner request; no firmware dumps, logs, state, credentials or developer tools.
+Installer first resolves tools inside its own root; legacy sibling antenna tools
+remain a source-tree fallback. No antenna installation or firmware flashing included.
+ZIP CRC/payload SHA256 and executable metadata verified. Extracted macOS installer
+was run against a fake local ADB in isolation: correct no-device exit, no device IO.
+Windows installer cross-built; actual Windows execution not tested.
+
+2026-11-30 — READY owner awareness notice, first approved security increment.
+Scope: native headunit ownership notice only. 30-day leases/renewal reminders,
+headunit attestation/enforcement and transfer-of-ownership are NOT implemented here.
+PWA pairing now supplies a canonical browser-reported platform enum; TBox stores
+only iOS/Android/Windows/macOS/Linux (unknown -> empty), returned through existing
+key-stripped local list. This is display metadata, never hardware attestation or
+an authorization predicate. Paired names/numbers remain TBox-sourced. Unknown OS
+and missing second number render a dash; Iranian +98 numbers display locally as09.
+
+SubscriptionService owns RemoteOwnerNotice irrespective of launcher/voice enablement.
+Read-only READY via existing CanDriveGateway ordinal0x2C1/id0x39C; no ignition or
+actuator calls. First observed READY1 (including late startup) arms notice; READY0
+rearms. CAN reconnect during one process does not repeat a completed notice. A full
+process restart conservatively redisplays if already READY: persisting a completed
+flag could miss an entire off/on cycle while the process was dead.
+Existing OEM SystemPolicy/ReverseManager transaction13 supplies actual AVM visibility,
+including manually opened360. New nullable state retains existing launcher's Boolean
+behavior but lets notice defer on unknown/disconnected camera state. Camera entry
+immediately removes overlay on the next observation (~100ms poll); countdown pauses.
+No atomic OS camera/window scheduling guarantee or physical-car validation is claimed.
+
+High window uses existing RahaOverlayService TYPE_ACCESSIBILITY_OVERLAY host and
+raha-overlay enable setup (no voice recording activation). No lower-priority fallback
+that could claim successful global display. If host unavailable, notice remains pending.
+Five visible seconds, native manage button routes MainActivity to remote tab, no
+countdown copy. Shared launcher battery/fuel baked blue cap/body progress assets.
+Shared panel palette baked at actual notice size, existing phone artwork and phone
+icons, separate offline connection badge. Single/three-device dark/light native renders:
+parent work/remote-owner-notice-20261130/. Original approved concept retained there.
+
+Verification: Go telemetry/agent suites, browser platform cases, Android policy tests,
+OEM camera nullable-state tests, native rendering and debug APK build. Installer package
+rebuilt for Linux ARM64 payload / macOS ARM64+x64 / Windows x64; Windows not executed.
+Not deployed, not installed on a car. Needed live tests: READY with launcher off, AVM
+manually open and reverse, AVM opening mid-notice, late host connection, management
+navigation, second READY cycle. Existing paired phones without metadata show dash;
+new pairing through updated web + TBox supplies OS. No public server publication.
+
+2026-11-30 — Owner-notice hardening (source/build only; NOT installed/published)
+Threat boundary:
+- Ordinary third-party apps / local-LAN spoofing / captured traffic are in scope.
+- A rooted attacker, an injected hook inside our UID/process, stolen provisioned
+  secret, modified TBox agent/collector or malicious OS can forge acknowledgements.
+  This is NOT proof of human perception, trusted display, hardware attestation or
+  protection against replacing signed code. Do not market it as such.
+- Browser-reported OS and owner-entered names remain descriptive, not attested
+  device identity. Phone numbers are from the actual authorized device record.
+
+Trust channel:
+- /local now requires AES-256-GCM with a RANDOM PER-VEHICLE 32-byte key, stored
+  0600 at TBox /usr/local/lib/vi-remote/headunit.key and under the Android app UID
+  at files/remote-headunit.key. Read refuses public/non-regular credential files.
+- Trusted USB installer provisioning only; no plaintext/TOFU/LAN enrollment or
+  universal embedded key. All local management (including entitlement, invite,
+  edits/deletion), list retrieval and receipts use the same authenticated channel.
+- AAD binds direction and fresh request ID. Requests include a random agent-boot
+  nonce, 30-second timestamp window, bounded anti-replay cache; responses bind to
+  the caller's fresh request. Captured requests cannot survive an agent restart.
+  /local/challenge is public freshness data, NOT an identity/trust anchor.
+- Installer shared Go path supports --channel-key PRIVATE_FILE for TBox install,
+  and --provision-headunit --serial SERIAL --channel-key SAME_PRIVATE_FILE for HU.
+  Secret is generated once if absent, delivered through ADB stdin, never argv,
+  logs or ZIP. Devices may be connected sequentially. New install refuses missing
+  provisioning. HU app must exist/run once so its private files directory exists.
+  This is developer continuity, not a tester guide. Windows only cross-built.
+
+TBox enforcement:
+- Agent independently reads fresh collector power state (READY), not a HU claim.
+- Every READY transition, changed device record, or agent restart invalidates the
+  prior receipt; a random challenge and SHA256 of ALL public device records bind
+  the acknowledgement. Empty/unknown data never silently approves remote access.
+- TBox accumulates five seconds of authenticated visible heartbeats; UI cannot
+  send an elapsed duration. Gaps >1 second don't count. Camera/coverage pauses.
+- Gate applies to encrypted phone requests, SMS wake/location, queued climate
+  work and schedules; offline location rechecks before replying. Existing running
+  vehicle jobs recheck at their existing 5-second interval. It cannot undo an
+  already transmitted CAN command or atomically revoke an in-flight OEM request.
+- Gate failure uses owner_notice_required, not subscription_expired. No client
+  side success flag can re-enable access. Local management stays available.
+- Deliberate tradeoff: after agent reboot, remote/SMS access remains blocked until
+  a fresh READY notice succeeds. A newly paired/renamed/edited phone also requires
+  a new notice. Do not deploy without communicating/testing this behavior.
+
+Display checks:
+- Existing accessibility overlay host retained; focusable notice, secure window,
+  full visible panel bounds, recent draw callback, interactive/unlocked display,
+  fresh CAN/camera/list and accessibility-window layer overlap checks required.
+- Window enumeration now enabled; only bounds/layers and OUR OWN view's window ID
+  are read, never another application's accessibility node content.
+- Missing host/window, lost focus, unknown/covered windows or camera => no visible
+  receipt. Obscured/partially obscured touches rejected. Management navigation
+  waits for the valid five-second receipt; it cannot bypass it.
+- This depends on OEM accessibility window reporting and polling; no claim of an
+  atomic compositor guarantee. Malicious overlays can still cause denial of
+  service, but should not preserve silent remote access on a new READY cycle.
+
+Validation required on physical C and X before use:
+- Trusted key provisioning on actual Android/Linux permissions and SELinux.
+- Own accessibility window ID/layers, an ordinary covering window and a second
+  accessibility overlay, service loss/restart, screen off/lock, camera defer/resume.
+- READY-cycle detection with real collector FieldTimes, app killed, roster tamper,
+  no-HU/agent restart and parked wake after a successful notice.
+- No vehicle commands, phone unpairing, firmware changes, server deployment or live
+  credential provisioning were performed for this hardening task.
+- Important API boundary verified against Android AccessibilityService.getWindows:
+  it reports INTERACTIVE windows only, not all compositor surfaces. Therefore any
+  other enabled accessibility service vetoes the receipt, even if its overlay is
+  non-touchable/invisible to this API. No service is automatically disabled. This
+  conservative choice may block legitimate third-party accessibility features;
+  verify OEM installed defaults before use. No arbitrary package allowlist added.
+  https://developer.android.com/reference/android/accessibilityservice/AccessibilityService#getWindows()
+- TBox session authority supersedes the earlier HU-only process-restart heuristic:
+  HU restart alone does not forget a TBox-approved session; TBox restart does.
+Validation completed locally for hardening:
+- Go race tests: authenticated transport tamper/replay/reflection/old boot/freshness,
+  missing/public credentials; owner receipt early/forged/stale/changed roster,
+  camera/heartbeat gaps, READY transition/restart/unknown READY gap; every phone
+  request kind and offline location denied before approval. Existing agent and
+  telemetry tests also pass.
+- Robolectric: local crypto request-binding/tamper/reflection, local CAN/camera
+  vetoes, existing AVM contract and notice render suite; Android debug APK built.
+  Render-only tests require their dedicated render environment and are not
+  evidence of actual overlay visibility on a headunit.
+- Official TBox archive rebuilt, including Linux ARM64 agent and shared macOS /
+  Windows installers. Windows runtime and physical USB provisioning untested.
+- Existing approved panel geometry/artwork unchanged; no new concept or UI redesign.
+
+2026-11-30 — Owner correction: restart is NOT a presence/notice requirement.
+- Initial agent startup establishes its roster baseline without requiring a prior
+  notice receipt. Parked/on/unknown CAN startup does not by itself block remote
+  or authorized SMS. Existing subscription/authentication checks still apply.
+- Fresh READY observation still starts the normal owner notice; roster changes
+  during this agent session still invalidate the receipt. Anti-replay boot nonce
+  remains independent and unchanged.
+- This supersedes the restart-blocking tradeoff stated above. Checking whether
+  Voyah Iran is installed/present belongs to a separate feature, not this popup.
+- No persisted receipt added: after restart, historical roster changes/pending
+  notices cannot be reconstructed by this in-memory policy. This is an explicit
+  limit; do not claim restart-proof enforcement. Root can restart/replace the
+  agent anyway; its trust/presence enforcement is separate work.
+
+2026-11-30 — Popup 2 / access renewal implemented (not deployed)
+- Same RemoteOwnerNotice foreground-service owner, accessibility overlay,
+  independent TBox + HU READY checks, camera unknown/360/reverse defer and
+  visibility/authenticated channel safeguards as popup 1. Not an Activity/page.
+- TBox selects reminder when ANY device expires in strictly less than seven days
+  (including already expired). ALL paired records are shown with name/icon/OS and
+  both authorized numbers; absent second number is a dash. No column headings.
+- Reminder mode latches for that READY session. It replaces popup 1 entirely,
+  does not auto-close at five seconds, and remains reminder after renewals or
+  camera pause/resume. On the next READY session selection is evaluated anew.
+- Per-row fixed 30-day renewal and immediate revocation through authenticated
+  notice-renew/notice-revoke. Challenge, roster digest and recent visible beat
+  required. Store write must succeed before showing success. Renew means now+30
+  days, never add 30 to the existing end date. Revocation deletes that pairing.
+- First successful renewal turns grey «بعداً» into same-size blue «بستن»; renewed
+  row shows green «تمدید شد». Back key-up uses the same explicit dismiss operation,
+  consumes Back so the background app does not navigate, and ignores cancelled
+  key events. Explicit close is a user acknowledgement, not an automatic timeout.
+- Device.expiresAt is persisted on pairing/renewal. Expired devices cannot request
+  telemetry, commands, photos/location or SMS; queued/running controls and SMS
+  location recheck validity. Global subscription remains an additional gate.
+- Pre-release records with no expiry are treated as expired and can be renewed
+  here. No silent fresh lease/migration and no grandfathering. Existing testers
+  need renewed access after installing this version. No public-release claim.
+- Startup alone still does NOT block remote/SMS; that previous correction remains.
+- Page 3 and the separate presence/installation verification are not implemented
+  by this popup-2 task. Root/clock/OS tampering is not prevented by an app UI.
+- Native render references: ../work/remote-renewal-20261130/renewal-dark-before.png,
+  renewal-dark-after.png, renewal-light-before.png. Actual View renders, not mock
+  screenshots embedded as UI. Existing fonts, panel palette and static icons.
+- Validation: entire remote Go module passed go test -race ./...; expiry boundary,
+  non-accumulating durable renewal, strict reminder threshold, all-device roster,
+  reminder latch/next-READY reset, authenticated visible actions and durable revoke
+  covered. Native Robolectric before/after and light-theme renders passed text
+  clipping and row-action assertions; Back consumption/cancel tested. Android APK
+  and official TBox ZIP built. Physical overlay/camera/USB tests remain pending.
+- Back during entrance animation or pending row operation is queued until a
+  verified visible frame, so it is not silently dropped. No Activity navigation
+  behind the popup. No commit, server publication or vehicle installation here.
+- Popup 2 visual correction: phone icon bounds doubled from 28x36 to 56x72,
+  horizontal center preserved; vertical center derived from adjacent row divider
+  positions (same geometry in all rows). Other row content unchanged. Native
+  before/after/light renders and Android build passed after this correction.
+
+2026-11-30 — Page 3 device management
+- Implemented the permanent three-slot management page with static baked card
+  artwork, phone icon/name/OS, both wake numbers (dash if absent), lease status,
+  renewal, edit and confirmed revocation. Empty slots retain their positions.
+- Shared number/validity presentation with popup 2. Display uses authenticated
+  TBox time rather than the headunit clock. Renewal refreshes only after success.
+- Added authenticated local management renewal using the same durable fixed
+  now+30-day lease. It does not require the READY reminder to be showing; no
+  phone-side renewal route was added. Subscription/source/channel gates remain.
+- Targeted Go race tests and native Android tests/build passed, including renewal
+  while outside READY, unauthorized-source rejection, row actions, empty slots,
+  text clipping and popup-2 regression renders. Vehicle testing remains pending.
+- Native renders: /Users/hosseinabrar/voyah/work/remote-management-20261130/.
+- This supersedes the earlier page-3-not-implemented note. Separate installation
+  presence verification remains pending. No deployment or installation performed.
+
+2026-11-30 — Page 3 reference correction
+- Owner rejected the prior centered-number card layout. Original four-panel
+  concept, panel 03, is the visual reference (exec-a6540511...png).
+- Measured content region x14..858/y819..1174: cards start near y883, with
+  number labels right/values left, wake-number heading, status icon at right,
+  full-width renewal button and separated footer actions. Mapped these to the
+  existing 1658x763 native content grid; preserved the existing navigation rail.
+- Restored those labels/alignment/status icons, moved cards/header upward and
+  adjusted typography/button/card proportions. Retained actual OS identification
+  and revoke wording requested later. Missing second number remains a dash.
+- Presence-verified badge intentionally absent: presence verification is not yet
+  implemented. Do not show a fabricated successful verification.
+- Native dark/light and one/two/three-phone render tests passed; renders in
+  ../work/remote-management-reference-20261130. No vehicle installation/deployment.
+
+2026-11-30 — Expired access feedback and last exchange
+- Device.lastAccessAt is a TBox-owned Unix-seconds timestamp persisted after a
+  valid authenticated response (ok/confirmed/accepted). Rejected/expired requests,
+  failed operations, pairing/renewal/headunit reads and wake-only SMS do not set it.
+  A successfully submitted fresh-location SMS also counts. This records processed
+  exchanges, not cryptographic proof that a remote handset displayed the response.
+- Last-access and SMS reply-rate metadata are excluded from the owner-notice
+  roster digest, so traffic never invalidates a READY acknowledgement. Headunit
+  gets activity through the authenticated local response and refreshes minute text.
+- Expired paired devices receive device_expired before dispatch. Web app handles
+  this centrally after authenticating/decrypting the reply, shows the specific
+  expiry screen with headunit-renewal instruction, and stops its connection.
+- Expired recognized wake numbers receive the requested Persian expiry SMS without
+  a wake lease. Unknown numbers get no response; a valid device sharing a number
+  wins. Durable per-device five-minute reservation prevents duplicate reply floods
+  across redelivery/reboot. Sender is rechecked after waiting for modem send slot;
+  send has a 15-second deadline and is not retried on ambiguous modem failure.
+- All three headunit views show activity in Persian-calendar Tehran time. Card
+  timestamp follows the phone name at exactly 50% font size; no timestamp shows
+  'ثبت نشده' instead of invented history. Popup rows retain fixed geometry.
+- Go race tests cover successful/durable exchange, rejected/expired requests,
+  notice digest stability, expired SMS, duplicates and shared-number precedence.
+  Browser test uses encrypted replies across all page request kinds. Native
+  dark/light one/two/three-phone and popup renders passed. No physical SMS test,
+  vehicle installation or server publication performed in this task.
+- Renders: ../work/remote-last-access-20261130/.
+
+2026-11-30 — Owner-requested activity text alignment
+- Popup 1 name moved down 10 base pixels and activity label up 10, preserving
+  row/divider/card geometry. Reminder OS label is right aligned.
+- Reminder phone icon uses the same 34x40 base bounds as popup 1, retaining its
+  center between row dividers (instead of the earlier doubled 56x72 bounds).
+- Permanent cards explicitly label 'آخرین دسترسی' in the existing 50%-size suffix.
+  The inline date is compact Persian MM/dd HH:mm to avoid truncation; full year
+  remains in accessibility description and both popup timestamps.
+- Native render tests passed for all three screens and both themes; no publication.
+  Render set: ../work/remote-access-alignment-20261130/.
+- Popup 1 OS alignment correction: center OS label both horizontally in its
+  existing column and vertically within each 98-unit phone row. Other content
+  unchanged. Native dark/light notice renders passed; render set:
+  ../work/remote-notice-os-center-20261130/.
+
+2026-11-30 — Headunit presence protocol (owner authorized, no new popup)
+- OEM BCM review: telemetry-payload/mpu_auth.py response() uses a 16-byte key,
+  8-byte challenge and a CAN-specific truncated XTEA-style result; vns-control.py
+  reads key material through vnsGetTboxDid(0xf1a0). Uniqueness across all vehicles
+  is not proven by those sources. No BCM key is copied/derived/exported or altered
+  by presence verification; factory CAN authentication remains unchanged.
+- Presence uses a separate per-install P-256 signing key in AndroidKeyStore.
+  RemotePresence, owned by SubscriptionService, runs independently of launcher,
+  subscription popup, READY display receipts and camera overlays. No new window,
+  notification or presence-failure SMS is introduced. Existing notices unchanged.
+- The trusted USB-provisioned AES-GCM local channel is required for challenge and
+  proof. First successful proof pins the public key. Later key replacements are
+  rejected; there is no LAN rekey/fallback. Signed domain-separated payload is
+  VI-PRESENCE1|vehicle|agentBoot|randomChallenge. One-use challenge, 30-second
+  monotonic freshness, SHA256/ECDSA ASN.1 signature, P-256/SPKI validation.
+- Android sends immediately, every 60 seconds after success, and retries failed
+  proofs after 10 seconds. Unprovisioned installations do not create keys/poll.
+  Key is not exported; hardware backing is NOT asserted until tested on vehicle.
+  No hardware attestation/Verified Boot claim. A rooted OS may invoke/hook the key
+  or modify TBox checks; this is not a defense against arbitrary root firmware.
+- TBox uses independently collected power: C normalize.go and X x_state.py derive
+  power from bcm_pepsPowerMode and vcu_ready, with field timestamps. Fresh on/ready
+  starts a persisted 120-second obligation; fresh sleep ends periodic awake
+  checking but cannot erase an outstanding obligation or suspended state. Unknown
+  power after awake does not pretend sleep. Actual X/C boot/sleep timing pending.
+- Active headunit requires proof within 120 seconds. Parking permits a maximum
+  30-day lease from last successful proof. Initial unverified installs are denied.
+  Agent-only restart preserves valid parked lease and any existing deadline or
+  suspension. A new signed proof restores presence, independently of phone lease,
+  subscription and owner-notice receipt checks. Phone renewal never renews presence.
+- Persisted/runtime clock high-water detects backward jumps; every minute and every
+  proof persists clock floor. Sub-minute rollback across crash is not eliminated;
+  arbitrary root rollback of storage/clock is outside this software guarantee.
+  Write failure fails closed. No automatic optimistic grant after failed persistence.
+- Gate covers authenticated phone data/control, SMS wake/location, queued commands
+  and scheduled activation through remoteAllowed. Authenticated local recovery and
+  notice/management remain reachable; none grant remote eligibility themselves.
+- Server-owned safetyStop marker on an already armed HVAC-off timer permits only
+  900:9/33:0/48:0/49:0/52:0 cleanup despite lost eligibility. Waiting/unstarted timers,
+  other commands and client-supplied IDs cannot obtain this exception. It sends no
+  vehicle power-off command and never reverses an already issued driving action.
+- Trusted USB reinstall recovery is explicit: installer --reset-presence with
+  --channel-key invokes the installed agent's offline root-only reset after stopping
+  its service, revokes all phones/invitations, then installs/provisions normally.
+  Requires an installed agent supporting that maintenance flag. Use a fresh private
+  per-vehicle channel file and provision the headunit too; ordinary updates never
+  reset identity or revoke phones. No recovery performed during this task.
+- Shared installer Go code covers Windows and macOS; build produces both. Windows
+  runtime and physical Keystore/modem/READY/long-parking tests remain pending.
+- Validation: full remote go test -race ./... passed; targeted follow-up covers
+  encrypted HTTP challenge/proof, pinning, replay/stale/boot/vehicle mismatch,
+  restart/sleep deadlines, 30-day expiry, periodic recovery, clock/write failures,
+  denied page/SMS access without activity updates, and narrow cleanup whitelist.
+  Android signing-domain, local cipher, notice policy tests and APK build passed.
+  Fixed an existing SMS test's unguarded state mutation found by race detector.
+- This task does not publish the web app or install on a vehicle. No UI render is
+  needed because the owner explicitly requested no presence window/visual change.
+2026-11-30 — Unified installer work, INCOMPLETE INTEGRATION / NO VEHICLE DEPLOY.
+Owner permits only independent work while headunit/TBox are unavailable.
+Do not describe the current artifacts as the finished one-button installer.
+
+Implemented and locally checked:
+- internal/installbundle: authenticated flat payload manifest, Ed25519 domain
+  separation, bounded file inventory, no symlink entries, exact size/SHA256;
+  reported firmware selects 2.0.7 or 2.2.2 (not original-file hash matching).
+- USB installer verifies a signed expiring operator credential before any ADB
+  action and verifies the release manifest before transferring its allowlist.
+  Fabricated seed+public-key tuples rejected. Private keys never enter ZIP/APK.
+  Same Go core cross-compiles for macOS arm64/amd64 and Windows amd64.
+  This is a private-key credential, NOT hardware binding. A copied credential,
+  modified installer, root/ADB access or rolled-back host clock remain limitations.
+- tools/install-sign is the offline authority/permit/signing tool. Private local
+  state lives in parent work/tbox-install-authority/ (authority.key and owner
+  credential), not Git or APK. Initial owner permit lasts 30 days. No shared
+  password or existing server credential was reused. Future permits require the
+  offline authority. Offline permits cannot promise instantaneous revocation.
+- install-files.sh atomically replaces managed app executables/bootstrap/units,
+  preserving first .old and rejecting symlink destinations. This is not yet a
+  complete transaction/rollback of Python/native archive extraction or radio
+  partitions. Compact I1xx progress / I2xx checkpoint codes; no secrets in codes.
+- SMS binary mutation moved to native/sms_patch.py, BUILD ONLY. Runtime reads a
+  version-selected prepared binary and validates its output hash, keeping one
+  original .old overlay file. Source guards remain OFFLINE during preparation.
+  C official source extracted from parent work/tbox-official-c222-mpu-20261128/
+  mpu.zip, appfwk.ubi /usr/bin/rild, hash70a7ba5f45fe638e59aed836c765975151b976dcd97f116c130c69e2bf5371c5.
+  Audited call0x376ec -> FileConfig::readIntConfig0x2b818, sendSmsFormat literal
+ 0x46315; replacement MOV W0,2 produces053284b31f47e7616e1509c9afac28b7015aaa5698f12b8a5d9a2bd96d163f43.
+  Only format selection changed; no C network-registration patch inferred/applied.
+  X output remains f4ce52... . C prepared SMS physical operation is NOT tested.
+- X antenna connect.sh now trusts2.0.7, verifies prepared payload integrity,
+  preserves radio/signal .old and bind-mounts prepared files. No runtime opcode
+  edits. Existing antenna installer is still separate from unified coordinator.
+- radio-prebuilt archive contains X lifecycle/files plus known X modem/DSP images
+  for C, verified against successful official-C radio-repair source hashes.
+  It is packaged, NOT automatically applied. No MCU images, calibration, BCM
+  secrets, device partitions/backups or hardcoded active-slot numbers included.
+- build-release emits signed USB ZIP and payload-only headunit-payload.zip.
+  APK preparation follows EXISTING Protection option on Windows and macOS.
+  Protected payload uses AES-256-GCM in64KiB independently authenticated chunks,
+  indexed AAD and whole-bundle hash; key/reader remain Android-only DPT candidates.
+  Unprotected builds carry ordinary bytes. Staging is private and deleted on
+  verification failure; caller must delete successful staging after transfer.
+  Keys necessarily recoverable by privileged runtime observation; no extraction
+  impossibility or hardware-backed protection claimed. No signing private key
+  is used for encryption. Package signing remains independent of Protection.
+
+Still REQUIRED, not implemented/validated:
+- Headunit bootstrap transport and first-vehicle credential enrollment. Static
+  official-C system contains SSH bound172.16.104.20 with root/password/empty-password
+  permitted, but actual authentication, host identity and X parity need a vehicle.
+  Factory engineering update protocol is NOT shell/SSH installation authorization.
+- Shared full antenna/install coordinator, C active partition verification,
+  durable rollback/resume and complete archive backup semantics. Do not flash raw
+  modem/DSP by treating it as a writable ordinary-file copy.
+- Headunit Install/Add Phone gate, native progress/error UI and actual end-to-end
+  checkpoints including radio/DNS, pairing channel and current expected release.
+  Existing RemotePage is intentionally NOT wired to pretend these are complete.
+- Runtime Windows install, protected DPT APK/Keystore/memory, real reboot/network/
+  sleep and interrupted installation tests. No publication or live installation.
+
+Local verification: Go race suite; shell actual copy/retry/old/symlink tests;
+SMS offline patch tests; JVM real payload sealer/reader roundtrip and tamper tests;
+protection script tests; Android debug build. Logs in parent
+work/tbox-install-authority/. Cross-build is not Windows runtime evidence.
+
+Installer/version contract — 2026-11-30
+---------------------------------------
+The shared release version is internal/release/version.json. Increment code for
+mandatory app upgrades; name is display metadata. Both signed manifest and APK
+requiredVersion derive from this file/package. Higher installed codes are allowed
+when health checkpoints succeed. Missing app -> install; older app (including
+legacy app without version metadata) -> mandatory update; bad checkpoint -> repair.
+Cancel/Back before installation returns to Settings. Installation runs in an
+application-scope job; closing a page does not cancel device writes.
+
+Presence V2 binds the executing agent version into the signed challenge.
+The authenticated minimum-version request is monotonic and persisted on TBox.
+Below that floor even an existing presence grant is denied. Phone/SMS operations
+still use the common remote gate. No new presence popup is introduced.
+
+Common vi-setup verifies Ed25519 manifest and all package bytes before launching
+install.sh, regenerates checksums from that signed manifest, and serializes runs.
+Agent checks signed installed helpers plus installation health, including refusal
+of Python bytecode shadows. USB operator authorization is a signed private
+credential; it is not included in releases. Stripping binaries, APK asset sealing
+and DPT do not make code executing under a hostile root impossible to inspect.
+
+X radio deploys prepared kit files, retains .old originals and requires its ready
+checkpoint. C selects md1img/md1dsp names via ubi0's active system MTD. mtdimg -s is
+a write delay, NOT a slot selector. It reads full .old backups before either write,
+verifies write/readback, and attempts verified rollback on write failure. It never
+writes MCU, bootloader, NVRAM or vehicle identity. A changed C modem/DSP causes a
+TBox reboot; health remains incomplete until boot ID changes. Insufficient backup
+space or an incomplete partition read aborts before writes. Retrying keeps .old.
+
+Headunit transport uses OEM SSH at 172.16.104.20:22 with root. Optional bootstrap
+credentials are app-private tbox-bootstrap.key or tbox-bootstrap.password; absent
+credentials now use the owner-selected 12345 default (2026-12-01), replacing the
+previous empty-password attempt. An explicitly empty override remains respected.
+Both archived X and C system images enable SSH root/password login but contain
+nonempty root password hashes. Prior supplied/default candidate passwords did not
+match. No usable headunit bootstrap credential was recovered from the inspected
+files. Resolving this OEM login is the remaining vehicle-dependent connection
+step; neither the factory firmware-transfer channel nor a guessed password is
+represented as successful shell access. Failure appears as compact I301.
+
+Local verification: Go presence/version, signature/tamper and installed-helper
+checks; Python slot-selection and replacement checks; real Java plain/sealed asset
+round-trip and corruption rejection; Android policy tests and native popup renders.
+Artifacts: ../work/tbox-install-render-20261130 relative to repository root's parent.
+
+Security discussion paused by owner — 2026-12-01
+Threat model: attacker already has OEM-provided root on HU/TBox. Target is to make
+abusing VI Remote less convenient than using factory APIs independently. Existing
+local 0600 state/keys, self-checks and installer credentials are not a root boundary.
+Protection increases analysis cost, not proof of an uncompromised endpoint.
+Discussion only, NOT approved for implementation in this task:
+1. Server-issued signed per-vehicle/per-phone expiring grants, independently
+   enforced by relay; issuing token on server alone does not solve key theft.
+2. Phone-only private signing key for commands; vehicle holds verification key,
+   so copying vehicle state does not clone phone command authority.
+3. Independent owner approval for pairing/renewal/recovery and ownership transfer;
+   avoid trusting a compromised HU's assertion as the sole authority.
+4. Reduce reusable plaintext command helpers/diagnostics in customer bundles and
+   harden final app builds; assess hardware key backing rather than assuming it.
+5. Root-access comparative abuse assessment on final artifacts; no day-count or
+   blanket "more secure than OEM" claim without evidence.
+The authorized change now is only SMS-bound relay access plus a 60-second pairing
+exception, documented in SMS.txt. Do not silently resume the larger redesign.
+
+2026-12-01 — Product hardening, clean-install contract (owner authorized)
+The earlier design pause remains for server grants/phone signing/ownership flow;
+this task authorizes local binary/package hardening only. Source remains in Git.
+No device cleanup/migration or firmware flash is performed. New clean installation
+uses new paths and identity storage; do not promise existing pairing continuity.
+
+- Release1.0.2/code3: pinned garble0.18.0, literals+tiny, trimpath/buildvcs=false,
+  stripped symbols. Product packages (not stdlib) obfuscated on ARM64 TBox and
+  Windows/macOS USB installers. Missing protection tool fails closed; pinned
+  automatic tool installation is confined to build output. Both USB and APK use
+  the same Ed25519-signed payload. APK's existing Protection switch stays intact.
+- Build carrier r7 contains AES-GCM sealed compressed audited Python adapters,
+  command plans and imports. Sources remain editable in telemetry-payload but are
+  excluded from release. Python is still interpreted, NOT compiled native code;
+  plaintext exists in memory. Embedded wrapping key is software-obfuscated, not
+  secret against privileged reverse engineering. No source extraction to disk,
+  temporary files, argv or environment (only small generic bootstrap in argv).
+- Runtime's private pipe passes source to packaged Python2.7. Fixed selectors only;
+  no arbitrary -c/file execution route. PYTHON* injection cleared, explicit home,
+  no site imports/bytecode generation, LD_PRELOAD/LD_AUDIT removed. Packaged Python
+  inventory is embedded: changed/missing/extra files and unexpected symlinks fail.
+  This is a pre-execution check, not protection against a hostile-root TOCTOU.
+- Linux child parent-death signal prevents an orphaned OEM command if Go carrier
+  is killed by the existing command timeout. Launching OS thread stays pinned
+  until child exits. No change to native ABI, frame/command logic or OEM firmware.
+- Linux processes/child set nondumpable; core limit0, service NoNewPrivileges and
+  private umask. Root with sufficient capabilities/kernel control can bypass these.
+- Installed names r1(agent),r2(collector),r3/r4(command/battery wrappers),r5(runtime
+  wrapper),r7(carrier). Names are friction, not authorization. Signed inventory
+  checks these helpers; readable shell installation/service orchestration remains.
+- State .d4 uses AES-256-GCM with per-install random .b6 wrapping key, private0600.
+  No plaintext fallback; bad ciphertext/missing key on existing identity fails
+  closed. Durable atomic writes use random exclusive temp files. A copied state
+  file alone exposes neither relay nor phone keys; root copying both still can.
+  Local HU credential path .c8 updated in Android and shared Windows/macOS installer.
+  HU's app-private credential location is unchanged. No global secret or BCM key
+  reused. Factory radio, calibration, boot security and firmware stay untouched.
+- Explicit JSON tags added where required: obfuscating exported Go fields without
+  tags broke HU/pairing/native result decoding in protected tests. Names now have
+  explicit wire contracts and protected-build tests exercise them.
+Validation: full Go race suite and84 Python native tests; protected (garble)
+agent, collector, runtime, telemetry, SMS and installbundle suites. Loader executes
+real embedded modules in an empty working directory without source/cache files;
+interpreter tamper/extra module, state corruption/key permissions/missing key and
+signed helper tamper rejected. Final package audit rejects readable product code
+and known original package/function/OEM markers in binaries. ARM64 cross-build
+and Windows/macOS installers are build evidence, not physical vehicle tests.
+Physical X/C operation, startup performance and Windows runtime remain vehicle/
+platform validation; root resistance is increased effort, not an absolute boundary.
+
+2026-12-01 — Native OEM runtime, release1.0.3/code4
+Supersedes the Python carrier/runtime portions of the preceding 1.0.2 entry.
+Owner authorized replacing interpreted runtime code with native compilation;
+original Python source is retained as a development/differential-test reference.
+No device cleanup, firmware change, vehicle command, deployment or commit here.
+
+Implementation:
+- internal/vehicle is compiled Go machine code. r7 now builds telemetry-native;
+  r5 retains its private selector protocol but no longer launches an interpreter.
+  No Python runtime archive, product Python/bytecode, source-decryption bootstrap,
+  or control-plans.json is shipped. Old carrier sources are not in the build path.
+- Native paths cover OEM command recipes, X authentication/telemetry, battery
+  reservecontrol, GNSS, Unicode/multipart SMS, SMS overlay and prepared radio
+  installation. Go agent/collector were already native. Only declarative OEM
+  tables are generated from retained source, then compiled/obfuscated; these
+  tables are decoded into data structures, not executable source.
+- purego0.11.3 (requires Go1.25) calls audited C/C++ libraries directly without a
+  target C compiler or Python. OEM library hashes and XML profiles still gate
+  supported ABIs. C++ objects use libc allocations, retained callbacks, exact
+  C/X ByteArray layouts, C list layout, X inline auth frames and pointer-based
+  battery frames. These are deliberately distinct. No client-supplied symbols.
+- Challenge key copies are cleared after use, fresh challenge required, consumed
+  once; whole X frame batch validated before sending. Go/compiler/OEM allocations
+  are not a hardware secret store and physical zeroization is not guaranteed.
+- Same ordered OEM conditions, P/READY/battery/freshness guards and readback-based
+  confirmation. C callbacks are not physical confirmation. Shared 0x7e settings
+  retained; stale rolling-counter cache cannot become fresh merely by polling.
+- Same signed package, garble literals+tiny and process hardening. The package
+  audit rejects interpreter archives and loose executable sources. Source files
+  remain editable in Git. Native code removes the plaintext-Python reconstruction
+  route in RAM; working data, keys and decoded strings still necessarily exist.
+  Hostile root/kernel control can inspect or replace execution. This is additional
+  reverse-engineering cost, not a proof of stronger security than stock firmware.
+
+Validation evidence:
+- Differential oracle against retained Python:100 challenge vectors,2210 frame
+  recipes,4200 climate recipes,9675 conditions,36 schedule plans,349 valid/malformed
+  SMS PDUs,30 normalized X snapshots. Explicit JSON tags and nonempty-vector
+  assertions also checked under garble so obfuscation cannot silently skip tests.
+- Race tests plus C-created pthread callback/8-argument/string-layout fixture.
+  No-Cgo native pthread callback exercised separately. Added tests for cached
+  X freshness, charge-enable reset on failure, stale charge confirmation, invalid
+  GNSS fixes, active radio slot selection and no sends in READY/low battery.
+- Read-only, network-disabled ARM64 Docker execution with extracted factory
+  glibc2.28/loader: native pthread callback and state/control guard tests pass.
+  Actual libhcore ByteArray constructor/refcount/data/length tests pass separately
+  for C hash920d73326a61c10faf218783595b18120a5f182daaecdf2c5ceb31254be33828
+  and X hash543c6fdb1b70921bc17ac71ad7738e4d5772d187d29cdd5abd0565354b2c3b72.
+  Container has no car hardware/ADB access. These tests do NOT establish physical
+  actuation, live OEM session callbacks or modem behavior on a vehicle.
+- Full Go race suite, retained native Python tests, protected native tests and
+  Android compileDebugKotlin/prepareTBoxPayload pass. Final signed USB/Android
+  payload uses1.0.3/code4. Physical smoke test on both X/C is still required:
+  pairing/presence/SMS gate, telemetry, window/trunk, climate, battery reserve,
+  Persian SMS/GNSS, install/reboot/checkpoint behavior. No live test in this task.
+
+Developer verification: go generate ./internal/vehicle before source-only Go
+checks (the generated data file is ignored). build-release.py does this itself.
+The optional TestOEMByteArrayABI takes VI_TEST_NATIVE_PATH only in tests, never
+as a product control interface. Offline fixtures stay in the private work tree.
+
+2026-12-01 — Encrypted storage-key envelope, release1.0.4/code5
+Owner explicitly requested encrypting storage/recovery of the per-install key.
+The .b6 file is now a96-byte authenticated envelope, not32 raw key bytes:
+4-byte format/version,32 random salt,12 random nonce,32-byte encrypted data key,
+16-byte GCM tag. HMAC-SHA256 with domain separation derives the AES-256-GCM
+wrapping key from salt and a separately held build storage root. Header and salt
+are authenticated; wrong root, malformed data and tampering fail closed withR201.
+State remains separately AES-GCM encrypted with the random per-install data key.
+No alternate cleartext recovery, environment key override or signing/BCM-key reuse.
+Temporary recovered buffers are cleared after key scheduling; compiler copies and
+live AES schedules are not claimed to be securely erasable hardware storage.
+
+Build root: private32-byte storage-root.key next to the offline release authority
+(default), or --storage-root / VI_TBOX_STORAGE_ROOT path. It must already exist and
+be a private regular file; a build never silently creates/rotates a missing root.
+Keep this root stable across releases: losing/changing it prevents recovery of
+existing installations. Generated storage_root_generated.go is ignored/private
+build input and reconstructs independently randomized shares in compiled native
+code, protected with garble. Build tag vi_storage_root is enabled only for telemetry-agent, not installers,
+setup, collector or native helpers. Raw root bytes are checked absent from release
+binaries; the root file/generated source are excluded from signed payloads.
+This increases the work beyond copying .d4 and .b6: software reverse engineering
+or runtime compromise is also needed. It is not hardware binding. The wrapping
+root is shared by builds using that root; extraction once can be reused against
+other installations' captured envelopes. No claim that abuse is now costlier
+than stock Voyah exploitation; that requires an actual comparative assessment.
+
+Pre-public clean-install policy: no raw32-byte key fallback or automatic migration.
+An old raw-key installation fails closed, without overwriting its key/state.
+Installation/pairing on a clean device is required until an explicit migration
+is commissioned. No device file deletion, flash, command or installation here.
+USB Windows/macOS and headunit payload use the same generated agent and signed
+SECURITY-NOTICE.txt; installer keeps the notice in its private bin directory.
+
+Human/AI notice: factual vehicle-safety/authorization context, allowing authorized
+review and repair. No fake system messages, hidden commands, or claims of overriding
+an agent's instructions. Not counted as security enforcement or demonstrated
+attack-cost increase. OpenAI's prompt-injection documentation describes training
+models to distinguish/ignore untrusted instructions; Anthropic describes defenses
+against instructions from third-party content. Any deterrence from this notice
+is unmeasured and removable by an attacker.
+References:
+https://openai.com/safety/prompt-injections/
+https://www.anthropic.com/research/prompt-injection-defenses
+
+Checks: random envelope uniqueness, every-byte tampering, malformed/truncated/raw
+key rejection, wrong root rejection, cross-install key swap, missing root/no file
+creation, existing safe file permissions/symlink rejection, state recovery through
+actual generated release root, and no secret output. Run normal/race and garble
+telemetry/agent tests. Release builder signs/verifies inventory and audits raw-root
+absence. Physical device validation is outside this change.
+
+2026-12-01 — Headunit SSH bootstrap default research
+Default changed to owner-selected 12345 (superseding the initial 1234 choice); no password spraying/fallback list added.
+Private password/key overrides and bounded I301 failure behavior are retained.
+Russian primary project documentation explicitly lists root / 12345 for its
+modified H97C3630812AP-1.6.9p image, NOT official C 2.2.2 or X 2.0.7:
+https://github.com/XBaX01/voyah-free-check-firmware/blob/main/README.md
+Acceptance of 12345 on official C has not been verified on the vehicle. This change is
+a configured default, not evidence that a virgin vehicle accepts that login.
+USB installers use ADB, so their authentication is unaffected. No vehicle login,
+firmware flash or installation was performed for this change.
+
+2026-12-02 — Physical vehicle key required for phone-access management
+The TBox authorizes invite creation, completed pairing, renew, rename, wake-number
+changes, atomic edit, deletion and notice renew/revoke only with boolean keyInCar
+true and a positive per-field timestamp less than 5000ms old and not in the future.
+No fallback to READY, engine state, headunit presence, SMS permission or a previous
+successful check. Missing/invalid/stale data fails closed. Source signal is the
+existing OEM bcm_pepsKeyInCarInd mapping (C collector and X shared-state adapter).
+Read/list, notice display/acknowledgement and cancellation of an invitation remain
+available without the key. Existing paired-phone remote operations are unaffected.
+Headunit checks before opening add/edit/delete UI; every write is independently
+checked in the TBox, including the encrypted pairing completion from the phone.
+A new edit action validates and persists name/numbers together, restoring the old
+record on save failure; existing mutation endpoints retain the same key gate.
+Authenticated local error body vehicle_key_required maps to a typed headunit error.
+Shared native popup: سوییچ خودرو شناسایی نشد / فهمیدم. The renewal accessibility
+overlay uses the same content, consumes Back to close the error first, and removes
+it together with the notice when camera visibility requires hiding the overlay.
+Tests: agent + telemetry race tests (missing/false/invalid/stale/future key, every
+management route denied without mutation, atomic edit, removal between actions,
+pair completion and renewal), Android compile, authenticated error/tamper tests,
+notice policy/window tests and native popup rendering passed. Render artifact:
+../work/key-management-render-20261202/tbox-key-required.png (parent Voyah).
+This is source/local verification; no release payload/APK packaging, installation
+or vehicle test in this change. Check physical key-in/key-out indication on both
+X and C during vehicle validation; no claim of root-resistant key attestation.
+
+2026-12-02 — Phone PWA entry verification
+The production index boots entry-lock.js before importing app.js. Platform WebAuthn
+with required user verification gates app content and exchange; hide/pagehide locks
+content and stops the socket. Returning requires a fresh assertion. No persisted
+unlocked session. Native prompt visibility is not treated as a user backgrounding
+event; pagehide always invalidates pending results. Existing pairing and SMS windows
+remain independent. Local public-key verification is an app entry lock, not server
+authorization or protection against modified client code/storage. OS passcode fallback
+is permitted; real phone Face ID UX is to be checked by the owner. Production browser
+test covers enrollment, assertion, reopen, cancellation and content lock.
+
+2026-12-02 — Connected C climate start repair
+Connected installed profile resolves VT-C. Actual phone log: 900:1 blocked at
+cool_stop while both one-touch flags were0. C recipe now conditionally performs
+cool/heat transitions using fresh AC_OneTouch*Sts, preserving OEM atom guards.
+Order opposite stop before power_on: live cool_stop also returned remote power
+from2 to1 and the former power_on-before-stop sequence failed heat_start.
+Mirrored Python installed-helper and Go native recipes. No X recipe changes.
+28 Python climate tests and Go internal/vehicle parity tests pass.
+Live helper accepted cold cooling (HVAC1, AC1) and heating (HVAC1, AC0).
+Full phone parameter bundle includes explicit seat/defrost state; acceptance is
+not a physical-user confirmation. Do not equate one-touch flag with HVAC state:
+ac_ctrl/full bundle can clear one-touch flags while ac_systemOnOffSts remains1.
+One hot-switch full bundle returned HVAC0 after acceptance; cold-start/full-bundle
+heating subsequently remained HVAC1 for26s. Hot-switch persistence needs follow-up.
+Patched existing /data/vi-remote/bin/climate_commands.py in place; no reboot,
+firmware, key, pairing changes. New native source requires next release rebuild.
+
+Follow-up in same session: owner confirmed temperature controls were intentionally
+removed, so C900:1 and900:4 no longer invoke ac_ctrl or send temperature frames.
+The existing temperature parameter is retained solely as the old protocol's mode
+discriminator (<=24 cool, >24 heat); it is NOT applied to vehicle temperature.
+All seat/glass actions run before final remote-power check and requested one-touch
+start. Full-bundle live cool->heat and heat->cool now read HVAC on and matching
+AC state. This supersedes the earlier intermediate hot-switch uncertainty above.
+Python/Go recipes remain equivalent. Installed helper is updated; web UI unchanged.
+
+2026-12-02 — Live C scheduling RTC contract correction
+DBus set_rtc(sii) requires ABSOLUTE UNIX SECONDS on connected VT-C. Previous
+relative-seconds documentation above was wrong: set_rtc(...,120/600) returned
+false; set_rtc(...,now+120) returned true and get_rtc returned the same epoch.
+Corrected armControlRTC to register due-20 seconds as an absolute epoch, clamped
+to now+1 for close deadlines. Factory alarms untouched; only vi-remote-controls.
+This fixes start-plan rollback and waiting duration activation rollback on RTC
+registration failure. Unit test now asserts actual busctl argument epoch, not just
+mock success. Current source agent suite passes. Installed device was f5e2b28
+(not current protected agent); built minimal RTC fix on that exact source base
+in parent work/climate-timer-20261202/build to preserve installed protocol/state.
+No upgrade of pairing/security/storage formats and no firmware reboot.
+Live scheduler validation: encrypted relay requests accepted a10-minute waiting
+runtime and future start. Intermittent mobile relay504s interrupted polling;
+local inspection found redundant900:8 suspension failed after CAN slept, correctly
+cancelling the start. Skip suspension only if all four seats are freshly confirmed0;
+otherwise retain original suspension/rollback. This fix is also on the installed
+minimal build and current source. Both agent test suites pass.
+A separate accelerated local scheduler test used a35s future start and1-minute
+runtime (internal fixture only; UI remains10..60). With no active CAN initially,
+early wake restored CAN; scheduled900:1 ran; fresh HVAC activity changed Waiting
+into a persisted due time60s later. This exercises the real background scheduler,
+not mocked time or a direct replacement vehicle command.
+Accelerated test completed: stop job claimed at expiry; live telemetry HVAC=false,
+AC=false by elapsed127s; durable schedule empty at138s. No test schedules remain.
+No claim of a full10-minute or overnight physical test. HVAC left off.
+
+2026-12-02 — X RTC binary audit completed
+See docs/tbox-rtc-contract-20261202.txt. Original-owner X2.0.7 powermgrd setRTC
+compares supplied time against time(NULL), rejects past epochs, and receives the
+DBus argument unchanged. X therefore uses absolute Unix seconds like live C.
+Shared RTC fix applies to both; no speculative X-specific fallback needed.
+Wake kind remains X2/C3. Extended deadline/earliest-pending regression coverage.
+No device operations in this audit; physical X scheduler test deferred by owner.
+
+2026-12-02 — Complete release versus installed legacy patch
+The connected device still ran the f5e2b28-based minimal RTC repair, NOT the
+current protected SMS-gated release. This explains why page polling/random SMS
+could still lead to relay access. Owner elected to test installation through the
+headunit instead of another USB install; no device mutation in this follow-up.
+Build 1.0.5/code6 contains the current independent180s device grants,60s QR
+exception, protected runtime/storage, presence, key-in-car management and climate
+fixes. The old device uses plaintext state.json; current storage is .d4/.b6 and
+has no automatic legacy import. Re-pair through the current headunit as needed;
+never fabricate presence approval or bypass the SMS guard to preserve old state.
+
+Observed failed scheduled900:1 at19:50:06 device log: data_unavailable, no atom.
+The initial pre-send CAN/BMS wait was only4s. Both engine implementations now wait
+up to30s, bounded by the request deadline, before any actuator transmission.
+No replay after a partial command and no relaxation of freshness/SOC/OEM guards.
+Native regression confirms delayed availability and bounded failure with no sends
+on low battery. Actual cold-car timing remains part of the upcoming owner test.
+
+Scheduled settings in the PWA were delayed4s and could be lost on background/lock.
+Drafts are now saved immediately and serialized/coalesced, independently of live
+actuator debounce. Backend draft persistence is owner-scoped and does not require
+awake CAN; live execution keeps all guards. Browser test covers C/X immediate
+save, reopening and rapid mode changes. Agent test covers durable draft without
+telemetry and rejects another owner's changes. Agent/telemetry race suites pass;
+28 Python recipe tests pass. Web delta (2files) published in2.5s.
+Full protected TBox1.0.5 signed ZIP and headunit payload rebuilt. Headunit release
+R8 rules now suppress only unused JSch desktop agent/Kerberos/logging adapter
+optional dependencies; SSH algorithm retention remains enabled.
+Protected signed headunit APK built successfully; signature consistency, ZIP,
+root dependency boundaries and asset protection checks passed. Artifact:
+<Voyah>/work/remote-complete-20261202/protected/raha-protected.apk.
+No headunit/TBox hardware installation performed in this follow-up.
+
+2026-12-02 — First headunit installation on official C: I190 at I120
+Read over SSH through the connected Android headunit (ADB shell -T nc).
+result.log reached I12040 then native-check failed. native-probe.log was actually
+VI_RESULT {"abi":"archive","status":"ready"}; VNS probe itself succeeded.
+Old Python-oriented grep required a literal space after status colon; Go JSON
+is compact. native-check now anchors the VI_RESULT record and tolerates JSON
+whitespace while requiring exact ready status and successful helper exit.
+Actual device output passes corrected predicate without mutating its installed
+signed files. Six shell regression cases cover compact/legacy success, failed,
+ready-ish, successful-looking nonzero helper and unrelated diagnostics.
+Shared USB/headunit payload corrected; release1.0.6/code7 rebuilt and signed.
+The failed partial install remains for owner-driven retry, not manual bypass.
+Protected APK with embedded1.0.6 installed on connected headunit266b6ae1 using
+adb install -r: Success. No rerun or mutation of TBox setup after diagnosis;
+owner will retry through the headunit UI. APK artifact:
+<Voyah>/work/remote-install-fix-20261202/protected/raha-protected.apk.
+
+2026-12-02 — Headunit retry I140/I314: radio working storage exhausted
+Services started, then radio preparation returned I314. hirain_data is only93MiB
+on this unit and reached100%; OTA has3.6GiB free. No mtdimg process/flash was
+started by this failed attempt. Removed only radio/prepared after confirming the
+install lock was absent; application volume returned to38MiB free.
+Native radio installer now requires mounted /mnt/ota, checks256MiB before unpack,
+and keeps large prepared images/readback/one .old per partition under
+/mnt/ota/vi-remote-radio. Small ready/reboot markers remain in app state. Existing
+legacy .old backups are reused instead of replacing their originals. Prepared
+extraction is removed on return. Both USB/headunit use the same signed native
+runtime; release1.0.7/code8. Android now prefers specific ERROR:Ixxx over the
+outer I190 wrapper. Go vehicle tests pass. No modem write during diagnosis.
+Actual OTA extraction of the same39MiB archive succeeded and temporary test files
+were removed; no raw partition operation. Protected signed APK carrying1.0.7
+installed on the connected headunit with adb install -r (Success). Owner retries
+installation from Remote Control; no manual continuation of modem setup.
+
+2026-12-02 — Scoped no-network reboot inhibitor and remote-page loading
+Prior live evidence: work/tbox-radio-repair-20261114/STATUS.txt records OEM
+modemanager NoNetReboot after15min without network and a verified temporary
+XML override enable_no_net_reboot=0. Factory C PlatformManager at0xb798 reads
+this setting (default1), NoNetReboot at0xb94c checks counter>14. X reference
+also contains this setting and the same15min log. Separate300s MCU missing-
+heartbeat fault is documented in docs/tbox-experimental-heartbeat-fix-20261110.txt;
+this installation change does NOT disable that watchdog or stop vnsd/procmond.
+Signed shared install-guard.sh runs after platform/version validation and before
+application copies, SMS patches or radio writes. Package upload/signature checks
+precede it. Uses only transient /run XML bind over the OEM template, restarts
+modemanager through its OEM monitor, and requires a fresh PID's disabled flag before continuing. The read-only
+vi-setup --guard-check resolves the OEM ELF singleton under ASLR and validates
+the initializer's two field stores before reading /proc/PID/mem; no memory writes. I106 stops installation on failure. Exit/error restores
+the original mount and reloads the service; I107 reports restoration failure.
+Independent30min lease restores after installer loss. No boot hook/persistent
+watchdog disable, no firmware patch or backup accumulation. Both USB platforms
+and HU execute this same signed installation script.
+Three isolated shell tests cover successful lease expiry, rejected configuration
+and mount failure, including restoration and unchanged original contents.
+Headunit reappeared during the investigation. Live C boot changed after923s;
+new uptime31s confirmed a real reboot. The OEM no-network flag was1. Guard
+activation read back0 in the restarted OEM process; stop restored original XML
+and flag1, with the same boot ID. No modem/firmware write or MCU watchdog change.
+Official C omits the required HLog messages: state verification is read-only
+native inspection instead of parsing those absent logs. X initializer uses the
+same validated strb field pair at0x9c (Platform namespace instead of ModeManager).
+X hardware guard test and a full install remain separate; not all reboot causes
+are inhibited by this narrowly scoped guard.
+RemotePage now displays the existing LauncherLoadingView throughout installation
+and device-list lookup; same map assets, theme and1200ms rotation. Actual Android
+render under work/remote-loading-20261202/tbox-loading.png, render test passes.
+Final read-only live check after restore confirmed OEM flag1, original XML and
+unchanged boot ID. Temporary probe files removed. Release1.0.8/code9 signed with
+shared USB/HU guard and protected setup checker; protected signed APK artifact:
+<Voyah>/work/remote-loading-20261202-apk/protected/raha-protected.apk.
+
+2026-12-02 — Post-radio-reboot installation stuck at96%
+Live C boot b3f1d488-18fd-47d5-9789-8b497bfd2099: agent+collector active,
+vi-remote-sms exited1 during boot; install-status correctly returned I205.
+Manual invocation of the same installed run-service sms succeeded, followed by
+systemctl restart vi-remote-sms and complete I299. No radio write/reflash.
+Exact first helper error was lost because old unit had no retained output;
+startup timing is supported by successful retry, not a proven specific syscall.
+Shared run-service now waits boundedly for OEM SMS D-Bus readiness, refreshes
+OEM environment and allows three initialization attempts. One sms-init.log is
+truncated per service start. Unit budget300s covers cold initialization.
+Three shell tests: delayed bus+transient helper, permanently absent bus, persistent
+helper failure. All pass, retries remain bounded. macOS/Windows/HU share payload.
+HU reconnect no longer swallows terminal failed-service status into15min wait:
+info carries checkpoint code and serviceFailed; reconnect has6min bound and
+reports last concrete checkpoint. Installation success still requires all probes.
+Release1.0.9/code10. Live current installation recovered to I299; full next cold
+boot with the new retry wrapper is not implied by this recovery observation.
+Applied1.0.9/code10 through the identical signed vi-setup payload over HU SSH
+bridge. Result reached I199100 and {complete:true,versionCode:10}; all three
+services active. Radio check returned VI_RADIO_READY, boot ID unchanged: no
+additional modem reflash/reboot occurred. Protected signed APK installed on
+headunit266b6ae1 (adb install -r Success). Cold-boot retry behavior remains to be
+observed on a subsequent normal boot; current signed installation is complete.
+
+2026-12-02 — Headunit installation phase labels
+TBoxInstallStage maps actual signed installer checkpoints and transport transitions,
+not timers, into user-facing phase labels. The popup shows the current phase above
+its progress bar; a fixed-width three-dot span animates1/2/3/0 every450ms without
+text/layout movement. Callback removed when detached. Running popup grows30 design
+pixels to accommodate the label; confirmation/success/error geometry unchanged.
+Pre-reboot progress caps95, waiting96, final confirmed100 (no99->96 regression).
+Actual Android renders and four-frame animation test under
+<Voyah>/work/remote-install-stages-20261202; visible dot counts and stable bounds
+asserted. This is headunit-only; TBox release remains1.0.9/code10.
+2026-12-02 — Owner RTL correction: reveal ellipsis from its rightmost dot,
+then middle, then left, then clear. Transparent span now hides the left prefix
+of the isolated LTR dot run; fixed geometry and1/2/3/0 cycle remain unchanged.
+Render assertions check both dot count and which side is hidden. Animation:
+<Voyah>/work/remote-install-rtl-20261202/reboot-dots-rtl.gif.
+2026-12-02 — Actual HU popup clipping correction
+Owner's1920x720 screenshot showed running popup bottom clipped at application
+window edge. RemotePage used width-only sizing; RemoteInstallView ignored the
+height MeasureSpec. Dialog now bounds uniform scale by actual visible activity
+width AND height (84% height budget), sets explicit matching window dimensions,
+and removes decor padding. Content measurement honors EXACTLY/AT_MOST heights
+and scales/centers all elements together. Constraint test550px and actual renders
+pass. Evidence: <Voyah>/work/remote-install-fit-20261202/{before,tbox-reboot}.png.
+Current vehicle installation independently confirmed complete I299, all3services
+active, installer idle before replacing headunit APK. No new TBox installation.
+
+2026-12-02 — Live C 2.2.2 management-key false rejection investigation
+The headunit Add Phone path calls authenticated TBox management-check. The TBox
+also gates each roster mutation and pairing completion; no headunit-local key
+presence decision was found. Live snapshot was fresh, keyInCar=false, raw
+bcm_pepsKeyInCarInd=0 and BCM_ShieldKeyDetection=0. Owner then removed the physical
+key from the cabin and returned it with a driver-door open/close cycle: both raw
+signals remained zero, with fresh CAN data and bcm_pepsPowerMode=2. Raw 0x2c1
+outside/returned: 02 48 00 00 53 24 80 51. Thus the current signal has NOT been
+validated as an authorization-grade physical key presence indicator. The earlier
+source-only mapping must not be described as physically verified. No polarity
+inversion, READY fallback, authorization bypass, vehicle command, firmware change
+or deployment was made during this diagnostic. Need distinguish an OEM key scan
+from a passive warning/status indication before replacing this gate.
+
+2026-12-02 — Owner removes unverified physical-key authorization condition
+Owner confirms the vehicle only scans/rejects a missing key when the brake is
+pressed. Passive keyInCar is not reliable proof in the management flow. Per owner
+instruction, removed the physical-key prerequisite from all local roster writes
+and encrypted pairing completion. management-check retains authenticated local
+transport and subscription authorization; it no longer reads keyInCar. Headunit
+continues to request TBox authorization, with no local physical-key decision.
+Presence, subscription, invitation expiry, encrypted pairing, per-phone expiry,
+SMS windows and replay/revocation controls are unchanged. Regression coverage
+accepts absent/false key telemetry and still denies expired subscription.
+Validation: telemetry-agent suite passed. Signed/protected release 1.0.10 code11
+built for shared USB/headunit payloads and installed through the connected
+headunit SSH bridge. Installer reached I199 100; install-status complete I299;
+agent, collector and SMS services active. Installed manifest verified code11,
+versionName1.0.10. Existing headunit management-check remains compatible; no APK
+change needed for this removal. Physical Add Phone retry is left to owner.
+
+2026-12-02 — Actual wake rejection: notice visibility false negative
+1.0.11 live log identifies owner_notice, not subscription/presence/integrity.
+TBox snapshot reports fresh READY. Android WindowManager shows the notice visible,
+focused and unobscured. RahaOverlayService.isUnobscured rejected any enabled
+accessibility service other than itself, including our LauncherDrawerService and
+NeshanDrivingService and installed Voyah Tweaks. This made successful notice
+receipt impossible regardless of actual display visibility. Remove the blanket
+service-registration veto; retain actual accessibility window layer/bounds,
+full-visibility, focus, draw freshness, interactive/unlocked display and camera
+checks. Android's omission of noninteractive overlays remains a known limitation;
+this is not root-resistant compositor attestation. Do not equate another enabled
+service with a covering window. Owner notification and TBox receipt remain active.
+Owner also observed a day-theme notice over night UI and a frozen progress bar.
+Service context retained the wrong uiMode: notice/renewal panels now use an
+explicit themed configuration resolved from the shared LauncherTheme vehicle
+source. NoticeBar fill remains centered as width decreases, draining equally from
+both ends toward the midpoint using the existing baked launcher bar assets.
+Five-second server visibility receipt still drives progress and closure. Native
+render and bar symmetry tests passed; dark render generated under parent
+work/notice-visibility-20261202/render/notice-dark-3.png.
+Protected APK built and installed successfully on attached headunit. App launched;
+after 10 seconds WindowManager no longer listed the access notice window. This
+alone is not proof of an accepted receipt; requested fresh owner SMS to verify
+end-to-end relay access and visual countdown on the physical display.
+2026-12-02 — Owner verified SMS connection and notice display after APK fix.
+Follow-up: countdown jumped because a 250ms server sample was assigned directly
+to width in the 32ms owner loop. NoticeBar now uses linear ValueAnimator display
+frames between changed samples; unchanged samples do not restart animation or
+request layout. Animator is cancelled on detach. Server remains authoritative
+for visibility duration/closure. Centered drain and baked artwork unchanged.
+Native notice render/symmetry tests pass.
+
+Vehicle pairing password (2026-12-03, release 1.0.13/code 14)
+New pairing requires a server-signed VI-PAIR-GRANT1 proof, verified in the agent
+before the existing atomic invitation consumption. The proof binds VIN, route,
+invitation, TBox public key, phone public key and original invitation deadline.
+No flag/environment fallback disables proof verification. The server persists
+per-VIN failed-attempt cooldowns; Argon2id verification concurrency is bounded.
+RSA-OAEP recovery ciphertext is stored alongside an independent Argon2id hash.
+Only the owner recovery PUBLIC key is deployed; private recovery material is
+outside the repository and must never enter APK, USB payload, server or logs.
+Existing paired devices are not revoked by this change. Subscription credentials
+and pairing proof do not establish hardware attestation against a root attacker;
+this protects normal pairing access, not an attacker who patches the agent itself.
+
+2026-12-04 — HU factory ADB transfer optimization
+No new SSH listener, credentials, authentication bypass or watchdog modification.
+TBoxAdb negotiates peer maxdata (capped at256KiB), preserves legacy WRTE/OKAY and
+checksums, coalesces short ZIP reads into factory-tested32KiB SYNC records and
+reuses one bounded SYNC stream per transfer batch. AUTH remains rejected.
+9 TCP protocol tests plus version policy pass; physical tests remain opt-in.
+See docs/tbox-x207-inactive-install-test-20261202.fa.txt for source/evidence.
+
+2026-12-04 — Installation error diagnostics
+Actual X install reached I111 then failed required50MiB storage: a retained C
+rollback consumed47MiB on hirain_data. Moved the single rollback to extdata and
+verified per-file SHA256; free space now86832KiB. No change to storage safety
+threshold, no install bypass. Shared USB/HU installer emits I112 for low space,
+I113 for unreadable free-space value and numeric-only VI_DIAG storage details.
+Native setup preserves specific ERROR codes using a bounded output tail instead
+of always emitting I190. HU stores only bounded allowlisted device diagnostics
+and exception class/frames; no raw exception messages, commands or secrets.
+
+2026-12-04 — X radio preparation workspace
+Live X2.0.7 reached I140 then I314 because /mnt/ota is not mounted on this
+factory image. It is a read-only root directory, unlike C2.2.2. Native applyRadio
+now uses mounted /mnt/hirain_extdata/vi-remote-radio for X; C retains OTA and
+its existing raw-image .old backup paths. Missing mount is I318; workspace
+capacity is I319 with numeric/volume-alias diagnostics. Free-space and backup
+checks remain enforced. No MCU/watchdog or vehicle-command changes.
+
+2026-12-04 — X antenna native runtime hook regression
+Prepared antenna connect/rollback still referenced removed python-runtime and
+sms-runtime.py names. With SMS overlay present this aborted before connect log
+redirection. Shared antenna payload now uses r5 r03, logging starts before hook.
+Native hook migration updates marked legacy invocations too, preserving custom
+content; applyRadio rechecks hooks after copying prepared files. Applies to USB
+Windows/macOS and HU packaging. Live X service active + ready, mobile-data and
+signal/SMS completion confirmed after corrected files. Vehicle tests pass.
+
+2026-12-04 — Fresh installation status after completion (1.0.14/code15)
+installation-info bypasses the30s integrity-result cache and reruns the same
+signature/installed-files/service verification. A false result cached during
+installation must not trigger repair/update immediately after a verified success.
+Ordinary operation integrity checks retain their cache. Regression covers cached
+incomplete→fresh complete, caching the refreshed value, and fresh rejection of a
+subsequent real integrity failure. Agent tests pass. Owner confirmed preceding X
+clean-install completed end-to-end; this change addresses the post-Finish popup.
+
+2026-12-04 — Active-X update overlay ordering (1.0.15/code16)
+Detach the verified SMS overlay before replacing prepared antenna files, then
+restore SMS on success/failure. Previously restore occurred inside connect, too
+late for atomic rename over hrild-signal's SMS bind alias during an update.
+Identical prepared files retain their inode and do not accumulate backups.
+Live updated helper completed radio stage on an active installation; antenna
+remained active, SMS overlay restored, installation status I299 complete.
+
+2026-12-04 — Headunit connectivity preference (implementation in progress)
+Owner requires the disabled selection to survive TBox reboot and remain disabled
+until an authenticated enable command. Preference is independent of SMS sessions,
+phone disconnect, headunit lifecycle and subscription expiry. Do not reset it in
+installation or service startup. Native .p8 writes sync both file and parent
+folder; malformed stored state is an error, never permission to enable Internet.
+Forwarding filters precede reporting-process restart, so reporting failure does
+not deliberately remove an already-applied block. Read/reload and rule-scope tests
+passed; these tests are not reboot evidence.
+The current late agent startup restore is NOT sufficient to guarantee no brief
+Internet access during boot. Live C has read-only /etc/systemd/system and systemd
+UnitPath excludes /usr/local/lib/systemd/system. Do not claim early-boot enforcement
+or install this unfinished feature until the factory network startup gate is
+integrated and verified. Do not disable the modem, local HU/TBox connectivity,
+owner notices, or the TBox's own authenticated remote connection.
+
+Live C test, 2026-12-04: owner requested disable now. Applied a separate native
+r8-test helper under ivi-runtime; installed r1/r7 and their signed receipt unchanged.
+The asynchronous sendNetType/sendSignalStrength hooks alone were insufficient:
+C sends periodic reports from sendCyclicInfo. Added verified mov-x1 hooks at
+0x16ca4 (network) and 0x16ce4 (strength), sharing the existing wrappers. HU log now
+reports 00-00-01 and screenshot shows crossed-out cellular bars. FORWARD VI_R8
+reject counter increases for HU .104.40 -> ccmni+; HU local ping still succeeds,
+TBox Internet ping succeeds, r1 remains active, local :18782 socket established.
+No phone SMS session was initiated, so no claim of end-to-end phone test.
+Saved .p8 is disabled. Boot enforcement remains pending as above: this is a live
+test overlay, not a fully installed reboot-persistent release. X cyclic path still
+needs equivalent completion and live validation. Evidence: ../work/
+tbox-signal-live-20261204/hu-disabled.png. Re-enable test using r8-test r08 on with
+OEM environment loaded. No modem disable, MCU change or reboot performed.
+Owner then requested re-enable: r08 on confirmed, .p8 saved enabled=true;
+IPv4/IPv6 FORWARD rules removed, HU eth0 Internet ping succeeded and periodic
+network report returned to 06-02-01. Device left ENABLED; no reboot performed.
+
+2026-12-04 X climate schedule / native engine correction
+See docs/tbox-x207-climate-schedule-20261204.fa.txt. X remote-power preparation
+precedes waiting for newly observed group-0 SOC. Fresh SOC >=20% remains mandatory
+before any HVAC/seat activation; known low SOC also blocks preparation. P/READY,
+remote mode, authentication and deadline checks remain in place. Power rollback
+uses the frame-matched C OEM conditions under a private X climate atom, only for
+power actually acquired by that recipe. Combined one-touch recipes now skip an
+already-off opposite mode; already-off seat heaters are not redundantly commanded.
+Temporary read gaps get bounded read-only retry, never actuator replay.
+Physical heat was confirmed by owner; stop and remote-power-off confirmed by live
+feedback. Signed protected release 1.0.17/code18 installed; owner confirmed the
+end-to-end scheduled heating test succeeded. C sequence unchanged; Go tests cover
+its initial SOC guard.
+
+Deferred by owner, 2026-12-04: after canceling the schedule and manually stopping
+heat, vehicle remote power remained on. Add proper release of climate-owned power
+on normal shutdown and an explicit PWA power-off control in later work. The prior
+live power-off was a separate diagnostic, and failure cleanup is not normal-stop
+integration. Distinguish cancellation before start, manual stop and duration end;
+preserve OEM stationary/READY/remote-mode/active-consumer guards. X report only;
+verify C separately. No runtime change made for this follow-up. Details and owner
+acceptance are in docs/tbox-x207-climate-schedule-20261204.fa.txt.
+
+2026-12-04 live X 2.0.7 presentation check (release 1.0.17/code18):
+Baseline r7 r08 status enabled=true, no VI_R8 chain, stock IVI SHA256
+816ab4c3ff5b5aee37b7489795b7533b6ac195d2e014df2193eb3ce3bba0de91.
+HU eth0 Internet and local TBox ping passed; TBox Internet and agent active.
+r7 r08 off failed with presentation_unavailable after its bounded restart wait.
+Automatic rollback restored enabled=true and removed the forwarding block.
+Explicit r08 on returned confirmed. Stock ivi remained PID1081; target hash
+was stock and no IVI bind mount remained. SIGTERM-based replacement was not
+observed to restart this X process. Do not equate this with a proven patch crash.
+X cyclic reporting hook is also still absent from the prebuilt profile (C has it).
+Therefore hiding antenna and HU Internet is NOT confirmed on X; failed as a
+combined operation. No reboot test or end-to-end phone SMS session was run.
+Device left enabled; no modem or persistent startup changes made by this test.
+
+2026-12-05 normal climate shutdown releases idle remote power (source)
+The native Engine now attempts the audited power_off (C) / x_climate_power_off
+(X) only after a successful non-activating climate recipe. Manual app controls
+and duration expiry (900:9) share this path. Mode switching has activation atoms
+and cannot release power between stopping the old mode and starting the new one.
+Cancelling a future schedule still sends no power command.
+Release requires fresh P/READY, remoteMode=2 and pepsPowerMode=2, plus OEM
+consumer checks: HVAC, both one-touch modes, front heat/ventilation, rear heat
+and steering-wheel heat. C also explicitly preserves BCM_GlassHeatSta.
+An active consumer preserves power; missing/stale state fails closed. Never use
+power_off_force. X cabin-only stop 900:0 now preserves front seat heating;
+900:9 remains the all-consumer duration stop. The last independent seat-off
+command passes through the same release decision. OEM send/result verification
+remains in place. This handles commands issued through our app/timer, not an
+unimplemented background watcher for arbitrary in-car control transitions.
+No standalone power button, binary build, installation or physical test in this
+change. Native guard/engine tests and agent scheduler tests cover software paths.
+
+2026-12-05 X home controls during remote climate (source)
+Legacy X body preconditions reject power2 for unlock/hazard/search, while the
+verified climate route produces power2/remoteMode2. Compile the exact C OEM
+remote-power acceptance branch into X lock/unlock, hazard_on and search horn/lamp
+only after identical request-frame/authentication checks. Horn retains locked-door
+requirement. Original branches, target/result checks and BCM authentication stay.
+Owner requested removal of our invented general P/non-READY restriction for these
+controls. Direct XML inspection confirms no universal P/READY gate for these
+commands: C accepts power2/remoteMode2 directly. Its separate non-remote lock/unlock
+branch includes READY; X lock has its own driveReady branch. Those OEM branches
+remain unchanged. Availability and execution now omit our blanket stationary gate
+only for these four command IDs on audited X/VT-C/Official-C profiles. Climate,
+vehicle power, windows, trunk and other commands are outside this change.
+Tests cover remote climate, no added gear/READY dependency, stale remote mode,
+non-remote restrictions, locked-door requirement and unchanged unrelated guards.
+This X compatibility branch is a deliberate C-derived adaptation, not claimed
+as original X XML. Physical BCM acceptance still needs a vehicle test. No build,
+installation or deployment performed. Today's device failure code was not read.
+
+2026-12-05 owner-final command state policy (supersedes earlier blanket guards)
+Explicit owner authorization: X and C follow ordered OEM state conditions, adding
+only the existing 20% climate/seat activation floor and P for trunk OPEN (11:1).
+Remove the universal P/non-READY gate on audited Original-X, VT-C and official C;
+retain factory per-atom power/remote/READY/lock/consumer rules, authentication,
+freshness and readback. Trunk CLOSE has no added P condition. Trunk OPEN checks
+fresh gear at availability, before sending and during result observation.
+Remove synthetic X opposite-seat-ventilation=0 and legacy HVAC-on-only gates;
+retain valid parameter contracts, unsupported-function handling and OEM feedback.
+Automatic idle-power release now uses OEM consumer guards without added P/READY
+or an independent C windshield gate. Off/cancel remain exempt from battery floor.
+Tests cover all catalog commands' added gate, actual engine sends/no-sends for
+open/close trunk, unchanged OEM blocking, both profiles' battery floor, scheduling,
+Python/native recipe parity and home availability. No build/install/live actuation.
+Full per-command audit: docs/tbox-command-condition-audit-20261205.fa.txt.
+
+2026-12-05 — Command-condition UX / release 1.0.18 (19)
+Owner lowered the custom climate/seat SOC floor from 20 to 15 percent on X and C. Below 15 is rejected; exactly 15 is accepted. OEM conditions and trunk-opening P guard remain. PWA explains known blocked conditions in a shared one-button dialog; unexpected execution/transport failures retain the top notification. Server rejection reason propagates through optimistic rollback.
+Validation: Go vehicle/agent tests, 28 native climate tests, command-state tests and actual-browser blocked-click/no-send, 14.9/15 boundary, server reason/rollback passed. Signed USB package and protected headunit payload prepared; no vehicle actuation test in this change.
+
+2026-12-05 — OEM domain isolation requested by owner.
+See docs/tbox-factory-cloud-policy-20261205.fa.txt. Shared installer/source now
+includes an exact-name hosts overlay and reserved blackhole sinks, reapplied at
+agent startup and removed on uninstall. This is DNS-name coverage, NOT a proven
+complete egress firewall. Existing/cached/direct-IP sessions require live audit.
+No PKI validation or DTC masking. No live installation or new release build yet.
+
+2026-12-05 — Preserve real firmware identity under *_orig; present X identity.
+Source/readback and lifecycle details: docs/tbox-headunit-version-source-20261205.fa.txt.
+Firmware readers prefer originals with strict validation. Display identity is
+not a security boundary or proof of flashed firmware. OEM PartNumber presents H97X3630810AF; PartNumber_orig retains the actual value. Shared identity readers prefer _orig. F187/F189/F195 readback on the vehicle remains required; cache writes alone do not prove MCU diagnostic responses.
+Release 1.0.19/code20 built and signed on 2026-12-05. USB ZIP (macOS arm64/amd64, Windows amd64) and dist/headunit-payload.zip regenerated. Headunit archive manifest/version and all payload checksums verified; next Android build consumes this ZIP automatically. Go firmwareversion/installbundle/vehicle/agent, 24 shared flash tests and shell guard matrix passed. No APK build, device install or live diagnostic readback in this release step.
+
+2026-12-05 — Headunit installation I190 on freshly flashed official C2.2.2
+Observed device log at I110: install.sh line25 ./r7 Permission denied. SFTP
+created r7 as0644; vi-setup was executable and signature verification passed.
+Shared install.sh now explicitly chmod700 the authenticated version helper,
+so Windows/macOS USB and headunit transports do not depend on copied file modes.
+Version probe failures emit I103; chmod failures I104. Regression test runs the
+actual shell block against a0644 helper and a failing helper.
+A second I190 after I120 was the standalone version-cache helper: factory
+GdbusRunable construction alone leaves the connection null. Initialize its
+session connection before constructing the system-parameter proxy. Both audited
+X/C libraries export the selected singleton/init/connection methods. Cdisassembly
+and live log confirmed the constructor does not initialize the bus. Factory
+setSystemVariable returned before shared-memory publication (~40ms observed),
+so readback now polls bounded2seconds/25ms and still requires exact equality.
+Specific failures: I320 bus preparation, I321 write, I322 read, I323 mismatch.
+No signing/schema/version-gate or pairing/credential changes. Rebuilt shared
+Windows/macOS installers and signed headunit payload; Go vehicle/installbundle/
+setup tests and shell transfer-mode regression pass. Live C retry passed I130
+and reached radio preparation I140; final completion evidence recorded below.
+Live completion: signed retry reached I199100 and VI_INSTALL_REBOOT. After
+reboot, uptime57seconds, install-status.sh returned completeI299/exit0; SMS,
+agent and collector services all active. Protected signed headunit APK with
+this payload installed via adb install-r successfully (customer app data kept).
+Live hardware validation is C2.2.2; X symbol availability and shared code checked,
+not an X hardware installation in this session. No Windows runtime test claimed.

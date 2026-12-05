@@ -1,12 +1,12 @@
 using Npgsql;
 using VoyahIran.Subscriptions;
 internal static class MigrationTests {
- public static void Run(string connectionString,Action<bool,string> check) {
+ public static void Run(string connectionString,string recoveryPath,Action<bool,string> check) {
   var schema="migration_"+Guid.NewGuid().ToString("N");
   using var admin=new NpgsqlConnection(connectionString);admin.Open();
   using var setup=admin.CreateCommand();setup.CommandText=$"CREATE SCHEMA {schema}";setup.ExecuteNonQuery();
   try {
-   var options=new SubscriptionOptions {ConnectionString=new NpgsqlConnectionStringBuilder(connectionString){SearchPath=schema,Timezone="Asia/Tehran"}.ToString()};
+   var options=new SubscriptionOptions {PairingRecoveryPublicKeyPath=recoveryPath,ConnectionString=new NpgsqlConnectionStringBuilder(connectionString){SearchPath=schema,Timezone="Asia/Tehran"}.ToString()};
    using var c=new NpgsqlConnection(options.ConnectionString);c.Open();
    using var q=c.CreateCommand();
    q.CommandText="""
@@ -23,9 +23,14 @@ internal static class MigrationTests {
     """;
    q.ExecuteNonQuery();
    var store=new SubscriptionStore(options);
-   q.CommandText="SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=@schema AND data_type='timestamp with time zone'";
+   q.CommandText="SELECT pairing_password_hash IS NOT NULL AND pairing_password_recovery LIKE 'VI-R1.%' FROM subscriptions LIMIT 1";
+   check((bool)q.ExecuteScalar()!,"Migration: existing vehicle gets recoverable encrypted password");
+   q.CommandText="SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=@schema AND data_type='timestamp with time zone' AND table_name IN ('subscriptions','renewal_events','subscription_blocks','block_events')";
    q.Parameters.AddWithValue("schema",schema);
    check((long)q.ExecuteScalar()! ==8,"Migration: all eight date columns are timestamptz");
+   q.CommandText="SELECT remote_access FROM subscriptions LIMIT 1";
+   check(!(bool)q.ExecuteScalar()!,"Migration: existing remote access defaults false");
+   check(!store.RegisterOrRenew("L423456789012345A",DateTimeOffset.UtcNow).RemoteAccess,"New subscriptions default remote access false");
    var info=store.Get("L123456789012345A")!;
    check(info.VipUser==true,"Migration: existing subscriptions become VIP");
    check(info.FirstRegisteredAt==DateTimeOffset.FromUnixTimeSeconds(1700000000)
@@ -42,11 +47,12 @@ internal static class MigrationTests {
    var now=DateTimeOffset.FromUnixTimeSeconds(1703000000).ToOffset(TimeSpan.FromHours(3.5));
    restarted.SetBlocked("L123456789012345A",false,now,"");
    check(restarted.RegisterOrRenew("L123456789012345A",now).Status=="unchanged","Migration: existing subscription remains usable");
-   q.CommandText="UPDATE subscriptions SET vip_user=FALSE WHERE vin='L123456789012345A'";
+   q.CommandText="UPDATE subscriptions SET vip_user=FALSE,remote_access=TRUE WHERE vin='L123456789012345A'";
    q.ExecuteNonQuery();
    var standard=new SubscriptionStore(options).RegisterOrRenew("L123456789012345A",now);
+   check(standard.RemoteAccess,"Restart preserves administrator remote access choice");
    check(!standard.VipUser,"Migration and unchanged grant preserve explicit standard tier");
-   restarted.RegisterOrRenew("L123456789012345A",DateTimeOffset.FromUnixTimeSeconds(1705200000));
+   check(restarted.RegisterOrRenew("L123456789012345A",DateTimeOffset.FromUnixTimeSeconds(1705200000)).RemoteAccess,"Renewal preserves remote access choice");
    check(restarted.Get("L123456789012345A")!.VipUser==true,"Actual renewal upgrades to VIP");
    check(restarted.Get("L123456789012345A")!.RenewalCount==2,"Migration: renewal writes real timestamps");
   } finally {

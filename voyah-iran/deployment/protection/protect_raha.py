@@ -365,6 +365,8 @@ def validate_coverage(targets, exclusions):
         "com.abrar.voyahiran.ui.MainActivity",
         "com.abrar.voyahiran.VoyahIranApplication",
         "com.abrar.voyahiran.feature.subscription.SubscriptionRepository",
+        "com.abrar.voyahiran.feature.remote.install.TBoxAssetKey",
+        "com.abrar.voyahiran.feature.remote.install.TBoxPayload",
         "com.abrar.voyahiran.feature.voice.RahaService",
         "com.abrar.raha.intent.RahaIntentModel",
         "com.abrar.raha.intent.RahaExecutionConfidence",
@@ -395,6 +397,10 @@ def validate_sealed_assets(apk):
     with zipfile.ZipFile(apk) as archive:
         names = archive.namelist()
         require(len(names) == len(set(names)), "Duplicate APK entries")
+        tbox = "assets/tbox-install/payload.bin"
+        require(tbox in names, "TBox installation payload missing")
+        with archive.open(tbox) as stream:
+            require(stream.read(8) == b"VITBOX1\0", "TBox payload must be sealed when Protection is enabled")
         if "assets/raha-engine.txt" in names and archive.read("assets/raha-engine.txt").strip() == b"rules-2.1.1":
             require(not any(n.startswith("assets/raha-intent/") for n in names), "BERT assets packaged in old Raha")
             require("raha-old-lessons.tsv" in names, "Old Raha lessons missing")

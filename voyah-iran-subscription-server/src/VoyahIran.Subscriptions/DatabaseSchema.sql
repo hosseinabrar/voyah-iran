@@ -45,3 +45,23 @@ BEGIN
     END LOOP;
 END;
 $migration$;
+
+ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS remote_access BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Recoverable ciphertext is admin-only; the server has only the recovery public key.
+ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS pairing_password_hash TEXT;
+ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS pairing_password_recovery TEXT;
+CREATE TABLE IF NOT EXISTS remote_pairing_bindings (
+ vehicle TEXT PRIMARY KEY, vin TEXT NOT NULL REFERENCES subscriptions(vin), created_at TIMESTAMPTZ NOT NULL
+);
+CREATE TABLE IF NOT EXISTS remote_pairing_attempts (
+ vin TEXT PRIMARY KEY REFERENCES subscriptions(vin), failures INTEGER NOT NULL DEFAULT 0,
+ next_attempt TIMESTAMPTZ NOT NULL DEFAULT '-infinity', last_attempt TIMESTAMPTZ NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS remote_pairing_invitations (
+ vehicle TEXT NOT NULL REFERENCES remote_pairing_bindings(vehicle), invitation TEXT NOT NULL,
+ vin TEXT NOT NULL REFERENCES subscriptions(vin), tbox_public TEXT NOT NULL, expires BIGINT NOT NULL,
+ PRIMARY KEY(vehicle,invitation)
+);
+CREATE INDEX IF NOT EXISTS remote_pairing_invitation_expiry ON remote_pairing_invitations(expires);

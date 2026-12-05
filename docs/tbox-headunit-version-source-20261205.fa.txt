@@ -1,0 +1,47 @@
+منبع نسخهٔ تی‌باکس در صفحهٔ سیستم هدیونیت — ۲۰۲۶-۱۲-۰۵
+بررسی فقط خواندنی فایل‌های آرشیوی؛ دستگاه آفلاین، هیچ مقدار نسخه تغییر نکرد.
+
+مسیر هدیونیت در آرشیو Settings X:
+SystemFragment -> CommonInfoUtil.getTboxMpu -> TBoxManager.getTBoxMPUVersion -> ITBoxService (Binder) -> TBoxService$1 -> TBoxStateManager.getTBoxMPUVersion -> TBoxStateCenter.mTBoxMpuVersion.
+TBoxStateManager.onResponseTBoxInfo مقدار Bundle با کلید mpuVersion را در state ذخیره می‌کند. get/set در TBoxStateCenter حافظهٔ فعلی/آخرین نسخه را نگه می‌دارند.
+HuaweiMessageReceiver پیام TBox sw version را از طریق HuaweiMsg.parseTBoxInfo به Bundle mpuVersion و سپس observer می‌رساند. این API/handler در آرشیوهای tbox-power-audit-x و tbox-power-audit-c مشاهده شد؛ Pateo مسیر دیگری با همان کلید دارد و نباید با منبع واقعی Hirain اشتباه شود.
+
+سمت MPU:
+ivi: HPlatform::getSWVersion، مقدار OEM_Software_Version را می‌گیرد و سپس "-" + TBOX_Software_Version را اضافه می‌کند؛ ServiceCommand::responseSWVersion پاسخ را می‌سازد.
+X: ../work/tbox-signal-live-20261204/ivi-x، getSWVersion در0x13f70؛ خواندن دوم0x14124/0x14140، خط تیره0x14174، append0x1417c/0x14188.
+C: telemetry-payload/ivi-2.2.2.bin، getSWVersion در0x132e8؛ خواندن کلیدها0x132f0 و0x13370؛ append خط‌تیره0x133e8، append نسخه0x133f4، الحاق به OEM0x13430. برای رشته‌های این ELF آماده، آدرس مجازی باید از PT_LOAD خوانده شود؛ section-offset پس از آماده‌سازی ELF معیار درست نیست.
+modemanager مرجع: PlatformManager::initSoftwareVersion از ConfigManager.getOemSoftwareVersion/getTboxSoftwareVersion استفاده می‌کند. مسیر فایل در باینری: /mnt/hirain_app/usr/etc/software_versions.xml؛ در چیدمان دیگر /mnt/hirain_app/etc/software_versions.xml.
+
+مقادیر از شواهد خواندن واقعی قبلی:
+X2.0.7: ../work/tbox-virgin-x207-20261128/before.txt و ../work/tbox-enablement-20261108/live-backup/recovery-audit/software_versions.xml
+OEM_Software_Version=H97X3630812AF (DID F189)
+TBOX_Software_Version=2.0.7 (DID F195)
+خروجی ترکیبی تابع: H97X3630812AF-2.0.7
+C رسمی2.2.2: ../work/tbox-official-c222-mpu-20261128/after-boot.txt
+OEM_Software_Version=H97C3630812BP (DID F189)
+TBOX_Software_Version=2.2.2 (DID F195)
+خروجی ترکیبی تابع: H97C3630812BP-2.2.2
+
+این رشته نسخهٔ گزارش‌شدهٔ MPU است؛ سنجش هش فایل‌ها یا اثبات نسخهٔ MCU نیست. API و ردیف MCU مستقل‌اند؛ در ترکیب رام‌های مختلف نباید MCU را از این رشته استنتاج کرد. این گزارش ادعای مشاهدهٔ صفحهٔ زندهٔ فعلی ندارد.
+
+پیاده‌سازی درخواست مالک — نسخهٔ نمایشی X برای هر دو رام:
+internal/firmwareversion.Value ابتدا کلید_orig را می‌خواند؛ فقط در نبود آن از کلید اصلی استفاده می‌کند. مقدار اصلی خالی/نامعتبر/تکراری باعث رد می‌شود، نه fallback اشتباه به X.
+Mask سه مقدار اصلی را حفظ کرده و سه Item جدید با پسوند _orig می‌افزاید؛ origها DID ندارند تا F187/F189/F195 دو بار تعریف نشوند. PartNumber نمایشی H97X3630810AF است و مقدار واقعی از PartNumber_orig خوانده می‌شود. نصب مجدد origها را دست‌کاری نمی‌کند.
+OEM_Software_Version=H97X3630812AF و TBOX_Software_Version=2.0.7 برای نمایش.
+نسخهٔ واقعی در XML، profile-specific در /data/vi-remote/version-presentation و یک .old حفظ می‌شود. از فایل تولیدشده bind mount روی فایل واقعی رام استفاده می‌شود؛ باینری/پارتیشن کارخانه تغییر نمی‌کند. پس از بوت از رام جاری دوباره تهیه می‌شود؛ نسخهٔ بانک قبلی کورکورانه روی بانک جدید اعمال نمی‌شود.
+Native r09 از SysManagerProxy در X و SystemParamProxy در C (hashهای شناخته‌شدهٔ libhframework همان قرارداد location) برای set/get تأییدی چهار مقدار در کش کارخانه استفاده می‌کند. از ری‌استارت modemanager جلوگیری شده است. این مسیر native هنوز روی خودرو اجرا نشده است؛ خواندن دوبارهٔ GUI هنگام اتصال ضروری است.
+Native r10 خوانندهٔ نسخهٔ واقعی در preflight نصب است. USB و HU هردو install.sh مشترک را اجرا می‌کنند. uninstall نمای فایل و کش اصلی را برمی‌گرداند.
+مسیرهای اصلاح‌شده: installbundle.Version، vehicle.deviceVersion (پچ SMS/ارائهٔ شبکه)، نصاب shell فعلی، Python مرجع SMS، نصاب‌های قدیمی remote/antenna، کنترل آنتن هنگام بوت، ابزار فلش macOS/Windows مشترک.
+Android TBoxTransport نسخهٔ اپ را از package-manifest.json می‌خواند؛ این نسخهٔ اپ مستقل از firmware است و تغییری در آن منطق لازم نیست.
+نسخهٔ بعدی محصول1.0.19/code20 مشخص شد؛ در این نوبت ZIP/APK ساخته نشده و نصب زنده/کامیت انجام نشده است.
+آزمون‌ها: Go firmwareversion/installbundle/vehicle/telemetry-agent، Python flash24، antenna13، sms-runtime5 و ماتریس16حالتهٔ guards shell پاس شدند. تکرار Mask، حفظ DID و PartNumber، اولویت C_orig با نمای X و رد orig خراب بررسی شدند.
+
+تطبیق تصویر دیاگ مالک — ۲۰۲۶-۱۲-۰۵:
+SystemSupplierECUSoftwareVersionNumberDataIdentifier = DID F195 -> key TBOX_Software_Version؛ بنابراین مقدار هدف همان2.0.7 است.
+SoftwareVersion/OEM = DID F189 -> key OEM_Software_Version؛ هدف H97X3630812AF.
+vehicleOEMSparePartNumberDataIdentifier = DID F187 -> key PartNumber؛ در تصویر H97X3630810AF. این کلید مستقل از OEM_Software_Version است و اکنون مقدار نمایشی آن H97X3630810AF تنظیم می‌شود.
+مرجع tbox_did.xml در آرشیو appfwk و pbl-readback برای F187/F189/F195 همگی config=true/init=true/master=true دارد.
+BaseDIDItem::read در0x271b4 برای دادهٔ global config از PlatformManager می‌خواند؛ SyncManager::setDidItemToMcu در0x1f248 مسیر انتقال DID به MCU دارد. پس پاسخ ابزار دیاگ ممکن است به کش/همگام‌سازی MCU متکی باشد؛ صرف موفقیت set/get روی SysManagerProxy اثبات تغییر پاسخ واقعی UDS نیست.
+نسخهٔ نرم‌افزار در تصویر با همان کلید تغییرکرده مرتبط است، اما برای ادعای اعمال نهایی باید پس از نصب خواندن UDS22/F195 و F189 روی خودرو با مقادیر هدف تطبیق داده شود. هنوز نصب و readback انجام نشده. شمارهٔ قطعه نیز باید با UDS22/F187 تأیید شود. سخت‌افزار12 و شناسهٔ سازندهDGD16 تغییر نمی‌کنند.
+
+تکمیل شمارهٔ قطعه: PartNumber_orig در XML و کش سرویس کارخانه حفظ می‌شود. خوانندهٔ مشترک Value اول _orig را می‌خواند و فقط در نبود آن به کلید پایه برمی‌گردد؛ orig خالی یا تکراری خطاست. مصرف‌کنندهٔ مستقل دیگری برای PartNumber در کد اجرایی remote پیدا نشد. بازگردانی کش مقدار واقعی را می‌نویسد. به‌روزرسانی overlay متعلق به خود برنامه نیز پشتیبانی شد؛ overlay متفاوت باز نمی‌شود. آزمون‌های Go سه بسته پاس شد؛ این تغییر هنوز روی دستگاه نصب نشده است.

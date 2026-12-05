@@ -32,6 +32,81 @@ Keep recognition acceptance, numeric grounding, and semantic guards equivalent b
 
 Before continuing T-box radio/network/signal integration, read `docs/tbox-enablement-handoff-20261108.txt` and its linked local runbook. The successful H97X experiment is firmware-hash-specific; product integration is deferred. Keep private dumps/binaries outside the repository and do not assume hard-brick recovery or cross-model compatibility.
 
+### Unified TBox installer policy (owner, 2026-11-30)
+The owner now authorizes product integration of preparation/install from USB and
+the entitled headunit remote-control page. For this installer, select prepared
+payloads by reported firmware version: X 2.0.7 and C 2.2.2. Do not require source
+file hashes to match the original research device as an additional compatibility
+gate. This supersedes the earlier hash-specific product-integration deferral;
+it does not make other firmware versions supported.
+Prepare patched files offline at build time; never patch binaries at installation
+or startup. Install by replacing with the appropriate prepared files. Preserve
+one original copy on the TBox with the `.old` suffix before replacement; repeated
+installation must not overwrite that original backup or accumulate dated copies.
+Retain bundle integrity checks, completed-copy verification and rollback/error
+handling. A read-only factory filesystem requires a persistent replacement
+mechanism, not an unverified successful `cp`; distinguish files from raw modem/DSP
+partitions and do not treat partition flashing as ordinary file replacement.
+Use the same version profiles and checkpoints for USB and headunit installation.
+APK payload protection follows the existing build Protection option: enabled
+means protect packaged installation assets as far as the supported pipeline
+allows; disabled means ordinary assets. Authenticity checks and trusted USB
+installer authorization are independent of that option. Do not claim that assets
+executed on a rooted device are impossible to extract.
+
 ## Portable project storage (permanent owner requirement)
 
 Keep all project-related artifacts, backups, source inputs and working files inside the parent Voyah folder containing this repository. Never leave durable project files in Downloads, Desktop or temporary directories. Keep large/private device dumps outside Git but inside that parent folder. Document host paths relative to the repository or an explicitly named archive root; scripts must resolve resources from their own location, never hardcode a username or host home directory. Preserve absolute on-device paths and original raw log evidence where required. When relocating artifacts, update references and manifests and verify preservation.
+
+## VI Remote architecture and continuity
+Before remote-control work, read `remote/ARCHITECTURE.fa.txt` and the feature runbook (`remote/TBox/TBox-remote/SECURITY.txt`, `SMS.txt`, or `remote/README-battery.txt`). Runtime vehicle operations belong on the TBox through audited OEM APIs and OEM sequencing, independent of the Voyah Iran headunit app being awake. Keep headunit entitlement/pairing distinct from operation execution. Never infer all remote commands fail from BCM authentication failures, or equate native receipt/browser tests with physical actuation/media delivery. Update the feature runbook with exact source evidence, tested scope and unresolved links before handing off.
+
+## UI architecture and concept fidelity (permanent owner requirement)
+Treat the approved concept and subsequent explicit changes as the visual contract.
+Do not relocate or resize unrelated content while making a requested correction.
+Use shared components/layout tokens for repeated cards and states. Keep spacing
+content-relative with flex/grid and intrinsic sizing; a font/content change must
+resize its enclosing background automatically without new per-element offsets.
+Do not accumulate override blocks: consolidate the component's authoritative CSS.
+When matching launcher artwork, inspect source geometry, both canvas scale axes,
+asset bounds and any nested transforms. Derive dimensions from those inputs, never
+claim parity from an estimated constant. Verify computed browser bounds and render
+at the target iPhone viewport before delivery. Clearly distinguish exact geometry,
+intentional owner-requested adaptations, and unverified physical functionality.
+Record accepted changes in the feature runbook; do not rely on chat memory alone.
+
+## Remote render presentation (owner requirement, 2026-11-24)
+Always present app renders inside the owner's supplied iPhone mockup on a pure white exterior background. The preserved frame is at ../work/render-frames/iphone-user-frame.png. Use remote/tools/render-phone-mockup.cjs with actual browser screenshots; do not regenerate app UI with image generation. Keep safe areas visible; status bar/home indicator are mock presentation chrome, not app UI. Current UI validation remains393x852 (iPhone15Pro); supplied frame filename is15ProMax, so do not claim native ProMax layout validation from composition alone.
+
+## Approved concepts are a pixel-level contract (owner correction, 2026-11-26)
+When implementing an approved concept, do not substitute a similar composition.
+Match measured bounds, alignment, typography weight, button size, corner geometry,
+artwork, shadows, highlights and edge lighting against that exact reference.
+Permission to use the app font changes the font family only, not weight, alignment,
+spacing or element dimensions. Reuse approved artwork instead of regenerating it.
+Before claiming completion, render the real implementation at the reference aspect
+ratio and compare side-by-side/overlaid. Fix every visible discrepancy within scope;
+a passing build or an approximate render is not completion. Record the reference,
+measured geometry, comparison evidence and any unresolved mismatch. Never call an
+unmatched implementation finished or require the owner to identify obvious drift.
+The visual contract must be implemented as real UI components: native buttons,
+labels, cards and layout. Never use a generated full-screen image/background plate
+with invisible or overlaid controls as a shortcut. Import only individual artwork
+that cannot reasonably be represented by the existing UI components, at appropriate
+asset dimensions, and place it explicitly. Preserve the existing navigation rail.
+
+## Remote customer-release compatibility policy (owner, effective 2026-12-05)
+Customer vehicle installations have started. Backward compatibility is mandatory
+from this date. This supersedes the 2026-11-30 pre-release permission to break
+protocol/state compatibility or require tester reinstall/re-pairing freely.
+Preserve compatibility across deployed TBox agents, headunit APKs, web app and
+server, including mixed-version operation and staged updates. Preserve pairing,
+credentials, permissions, subscriptions, settings and persistent data during
+updates. Plan and test migrations and upgrade paths before changing protocols,
+storage schemas, installation behavior or version requirements. Do not assume
+customers can wipe, reflash or re-pair to recover from an update. Identify any
+unavoidable breaking change and obtain the owner's explicit approval before
+implementing that break. Existing explicitly approved version gates remain part
+of the upgrade contract; do not silently tighten them or remove them.
+The last prepared TBox release at this announcement is 1.0.19/code20; do not
+assume every customer has it—check actual deployed versions when planning changes.

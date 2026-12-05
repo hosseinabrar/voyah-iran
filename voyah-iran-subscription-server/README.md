@@ -141,3 +141,23 @@ SQL تبدیل را به‌تنهایی روی سرور قدیمی اجرا نک
     SELECT * FROM subscriptions;
 
 تست مهاجرت با compose.test.yaml، داده‌های قدیمی، NULL، تاریخچه، بلاک، اجرای مجدد و تمدید پس از تبدیل را بررسی می‌کند.
+
+Vehicle pairing passwords
+-------------------------
+Configure `Subscription__PairingRecoveryPublicKeyPath` (Compose secret
+`secrets/pairing-recovery-public.pem`) before starting this version. Never upload
+the recovery private key. Startup backfills both password columns for existing
+subscriptions; RegisterOrRenew creates them atomically for new VINs and preserves
+them on renewals. A partially populated credential fails startup rather than
+silently changing the owner's password. Use the registration service, not raw SQL,
+to create subscriptions. Copy `pairing_password_recovery` to the offline tool in
+`remote/tools/pairing-password`; the verification hash cannot be recovered.
+
+`POST /v2/pairing/invitation` registers an authenticated TBox invitation, verifies
+the signed subscription and checks live entitlement. `POST /v2/pairing/authorize`
+verifies the VIN password and returns a short-lived, purpose-separated RSA-signed
+proof bound to the exact invitation and phone key. Neither route returns a password.
+Nginx proxies only this prefix to the subscription API; remote command traffic
+continues through the existing gateway. Expiration and failed-attempt state are
+server-controlled. The offline recovery key must be securely retained when moving
+laptops; generating a new key does not decrypt old records.

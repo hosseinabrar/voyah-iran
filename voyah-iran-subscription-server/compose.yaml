@@ -5,11 +5,16 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
     environment:
+      Subscription__PrivateKeyPath: /run/secrets/signing_key
+      Subscription__AdminKeyPath: /run/secrets/admin_key
+      Subscription__DatabasePasswordPath: /run/secrets/db_password
+      Subscription__PairingRecoveryPublicKeyPath: /run/secrets/pairing_recovery_public
       Subscription__ConnectionString: "Host=db;Database=voyahiran;Username=voyahiran"
     depends_on:
       db:
         condition: service_healthy
     secrets:
+      - pairing_recovery_public
       - signing_key
       - admin_key
       - db_password
@@ -36,6 +41,8 @@ services:
       timeout: 5s
       retries: 15
 secrets:
+  pairing_recovery_public:
+    file: ./secrets/pairing-recovery-public.pem
   signing_key:
     file: ./secrets/private.pem
   admin_key:
