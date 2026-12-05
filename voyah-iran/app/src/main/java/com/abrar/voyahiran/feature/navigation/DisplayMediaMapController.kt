@@ -51,12 +51,13 @@ class DisplayMediaMapController(private val activity: ComponentActivity, private
         }
         AppThemeController.bind(activity, view)
         AppDensityController.bind(activity, view)
-        view.passengerDisplayOptions.visibility = if (com.abrar.voyahiran.core.compat.VehiclePlatform.isH97a) View.GONE else View.VISIBLE
+        view.passengerDisplayOptions.visibility = View.VISIBLE
+        view.passengerAppsOptions.visibility = if (com.abrar.voyahiran.core.compat.VehiclePlatform.isH97a) View.GONE else View.VISIBLE
         view.screenSwap.isEnabled = com.abrar.voyahiran.core.compat.VehiclePlatform.screenSwap
         view.passengerApps.isEnabled = com.abrar.voyahiran.core.compat.VehiclePlatform.frameworkHooks
         if (!com.abrar.voyahiran.core.compat.VehiclePlatform.screenSwap) {
             view.screenSwapError.text = if (android.os.Build.VERSION.SDK_INT == 28)
-                "انتقال برنامه در این نسخهٔ خودرو به‌دلیل محدودیت کیبورد نمایشگر شاگرد موقتاً غیرفعال است."
+                "برای فعال‌شدن انتقال برنامه، وویا ایران را با نصاب جدید نصب و نمایشگر را راه‌اندازی مجدد کنید."
                 else com.abrar.voyahiran.core.compat.VehiclePlatform.frameworkUnavailable
             view.screenSwapError.visibility = View.VISIBLE
         }

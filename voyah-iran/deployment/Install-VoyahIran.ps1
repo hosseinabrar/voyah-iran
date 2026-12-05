@@ -30,6 +30,20 @@ else {
     $deviceArgs = @('-s', (($online[0] -split '\s+')[0]))
 }
 if ($Action -eq 'Status') {
+    # The GUI installers perform this same verification automatically after reboot.
+    $pending = & $adbExe @deviceArgs shell test -f /system/etc/init/vi-passenger-ime-stage.rc
+    if ($LASTEXITCODE -eq 0) {
+        Invoke-Adb @('root')
+        Invoke-Adb @('wait-for-device')
+        $imeHash = Invoke-Adb @('shell','sha256sum','/system/etc/selinux/plat_service_contexts')
+        if ("$imeHash" -notmatch '^c9a724ddd2486f025260b80113fd24ef73956f5c6e6bdf54eab52486a48149c7\s') { throw 'Passenger IME installation not confirmed' }
+        $mode = Invoke-Adb @('shell','getenforce')
+        if ("$mode".Trim() -ne 'Enforcing') { throw 'SELinux enforcement not confirmed' }
+        $remount = Invoke-Adb @('remount')
+        if ("$remount" -notmatch 'remount succeeded' -or "$remount" -match 'failed|reboot') { throw 'Passenger IME cleanup remount failed' }
+        Invoke-Adb @('shell','rm','-f','/system/etc/init/vi-passenger-ime-stage.rc')
+        Invoke-Adb @('shell','test','!','-e','/system/etc/init/vi-passenger-ime-stage.rc')
+    }
     Invoke-Adb @('shell','getprop','init.svc.voyahiran_bridge')
     Invoke-Adb @('shell','dumpsys','package','com.abrar.voyahiran') | Select-String 'versionName|versionCode|userId='
     Invoke-Adb @('logcat','-d','-s','VI/BridgeServer:I','VI/Bridge:I','VI/TimeZone:I','*:S')

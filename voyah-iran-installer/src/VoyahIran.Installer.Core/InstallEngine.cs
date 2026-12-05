@@ -316,6 +316,7 @@ public sealed class InstallEngine(IAdbClient adb, PayloadBundle bundle, SessionL
             await Command(45, "wait-for-device");
             if (await Command(15, "shell", "id", "-u") != "0")
                 throw new IOException("دسترسی روت پس از راه‌اندازی مجدد تأیید نشد.");
+            await PassengerImeCompatibility.VerifyAndFinish(adb, serial, log.Write);
             await VerifyHash("/system/framework/services.jar", patch.PatchedHash);
             await VerifyHash("/data/local/tmp/voyahiran-bridge/bridge.apk", bundle.Manifest.Files["app.apk"]);
             await VerifyHash("/data/local/tmp/voyahiran-bridge/roa/frida-inject", bundle.Manifest.Files["roa/frida-inject"]);

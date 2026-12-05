@@ -34,6 +34,7 @@ object OemScreenSwapManager {
     private var preparedAt = 0L
     private var lastMove = -10000L
     private fun enabled(force: Boolean) = com.abrar.voyahiran.core.compat.VehiclePlatform.screenSwap && BridgeSubscriptionSession.active &&
+        (android.os.Build.VERSION.SDK_INT != 28 || com.abrar.voyahiran.core.compat.PassengerImeAccess.installedForBridge()) &&
         setting(force) &&
         Class.forName("android.os.SystemProperties").getMethod("getInt", String::class.java, Int::class.javaPrimitiveType)
             .invoke(null, "persist.qg.canbus.bcm_screenAutoLiftFdb", 2) == 2

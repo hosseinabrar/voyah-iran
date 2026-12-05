@@ -71,6 +71,7 @@
             <TextView android:id="@+id/screenSwapError" style="@style/Text.Secondary"
                 android:textColor="@color/error" android:text="@string/screen_swap_error"
                 android:accessibilityLiveRegion="polite" android:visibility="gone" />
+            <LinearLayout android:id="@+id/passengerAppsOptions" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
             <CheckBox android:id="@+id/passengerApps" android:checked="true" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_md" android:minHeight="@dimen/touch_target"
                 android:paddingStart="@dimen/space_sm" android:paddingEnd="@dimen/space_sm"
@@ -82,6 +83,7 @@
             <TextView android:id="@+id/passengerAppsError" style="@style/Text.Secondary"
                 android:textColor="@color/error" android:text="@string/screen_swap_error"
                 android:accessibilityLiveRegion="polite" android:visibility="gone" />
+            </LinearLayout>
             </LinearLayout>
             <TextView style="@style/Text.Body" android:layout_marginTop="@dimen/space_lg" android:text="@string/app_size_title"/>
             <RadioGroup android:id="@+id/appSizeChoices" style="@style/Oem.Segments" android:layout_width="match_parent" android:layout_height="wrap_content" android:checkedButton="@id/appSizeNormal">

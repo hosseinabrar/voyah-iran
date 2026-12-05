@@ -28,6 +28,7 @@ if (args.Length == 2 && args[0] == "--verify-payload") {
     return;
 }
 await FrameworkServiceRecoveryTests.Run();
+await PassengerImeCompatibilityTests.Run();
 await VoyahPermissionsTests.Run();
 await PermissionSelectionTests.Run();
 await BridgeCredentialProvisionerTests.Run();
@@ -532,6 +533,7 @@ sealed class FakeAdb(string failure, PayloadBundle bundle) : IAdbClient
         }
         if (WaitEntered && failure == "reconnect-boot" && args.Contains("/proc/sys/kernel/random/boot_id"))
             return Task.FromResult(new CommandResult(0, Guid.Empty.ToString()));
+        if (args.Contains("test") && args.Contains(PassengerImeCompatibility.Stage)) return Task.FromResult(new CommandResult(1,""));
         if (args.Contains("ro.build.version.sdk")) return Task.FromResult(new CommandResult(0, failure == "h97a" ? "28" : "30"));
         if (args.Contains("ro.vendor.build.fingerprint")) return Task.FromResult(new CommandResult(0, failure == "h97a" ? "jenkins-PRJ_H97a_8155_OTA_1010-9" : "test"));
         if (args.Contains("ro.build.fingerprint"))

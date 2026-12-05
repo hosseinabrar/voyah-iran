@@ -17,7 +17,11 @@ object VehiclePlatform {
     val isH97a: Boolean get() = VehicleIdentity.isH97a(*identifiers)
     val launcherDrawer: Boolean get() = VehicleIdentity.isH97aOrC(*identifiers)
     val localProfileTest: Boolean get() = VehicleIdentity.isH97aOrC(*identifiers)
-    val screenSwap: Boolean get() = com.abrar.voyahiran.core.bridge.ScreenSwapContract.forSdk(android.os.Build.VERSION.SDK_INT) != null
+    val screenSwap: Boolean get() = when (android.os.Build.VERSION.SDK_INT) {
+        28 -> isH97a && PassengerImeAccess.availableToApp()
+        30 -> true
+        else -> false
+    }
     val frameworkHooks: Boolean get() = android.os.Build.VERSION.SDK_INT == 30
     // Separate from OEM launcher/screen-swap hooks, which still use Android 11 contracts.
     val displayFrameworkHooks: Boolean get() = android.os.Build.VERSION.SDK_INT in setOf(28, 30)
