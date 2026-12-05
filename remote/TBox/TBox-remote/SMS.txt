@@ -358,3 +358,39 @@ non-READY access, new READY revocation, and pending-receipt preservation.
 Signed/protected 1.0.11 code12 installed through headunit bridge; I199 100 and
 complete I299 verified. Existing pairing preserved. Awaiting owner's fresh wake
 SMS to distinguish any remaining presence/subscription failure from notice gate.
+
+2026-12-05 — Recovery without TBox reboot (1.0.20/code21)
+Owner reports intermittent wake/location loss recoverable by reboot; no incident
+log available, so no claim of a proven single crash cause. Code audit found:
+- OEM bus address captured at startup could remain stale after factory restart.
+- PDU helper could remain alive but silent with pduReady permanently suppressing
+  the D-Bus fallback. Idle SMS traffic cannot itself be used as a health signal.
+- Inbox initialization failure left reception disabled for the agent lifetime.
+- SMS oneshot had no failure restart; agent/collector lacked explicit start-limit
+  and bounded stop policy. Live-but-deadlocked agent had no watchdog.
+Changes: rediscover current bus from recognized factory processes on reconnect;
+20second bounded owner/introspection checks for SMS/GPS; PDU readiness heartbeat
+5seconds with30second lease, restart on modem process generation/bus changes,
+release fallback before child cleanup. No SMS arrival is required for health.
+Agent now fails startup on inbox storage failure without deleting damaged data or
+blocklist; systemd retries. systemd watchdog120seconds requires the main state
+mutex to be available, not merely a running heartbeat thread. Fatal Go/native
+errors restart the process rather than continuing potentially corrupted state.
+SMS failures retry10seconds; agent/collector retry5seconds; stop15seconds kills
+only their service control group. No reboot/MCU watchdog modification. GPS helper
+pipe cleanup is bounded with WaitDelay. Recovery never replays vehicle commands,
+extends phone SMS grants, bypasses entitlement, clears pairing or resets settings.
+Existing private bounded agent log records receiver recovery; systemd owns restart
+history. Sleeping CAN and absent GPS fixes are not crash criteria. A factory
+service that remains hung may still require OEM-specific recovery; we reconnect
+our clients, not blindly restart factory power/modem processes.
+Upgrade keeps storage/protocol contracts. Signed USB/HU bundle is built together
+so native helper heartbeat and parent consumer match. Windows/macOS share the
+same device scripts; no Windows hardware runtime claim. Fault-injection tests
+exercise silent receiver termination, idle healthy receiver, watchdog suppression
+under locked state and bus address replacement; race suite covers agent/SMS/OEM.
+Build result: protected signed1.0.20/code21 ZIP and headunit-payload.zip created;
+manifest version, archive CRC and packaged watchdog/restart units checked. Go
+race suites passed (OEM/SMS/vehicle/agent/collector/installbundle/setup), shell
+syntax and existing replacement/upgrade tests passed. No device installation or
+live long-duration X/C verification performed for these recovery changes.
