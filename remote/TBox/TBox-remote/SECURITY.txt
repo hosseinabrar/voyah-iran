@@ -2222,3 +2222,29 @@ Source/readback and lifecycle details: docs/tbox-headunit-version-source-2026120
 Firmware readers prefer originals with strict validation. Display identity is
 not a security boundary or proof of flashed firmware. OEM PartNumber presents H97X3630810AF; PartNumber_orig retains the actual value. Shared identity readers prefer _orig. F187/F189/F195 readback on the vehicle remains required; cache writes alone do not prove MCU diagnostic responses.
 Release 1.0.19/code20 built and signed on 2026-12-05. USB ZIP (macOS arm64/amd64, Windows amd64) and dist/headunit-payload.zip regenerated. Headunit archive manifest/version and all payload checksums verified; next Android build consumes this ZIP automatically. Go firmwareversion/installbundle/vehicle/agent, 24 shared flash tests and shell guard matrix passed. No APK build, device install or live diagnostic readback in this release step.
+
+2026-12-05 — Headunit installation I190 on freshly flashed official C2.2.2
+Observed device log at I110: install.sh line25 ./r7 Permission denied. SFTP
+created r7 as0644; vi-setup was executable and signature verification passed.
+Shared install.sh now explicitly chmod700 the authenticated version helper,
+so Windows/macOS USB and headunit transports do not depend on copied file modes.
+Version probe failures emit I103; chmod failures I104. Regression test runs the
+actual shell block against a0644 helper and a failing helper.
+A second I190 after I120 was the standalone version-cache helper: factory
+GdbusRunable construction alone leaves the connection null. Initialize its
+session connection before constructing the system-parameter proxy. Both audited
+X/C libraries export the selected singleton/init/connection methods. Cdisassembly
+and live log confirmed the constructor does not initialize the bus. Factory
+setSystemVariable returned before shared-memory publication (~40ms observed),
+so readback now polls bounded2seconds/25ms and still requires exact equality.
+Specific failures: I320 bus preparation, I321 write, I322 read, I323 mismatch.
+No signing/schema/version-gate or pairing/credential changes. Rebuilt shared
+Windows/macOS installers and signed headunit payload; Go vehicle/installbundle/
+setup tests and shell transfer-mode regression pass. Live C retry passed I130
+and reached radio preparation I140; final completion evidence recorded below.
+Live completion: signed retry reached I199100 and VI_INSTALL_REBOOT. After
+reboot, uptime57seconds, install-status.sh returned completeI299/exit0; SMS,
+agent and collector services all active. Protected signed headunit APK with
+this payload installed via adb install-r successfully (customer app data kept).
+Live hardware validation is C2.2.2; X symbol availability and shared code checked,
+not an X hardware installation in this session. No Windows runtime test claimed.
