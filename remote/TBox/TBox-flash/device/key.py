@@ -4,7 +4,7 @@ from __future__ import print_function
 import ctypes as C, os, sys, json, hashlib, struct, time, threading
 MODE=sys.argv[1]
 KEY='/mnt/ota/vi-c-flash/key.private.bin'
-assert MODE in ('read','restore')
+assert MODE in ('read','restore','probe')
 P=C.c_void_p; I=C.c_int; B=C.c_ubyte
 PROFILES={
  ('c12b887d5981052f1b44f3c583e5e60953d674596676b45e6b78f6f49d75729c','543c6fdb1b70921bc17ac71ad7738e4d5772d187d29cdd5abd0565354b2c3b72'):(32,False),
@@ -69,6 +69,9 @@ def run():
  time.sleep(.3)
  code=fn(v,'_ZN8ProxyLib8VnsProxy13vnsGetTboxDidEPvi',[P,P,I],B)(obj,session,0xf1a0)
  if not receipt.wait(5):return {'status':'failed','reason':'DID response timeout','submission':int(code)}
+ if MODE=='probe':
+  assert result[-1]['nativeResult']==1 and rawread and len(rawread[-1])==16, 'Invalid DID readiness response'
+  return {'status':'ready'}
  if MODE=='read':
   assert result[-1]['nativeResult']==1 and len(rawread[-1])==16, 'Invalid DID response'
   with open(KEY,'wb') as f:f.write(rawread[-1]);f.flush();os.fsync(f.fileno())

@@ -44,7 +44,9 @@ s=fn('_ZN8ProxyLib8VnsProxy14vnsSessionOpenEPvRKNSt7__cxx1112basic_stringIcSt11c
 assert s, 'VNS session failed'
 
 # Only OEM Linux heartbeat. No vehicle control, wake lock, or watchdog disable.
-C.c_int.in_dll(v, '_ZN5Codec10MCUEncoder17mControlDirectionE').value=2
+# Only the audited X ABI exports this routing variable; C uses OEM routing.
+if pair[0]=='c12b887d5981052f1b44f3c583e5e60953d674596676b45e6b78f6f49d75729c':
+ C.c_int.in_dll(v, '_ZN5Codec10MCUEncoder17mControlDirectionE').value=2
 beat=fn('_ZN8ProxyLib8VnsProxy16vnsSendHeartbeatEPv',[P,P],B)
 for attempt in range(30):
  if state['connected'] or state['error']: break

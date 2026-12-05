@@ -7,7 +7,7 @@ case "${1:-}" in
  start)
   test ! -e "$G" || { echo 'Existing guard; inspect before retry'; exit 1; }
   mkdir -m700 "$G"
-  nohup sh "$D/hold.sh" hold >"$G/log" 2>&1 </dev/null &
+  nohup setsid sh "$D/hold.sh" hold >"$G/log" 2>&1 </dev/null &
   n=0
   while [ "$n" -lt 45 ]; do
    test ! -f "$G/failed" || exit 1
@@ -17,7 +17,7 @@ case "${1:-}" in
   exit 1 ;;
  check)
   test -f "$G/ready";kill -0 "$(cat "$G/pid")"
-  "$D/guard-check" "$(pidof modemanager)"
+  /run/vi-flash-tools/guard-check "$(pidof modemanager)"
   test "$(cat /proc/sys/kernel/random/boot_id)" = "$(cat "$G/boot")"
   test -f "$G/receipt"
   test "$(( $(date +%s) - $(cat "$G/receipt") ))" -lt 30
@@ -47,7 +47,7 @@ case "${1:-}" in
    sleep 1;n=$((n+1));new=$(pidof modemanager || true)
    case "$new" in ''|*' '*) continue;; esac
    test "$new" != "$old" || continue
-   if "$D/guard-check" "$new"; then touch "$G/ready";break;fi
+   if /run/vi-flash-tools/guard-check "$new"; then touch "$G/ready";break;fi
   done
   test -f "$G/ready" || { touch "$G/failed";exit 1; }
   # Heartbeat from the host/job extends a bounded lease. Disconnection does not

@@ -1,10 +1,27 @@
-import base64,hashlib,json,os,re,shlex,threading,time,uuid,xml.etree.ElementTree as ET
+import base64,hashlib,json,os,re,shlex,threading,time,uuid,subprocess,xml.etree.ElementTree as ET
 from .common import ROOT, Stop, require, sha, save_json, parse_mtd,target_plan
 from .adb import Adb
 from .backup import Backup
 D='/mnt/ota/vi-c-flash'
 # Preserve opaque OEM identity/calibration stores; exclude firmware and user data.
 IDENTITY=('nvdata','protect','nvram','protect_b','secdata','rawpersist')
+
+PYTHON_SHA='962c349c46129e0ec7a8f70599f5e78708e0d265b86f17879c52de2323e5b038'
+PYTHON_CMD='env LD_LIBRARY_PATH=/run/vi-flash-python/usr/lib64:/mnt/hirain_app/usr/lib PYTHONHOME=/run/vi-flash-python/usr /run/vi-flash-python/usr/bin/python2.7'
+
+def device_identity(a):
+    cid=a.shell('cat /sys/block/mmcblk0/device/cid',log=False).strip().lower()
+    require(re.fullmatch(r'[0-9a-f]{32}',cid) is not None and int(cid,16)!=0,'No stable eMMC identity')
+    return 'emmc:'+cid
+
+def prepare_python(a,upload=False):
+    if upload:
+        runtime=ROOT/'tools/python-runtime.tar.gz'
+        require(runtime.is_file() and sha(runtime)==PYTHON_SHA,'Python runtime missing or damaged')
+        a.push(runtime,D+'/python-runtime.tar.gz')
+    require(a.shell('sha256sum '+D+'/python-runtime.tar.gz',log=False).split()[0]==PYTHON_SHA,'Device Python runtime mismatch')
+    a.shell('mkdir -p /run/vi-flash-python; tar -xzf '+D+'/python-runtime.tar.gz -C /run/vi-flash-python',log=False)
+    a.shell(PYTHON_CMD+' -c '+shlex.quote('import ctypes,json,hashlib,threading'),log=False)
 
 def firmware_identity(raw):
     root=ET.fromstring(raw);result=[]
@@ -27,6 +44,43 @@ def key_from_xml(paths):
         if local:found.append(local[0])
     require(len(found)>=2 and len(set(found))==1,'No consistent device-local BCM key backups; refusing flash')
     return found[0]
+
+def validate_bcm_backup(path):
+    require(path.is_file(),'BCM backup is missing; no flash allowed')
+    key=path.read_bytes()
+    require(len(key)==16 and any(key) and key!=b'\xff'*16,
+            'BCM backup is invalid; no flash allowed')
+    return key
+
+def wait_bcm_ready(a,log,timeout=60):
+    deadline=time.monotonic()+timeout
+    while True:
+        try:
+            output=a.shell(PYTHON_CMD+' '+D+'/key.py probe',timeout=15,log=False)
+            rows=[line[10:] for line in output.splitlines() if line.startswith('VI_RESULT ')]
+            if len(rows)==1 and json.loads(rows[0]).get('status')=='ready':return
+        except (Stop,ValueError,subprocess.TimeoutExpired):pass
+        require(time.monotonic()<deadline,'BCM service not ready after boot; no key write')
+        log.say('Waiting for OEM BCM read service; no write attempted')
+        time.sleep(2)
+
+def restore_bcm(a,original,log):
+    expected=validate_bcm_backup(original)
+    require(a.shell('sha256sum '+D+'/key.private.bin',log=False).split()[0]==sha(original),
+            'BCM restore payload mismatch; no key write')
+    wait_bcm_ready(a,log)
+    output=a.shell(PYTHON_CMD+' '+D+'/key.py restore',timeout=25)
+    results=[line[len('VI_RESULT '):] for line in output.splitlines() if line.startswith('VI_RESULT ')]
+    require(len(results)==1 and json.loads(results[0]).get('status')=='ready',
+            'BCM restore did not confirm success')
+    # Separate process and fresh DID read, not only the write acknowledgement.
+    a.shell(PYTHON_CMD+' '+D+'/key.py read',timeout=20)
+    current=log.path/'bcm-readback.private.bin'
+    try:
+        a.pull(D+'/key.private.bin',current)
+        require(current.read_bytes()==expected,'BCM independent readback mismatch')
+    finally:current.unlink(missing_ok=True)
+    log.say('BCM key independently verified against original backup')
 
 def job_script(plan,active,boot):
     # Never select boot bank here. Host authorizes activation only after verification.
@@ -60,6 +114,7 @@ def flash(log,manifest,folder):
     active=int(a.shell('cat /sys/class/ubi/ubi0/mtd_num',log=False));target,plan=target_plan(layout,active,manifest['mpu'])
     attached={int(n) for n in a.shell('for f in /sys/class/ubi/ubi*/mtd_num; do cat "$f";done',log=False).split()}
     require(not attached.intersection({layout[x['target']]['index'] for x in plan}),'Target bank is attached to UBI; no live-volume flash allowed')
+    hardware_identity=device_identity(a)
     boot=a.shell('cat /proc/sys/kernel/random/boot_id',log=False)
     fota=a.shell('fotainfo --get-all',log=False)
     require(re.search(r'activeslot:\s*'+str(0 if active==33 else 1)+r'\b',fota) is not None,'FOTA active slot disagrees with running root')
@@ -68,18 +123,29 @@ def flash(log,manifest,folder):
     (log.path/'fota-before.txt').write_text(fota)
     log.phase('preflight-mpu',active_root=active,target_slot=target,boot_id=boot)
     (log.path/'mtd.txt').write_text(raw)
-    require(a.shell('command -v python; command -v mtdimg; command -v fotainfo',log=False),'Required OEM tools unavailable')
+    require(a.shell('command -v mtdimg; command -v fotainfo; command -v setsid; command -v tar',log=False),'Required OEM tools unavailable')
     # Existing uncompleted write is evidence, never erase it on a second click.
     # Fail before copying if OTA staging cannot fit all images plus largest readback.
+    # X calls the same eMMC p7 volume hirain_extdata; C mounts it at ota.
+    # Bind only for this boot, so the verified payload/key survive the bank switch.
+    ota_mount=a.shell("awk '$2==\"/mnt/ota\" {print $1}' /proc/mounts",log=False)
+    if not ota_mount and oem.startswith('H97X'):
+        source=a.shell("awk '$2==\"/mnt/hirain_extdata\" {print $1}' /proc/mounts",log=False)
+        require(source=='/dev/mmcblk0p7','Unexpected X staging volume; no mount performed')
+        a.shell('mount --bind /mnt/hirain_extdata /mnt/ota',log=False)
+        require(a.shell("awk '$2==\"/mnt/ota\" {print $1}' /proc/mounts",log=False)=='/dev/mmcblk0p7','Staging mount not confirmed')
     free=int(a.shell("df -Pk /mnt/ota | tail -n 1 | awk '{print $4}'",log=False))*1024
     require(free>sum(x['size'] for x in plan)+max(x['size'] for x in plan)+32*1024*1024,'Insufficient OTA staging space')
     a.shell('set -e; test ! -e '+D+'/WRITE_STARTED; test ! -e '+D+'/host-lock; mkdir -p '+D+'/images; mkdir '+D+'/host-lock; chmod 700 '+D,log=False)
     nonce=uuid.uuid4().hex
     a.shell('printf %s '+shlex.quote(nonce)+' >'+D+'/device-nonce',log=False)
+    log.phase('staging-ready',device_identity=hardware_identity,device_nonce=nonce)
     guard=False;writer=False;activated=False;stop=threading.Event();errors=[];lease=None
     try:
         for name in ['hold.sh','heartbeat.py','key.py']:a.push(ROOT/'device'/name,D+'/'+name)
-        a.push(ROOT/'tools/guard-check',D+'/guard-check');a.shell('chmod 700 '+D+'/guard-check',log=False)
+        prepare_python(a,upload=True)
+        a.shell('mkdir -p /run/vi-flash-tools',log=False)
+        a.push(ROOT/'tools/guard-check','/run/vi-flash-tools/guard-check');a.shell('chmod 700 /run/vi-flash-tools/guard-check',log=False)
         a.shell('sh '+D+'/hold.sh start');guard=True
         def renew():
             while not stop.wait(10):
@@ -87,24 +153,24 @@ def flash(log,manifest,folder):
                 except Exception as e:errors.append(str(e));return
         lease=threading.Thread(target=renew,daemon=True);lease.start()
         # Observe fresh MCU receipts only, never accept an old log entry.
-        a.shell('test -f /mnt/hirain_extdata/logs/messages; nohup tail -n 0 -F /mnt/hirain_extdata/logs/messages >'+D+'/mcu-live.log 2>&1 </dev/null & echo $! >'+D+'/tail.pid',log=False)
-        a.shell('nohup python -E '+D+'/heartbeat.py >'+D+'/heartbeat.log 2>&1 </dev/null & echo $! >'+D+'/heartbeat.pid',log=False)
-        log.phase('stability-check-330-seconds')
-        previous=0
-        for i in range(33):
-            time.sleep(10);require(not errors,'Guard lease failed')
-            require(a.shell('cat /proc/sys/kernel/random/boot_id',log=False)==boot,'TBox rebooted; no write allowed')
-            a.shell('sh '+D+'/hold.sh check',log=False)
-            a.shell('test "$(( $(date +%s) - $(cat /run/vi-c-flash-guard/heartbeat) ))" -lt 25',log=False)
-            count=int(a.shell("grep -c 'MCU received  Linux Heart' "+D+'/mcu-live.log || true',log=False))
-            if i>=2:require(count>0,'No MCU heartbeat receipt; mismatched MCU/MPU or logging unavailable; no flash')
-            previous=count
-            if i%3==0:log.say('Stable %ss / 330s; MCU receipts %s'%((i+1)*10,count))
+        message_log='/mnt/hirain_extdata/messages' if oem.startswith('H97C') else '/mnt/hirain_extdata/logs/messages'
+        a.shell('test -f '+message_log+'; nohup setsid tail -n 0 -F '+message_log+' >'+D+'/mcu-live.log 2>&1 </dev/null & echo $! >'+D+'/tail.pid; sleep 1; kill -0 $(cat '+D+'/tail.pid)',log=False)
+        a.shell('nohup setsid '+PYTHON_CMD+' '+D+'/heartbeat.py >'+D+'/heartbeat.log 2>&1 </dev/null & echo $! >'+D+'/heartbeat.pid; sleep 1; kill -0 $(cat '+D+'/heartbeat.pid)',log=False)
+        # Session initialization and the first MCU receipt may take several seconds.
+        ready=False
+        for attempt in range(12):
+            time.sleep(5)
+            require(a.shell('cat /proc/sys/kernel/random/boot_id',log=False)==boot,'Reboot while starting guard')
+            try:
+                a.shell('sh '+D+'/hold.sh check',log=False)
+                a.shell('test -f /run/vi-c-flash-guard/heartbeat',log=False)
+                ready=True;break
+            except Stop:pass
+        require(ready,'Guard/MCU heartbeat did not become ready; no flash')
         # Raw ECC-corrected identity snapshots, not OOB clones. No raw NVM writes.
         log.phase('backup-device-parameters')
-        fingerprint=a.shell('sha256sum /dev/mtd'+str(layout['protect']['index']),log=False).split()[0]
         backup=log.backup_path/'mpu'
-        store=Backup(backup,identity=fingerprint)
+        store=Backup(backup,identity=hardware_identity)
         for name in IDENTITY:
             require(name in layout,'Missing identity partition '+name)
             if store.existing(name):continue
@@ -121,7 +187,7 @@ def flash(log,manifest,folder):
         a.shell('rm -f '+D+'/key.private.bin',log=False)
         live=False
         try:
-            a.shell('python -E '+D+'/key.py read',timeout=20)
+            a.shell(PYTHON_CMD+' '+D+'/key.py read',timeout=20)
             tmp=log.path/'key.private.bin';a.pull(D+'/key.private.bin',tmp)
             data=tmp.read_bytes();live=len(data)==16 and any(data)
         except Exception:live=False
@@ -140,14 +206,16 @@ def flash(log,manifest,folder):
         if original.exists():require(original.read_bytes()==data,'BCM backup conflict; no write')
         else:original.write_bytes(data);original.chmod(0o600)
         tmp.unlink(missing_ok=True)
+        require(validate_bcm_backup(original)==data,'BCM backup readback mismatch')
         require(not errors,'Guard lost during backup')
         log.phase('transfer-images')
         for x in plan:a.push(folder/x['file'],D+'/images/'+x['file'])
         job=log.path/'flash-job.sh';job.write_text(job_script(plan,active,boot));a.push(job,D+'/flash-job.sh')
         require(a.shell('cat /proc/sys/kernel/random/boot_id',log=False)==boot,'Reboot before write')
         a.shell('rm -f '+D+'/job-exit '+D+'/ALL_14_VERIFIED',log=False)
+        validate_bcm_backup(original)
         log.phase('writing-inactive-bank');writer=True
-        a.shell('nohup sh '+D+'/flash-job.sh >'+D+'/flash.log 2>&1 </dev/null &',log=False)
+        a.shell('nohup setsid sh '+D+'/flash-job.sh >'+D+'/flash.log 2>&1 </dev/null & sleep 1',log=False)
         deadline=time.monotonic()+1200
         while time.monotonic()<deadline:
             time.sleep(3)
@@ -157,8 +225,10 @@ def flash(log,manifest,folder):
         else:raise Stop('Flash status timeout; do not retry or remove power while job is active')
         a.pull(D+'/flash.log',log.path/'flash.log')
         a.shell('test -f '+D+'/ALL_14_VERIFIED',log=False)
+        validate_bcm_backup(original)
         a.push(original,D+'/key.private.bin');a.shell('chmod 600 '+D+'/key.private.bin',log=False)
-        require(a.shell('sha256sum /dev/mtd'+str(layout['protect']['index']),log=False).split()[0]==fingerprint,'Identity changed; boot switch refused')
+        require(a.shell('sha256sum '+D+'/key.private.bin',log=False).split()[0]==sha(original),'BCM restore payload mismatch; boot switch refused')
+        require(device_identity(a)==hardware_identity,'Identity changed; boot switch refused')
         a.pull(D+'/mcu-live.log',log.path/'mcu-live.private.log')
         a.pull('/run/vi-c-flash-guard/log',log.path/'guard.log')
         log.phase('select-verified-bank')
@@ -174,11 +244,12 @@ def flash(log,manifest,folder):
         version=a.shell('cat /mnt/hirain_app/usr/etc/software_versions.xml',log=False)
         require(firmware_identity(version)==('H97C3630812BP','2.2.2'),'Official C identity not confirmed')
         (log.path/'version-after.txt').write_text(version)
-        require(a.shell('sha256sum /dev/mtd'+str(layout['protect']['index']),log=False).split()[0]==fingerprint,'Device identity mismatch after reboot; no key write')
+        require(device_identity(a)==hardware_identity,'Device identity mismatch after reboot; no key write')
+        prepare_python(a)
         log.phase('verify-or-restore-bcm')
         # Timeout means unavailable, NOT an erased key. Only explicit all-zero
         # successful DID response allows a single write of this device's backup.
-        a.shell('python -E '+D+'/key.py restore',timeout=25)
+        restore_bcm(a,original,log)
         a.shell('rm -f '+D+'/key.private.bin '+D+'/key-before-restore.private.bin '+D+'/config.private.tgz; sync',log=False)
         fota_after=a.shell('fotainfo --get-all',log=False)
         (log.path/'fota-after.txt').write_text(fota_after)

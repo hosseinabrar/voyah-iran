@@ -181,3 +181,32 @@ class FirmwareIdentityOriginalTests(unittest.TestCase):
   self.assertEqual(firmware_identity('<versions><Item name="OEM_Software_Version" value="H97X3630812AF"/><Item name="TBOX_Software_Version" value="2.0.7"/></versions>'),('H97X3630812AF','2.0.7'))
 
 if __name__=='__main__':unittest.main()
+
+class BCMBackupGateTests(unittest.TestCase):
+ def test_valid_backup_and_invalid_inputs(self):
+  from lib.mpu import validate_bcm_backup
+  with tempfile.TemporaryDirectory() as d:
+   p=Path(d)/'bcm.private.bin'
+   with self.assertRaises(Stop):validate_bcm_backup(p)
+   for data in (b'',bytes(16),b'x'*15,b'x'*17,b'\xff'*16):
+    p.write_bytes(data)
+    with self.assertRaises(Stop):validate_bcm_backup(p)
+   p.write_bytes(b'a'*16);self.assertEqual(validate_bcm_backup(p),b'a'*16)
+
+class StableDeviceIdentityTests(unittest.TestCase):
+ def test_valid_and_invalid_cid(self):
+  from lib.mpu import device_identity
+  from unittest.mock import Mock
+  a=Mock()
+  a.shell.return_value='13'+'ab'*15
+  self.assertEqual(device_identity(a),'emmc:'+'13'+'ab'*15)
+  for value in ('','0'*32,'g'*32,'ab'*15):
+   a.shell.return_value=value
+   with self.assertRaises(Stop):device_identity(a)
+ def test_bad_runtime_never_uploaded(self):
+  from lib.mpu import prepare_python
+  from unittest.mock import Mock,patch
+  a=Mock()
+  with tempfile.TemporaryDirectory() as d,patch('lib.mpu.ROOT',Path(d)):
+   with self.assertRaises(Stop):prepare_python(a,upload=True)
+   a.push.assert_not_called()
