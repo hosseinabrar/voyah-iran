@@ -44,6 +44,11 @@ internal class ClusterMusicPublisher(private val context: Context, private val s
         job = scope.launch {
             while (isActive) {
                 val value = state
+                if (com.abrar.voyahiran.feature.launcher.H97aClusterDisplay.supported) {
+                    com.abrar.voyahiran.feature.launcher.H97aClusterDisplay.media(context,value)
+                    withTimeoutOrNull(1000) { updates.receive() }
+                    continue
+                }
                 val allowed = ClusterMusicPreferences.enabled(context) &&
                     (context.applicationContext as VoyahIranApplication).subscriptions.allowed
                 val mapEnabled = LauncherClusterMap.available(context)

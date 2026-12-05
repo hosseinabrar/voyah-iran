@@ -19,6 +19,8 @@ internal class LauncherEmbeddedMapSurface(private val context:Context,private va
     private var background:android.media.ImageReader?=null
     private var bufferWidth=0
     private var bufferHeight=0
+    private var renderBufferWidth=0
+    private var renderBufferHeight=0
     private var relay: MapFrameRelay?=null
     private var initializing:MapFrameRelay?=null
     private fun safeCleanup(action:()->Unit) { runCatching(action).onFailure {
@@ -54,6 +56,15 @@ internal class LauncherEmbeddedMapSurface(private val context:Context,private va
     private var cardSurface:android.view.Surface?=null
     var attached=false;private set
     val displayId get()=display?.display?.displayId
+    fun fitCard() {
+        if (android.os.Build.VERSION.SDK_INT != 28 ||
+            !com.abrar.voyahiran.core.compat.VehiclePlatform.isH97a || !attached)return
+        if (renderBufferWidth==bufferWidth && renderBufferHeight==bufferHeight)return
+        // Create the task at the larger extent first (OEM fullscreen ceiling),
+        // then use native card pixels. Avoid the H97A SurfaceView scaling bug.
+        display?.resize(bufferWidth,bufferHeight,160)
+        renderBufferWidth=bufferWidth;renderBufferHeight=bufferHeight
+    }
     fun attach(holder:SurfaceHolder,width:Int,height:Int) {
         require(width>0 && height>0 && holder.surface.isValid)
         // surfaceCreated, surfaceChanged and onResume can report the same output.
@@ -63,14 +74,31 @@ internal class LauncherEmbeddedMapSurface(private val context:Context,private va
             bufferWidth==width && bufferHeight==height)return
         cardHolder=holder
         val manager=context.getSystemService(DisplayManager::class.java)
+        // H97A Android 9 creates container surfaces at 2 * max(display dimensions),
+        // then retains that ceiling after moving the task to a physical display.
+        // Keep enough initial extent for both screens; scale DPI with pixels so the
+        // card's logical layout and aspect ratio stay unchanged.
+        val minimumExtent = if (android.os.Build.VERSION.SDK_INT == 28 &&
+            com.abrar.voyahiran.core.compat.VehiclePlatform.isH97a) {
+            manager.displays.filter { it.displayId in 0..1 }.maxOfOrNull {
+                val size = android.graphics.Point()
+                it.getRealSize(size)
+                maxOf(size.x, size.y)
+            } ?: 0
+        } else 0
+        val scale = maxOf(1.0, minimumExtent.toDouble() / (2 * maxOf(width, height)))
+        val renderWidth = kotlin.math.ceil(width * scale).toInt()
+        val renderHeight = kotlin.math.ceil(height * scale).toInt()
+        val density = kotlin.math.round(160 * scale).toInt()
+        renderBufferWidth=renderWidth;renderBufferHeight=renderHeight
         if(display==null) {
-            display=manager.createVirtualDisplay("VoyahIran.MapPreview",width,height,160,relay?.source ?: holder.surface,
+            display=manager.createVirtualDisplay("VoyahIran.MapPreview",renderWidth,renderHeight,density,relay?.source ?: holder.surface,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC or DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or
                     DESTROY_CONTENT_ON_REMOVAL)
             checkNotNull(display) {"Virtual display creation failed"}
         } else {
             display!!.surface=relay?.source ?: holder.surface
-            if(bufferWidth!=width || bufferHeight!=height) display!!.resize(width,height,160)
+            if(bufferWidth!=width || bufferHeight!=height) display!!.resize(renderWidth,renderHeight,density)
         }
         bufferWidth=width;bufferHeight=height
         background?.close();background=null
@@ -133,7 +161,7 @@ internal class LauncherEmbeddedMapSurface(private val context:Context,private va
         if(display==null || background!=null || bufferWidth<=0 || bufferHeight<=0)return
         // SurfaceView's surface dies when HOME is covered. Keep a draining output
         // on the SAME display so the map task keeps rendering without a transfer.
-        val reader=android.media.ImageReader.newInstance(bufferWidth,bufferHeight,android.graphics.PixelFormat.RGBA_8888,2)
+        val reader=android.media.ImageReader.newInstance(renderBufferWidth,renderBufferHeight,android.graphics.PixelFormat.RGBA_8888,2)
         reader.setOnImageAvailableListener({ source ->
             runCatching { source.acquireLatestImage()?.close() }
         },android.os.Handler(android.os.Looper.getMainLooper()))

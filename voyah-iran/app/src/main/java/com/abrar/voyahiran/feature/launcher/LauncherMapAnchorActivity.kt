@@ -24,7 +24,15 @@ class LauncherMapAnchorActivity : Activity(), DisplayManager.DisplayListener {
     }
     override fun onDisplayAdded(displayId:Int) = Unit
     override fun onDisplayChanged(displayId:Int) = Unit
-    override fun onDisplayRemoved(displayId:Int) { if(displayId==previewId)finishAndRemoveTask() }
+    override fun onDisplayRemoved(displayId:Int) {
+        if(displayId!=previewId)return
+        // The OEM Android 9 service may already have destroyed this display's
+        // home stack. Its finishActivity then throws across Binder; the display's
+        // DESTROY_CONTENT_ON_REMOVAL still owns cleanup of the remaining task.
+        runCatching { finishAndRemoveTask() }.onFailure {
+            com.abrar.voyahiran.core.logging.AppLog.error("LauncherMap", "Removed display anchor already disposed", it)
+        }
+    }
     override fun onDestroy() {
         getSystemService(DisplayManager::class.java).unregisterDisplayListener(this)
         super.onDestroy()

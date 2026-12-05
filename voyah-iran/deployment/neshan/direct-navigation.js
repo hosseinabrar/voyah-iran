@@ -65,6 +65,7 @@ function installAdSuppression() {
 }
 let heartbeat = Date.now();
 let latest = null;
+let routeEpoch = 0;
 let routeOwner = null, routeType = null;
 const routeState = fields.routeState;
 let hook = null;
@@ -80,10 +81,12 @@ function wireJson(value) {
         return '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0');
     });
 }
-function clear(reason) { latest = null; sampleState = reason || 'route-reset'; }
+function clear(reason) { if (latest !== null) routeEpoch++; latest = null; sampleState = reason || 'route-reset'; }
 function disable() {
+    Java.scheduleOnMainThread(cancelRecenterSession);
     enabled = false; clear();
     restoreAds();
+    restoreSurvey();
     if (hook) hook.implementation = null;
     if (resetHook) resetHook.implementation = null;
     console.log('VI_NESHAN_DISABLED');
@@ -93,12 +96,15 @@ rpc.exports = {
         const cmd = data.trim();
         if (cmd === 'ping') heartbeat = Date.now();
         if (cmd === 'disable') Java.perform(disable);
+        const recenter=/^recenter ([0-9]{1,5}) ([a-f0-9-]{36}) ([0-9]{13})$/.exec(cmd);
+        if(recenter && typeof recenterCard==='function')Java.scheduleOnMainThread(function(){recenterCard(Number(recenter[1]),recenter[2],Number(recenter[3]));});
     },
     dispose: function() { Java.perform(disable); }
 };
 Java.perform(function() {
     try {
         installAdSuppression();
+        installSurveyDismissal();
         if (!routeEnabled) {
             console.log('VI_NESHAN_READY profile=' + profile.id + ' source=ad-ui-only');
             return;
@@ -176,7 +182,7 @@ function publish() {
     }
     if (latest && age >= 0 && (verified || age <= 5000)) {
         console.log('VI_NESHAN_DATA ' + wireJson({road: latest.road, meters: latest.meters,
-            type: latest.type, modifier: latest.modifier, turnIndex: latest.turnIndex, step: latest.step, ageMs: verified ? 0 : age, sourceAgeMs: age, routeActive: verified}));
+            type: latest.type, modifier: latest.modifier, turnIndex: latest.turnIndex, step: latest.step, epoch: routeEpoch, ageMs: verified ? 0 : age, sourceAgeMs: age, routeActive: verified}));
         emitted = true;
     } else if (emitted) { console.log('VI_NESHAN_CLEAR'); emitted = false; }
 }

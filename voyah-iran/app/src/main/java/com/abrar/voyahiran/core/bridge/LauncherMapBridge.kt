@@ -132,7 +132,23 @@ internal object LauncherMapBridge {
             fun fit() {
                 apiClass.getMethod("setTaskWindowingMode",Int::class.javaPrimitiveType,Int::class.javaPrimitiveType,Boolean::class.javaPrimitiveType)
                     .invoke(api,taskIds.single(),1,false)
-                val resized=apiClass.getMethod("resizeTask",Int::class.javaPrimitiveType,android.graphics.Rect::class.java,Int::class.javaPrimitiveType)
+                // Android 9 rejects resizeTask for fullscreen tasks (canResizeTask=false).
+                // Moving the fullscreen stack already adopts its destination display bounds.
+                val legacyFullscreen = android.os.Build.VERSION.SDK_INT == 28 &&
+                    com.abrar.voyahiran.core.compat.VehiclePlatform.isH97a
+                val resized = if (legacyFullscreen) {
+                    val fitted = checkNotNull(live()) { "Map stack disappeared during fit" }
+                    val bounds = fitted.javaClass.getField("bounds").get(fitted) as android.graphics.Rect
+                    val display = fitted.javaClass.getField("displayId").getInt(fitted)
+                    val global = Class.forName("android.hardware.display.DisplayManagerGlobal")
+                    val info = global.getMethod("getDisplayInfo", Int::class.javaPrimitiveType)
+                        .invoke(global.getMethod("getInstance").invoke(null), display)
+                    check(bounds.isEmpty || (bounds.width() >= info.javaClass.getField("logicalWidth").getInt(info) * .9 &&
+                        bounds.height() >= info.javaClass.getField("logicalHeight").getInt(info) * .9)) {
+                        "Fullscreen map did not adopt display bounds: $bounds"
+                    }
+                    "display-managed"
+                } else apiClass.getMethod("resizeTask",Int::class.javaPrimitiveType,android.graphics.Rect::class.java,Int::class.javaPrimitiveType)
                     .invoke(api,taskIds.single(),null,0)
                 apiClass.getMethod("setFocusedStack",Int::class.javaPrimitiveType).invoke(api,stackId)
                 com.abrar.voyahiran.core.logging.AppLog.info("LauncherMap","fit stack=$stackId resizeResult=$resized bounds=${live()?.let { it.javaClass.getField("bounds").get(it) }}")

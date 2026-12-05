@@ -28,6 +28,7 @@ internal object LauncherClusterMap {
     fun mediaContent(value: Boolean?) { mediaHasContent = value }
     private var surfaceDeadline=0L
     fun cardPresence(relay:MapFrameRelay,inCard:Boolean) {
+        if(H97aClusterDisplay.supported){H97aClusterDisplay.presence(relay,inCard);return}
         if(!inCard && retryRelay===relay){retryJob?.cancel();retryJob=null;retryRelay=null}
         if(renderer!==relay || mapInCard==inCard)return
         mapInCard=inCard
@@ -42,6 +43,7 @@ internal object LauncherClusterMap {
         ProcessCommandRunner().run(listOf("su","0","cluster-map",action,id),3)
     }
     fun show(c:Context,relay:MapFrameRelay) {
+        if(H97aClusterDisplay.supported){if(available(c))H97aClusterDisplay.show(c,relay) else H97aClusterDisplay.hide(relay);return}
         if(!available(c)){hide(relay);return}
         if(renderer===relay && task?.isActive==true){cardPresence(relay,true);leaving?.cancel();leaving=null;return}
         if(android.os.SystemClock.elapsedRealtime()<retryAt){
@@ -111,6 +113,7 @@ internal object LauncherClusterMap {
         }
     }
     fun hide(relay:MapFrameRelay?=null,reason:String="map_left_card") {
+        if(H97aClusterDisplay.supported){H97aClusterDisplay.hide(relay);return}
         if(relay==null || retryRelay===relay){retryJob?.cancel();retryJob=null;retryRelay=null}
         if(relay!=null && renderer!==relay)return
         if(leaving!=null)return

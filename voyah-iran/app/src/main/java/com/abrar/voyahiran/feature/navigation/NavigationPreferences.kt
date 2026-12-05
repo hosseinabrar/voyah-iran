@@ -44,8 +44,10 @@ class NavigationPreferences(private val context: Context) {
         const val OEM_MUSIC = "com.qinggan.media"
         const val OEM_RADIO = "com.qinggan.media#radio"
         suspend fun provision(context: Context) {
-            provisionCluster(context)
-            provisionAccessibility(context)
+            // Cluster transport and UI automation are independent. A delayed hook
+            // at boot must not prevent restoring the saved free-driving option.
+            try { provisionCluster(context) }
+            finally { provisionAccessibility(context) }
         }
         internal suspend fun provisionAccessibility(context: Context) {
             val preferences = NavigationPreferences(context)

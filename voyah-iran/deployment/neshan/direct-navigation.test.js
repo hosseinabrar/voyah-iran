@@ -13,8 +13,8 @@ const profile=JSON.parse(fs.readFileSync(path.join(__dirname,'../../../voyah-ira
 delete profile.adSuppression; // UI hooks have a separate Android-view harness.
 const liveProfile=JSON.parse(JSON.stringify(profile));
 delete profile.hook.routeState; // Legacy profiles retain bounded source-age fallback.
-const context={NESHAN_PROFILE:profile,Date:{now:()=>now},console:{log:x=>output.push(x)},rpc:{exports:{}},setInterval:(f,ms)=>{assert.equal(ms,200);timer=f;},
- Java:{perform:f=>f(),cast:x=>x,use:n=> {
+const context={installSurveyDismissal:()=>{},restoreSurvey:()=>{},cancelRecenterSession:()=>{},NESHAN_PROFILE:profile,Date:{now:()=>now},console:{log:x=>output.push(x)},rpc:{exports:{}},setInterval:(f,ms)=>{assert.equal(ms,200);timer=f;},
+ Java:{scheduleOnMainThread:f=>f(),perform:f=>f(),cast:x=>x,use:n=> {
  if(n==='l10.b')return stepType;
  if(n==='o10.i')return {b:{overload:()=>update}};
  if(n==='m10.b')return {b:{overload:()=>reset}};

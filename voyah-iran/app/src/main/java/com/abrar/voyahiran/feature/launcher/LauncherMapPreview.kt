@@ -13,6 +13,20 @@ class LauncherMapPreview(private val context: Context, private val scope: Corout
     private var mapInCard=false
     private var recenteredDisplay: Int? = null
     private var cardSeenAt = 0L
+    private var drivingAccessRetryAt = 0L
+    private suspend fun restoreDrivingAccess() {
+        if (packageName != com.abrar.voyahiran.feature.navigation.NavigationPreferences.NESHAN ||
+            com.abrar.voyahiran.feature.navigation.NeshanVoiceNavigation.serviceConnected) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now < drivingAccessRetryAt) return
+        drivingAccessRetryAt = now + 15_000L
+        try {
+            com.abrar.voyahiran.feature.navigation.NavigationPreferences.provisionAccessibility(context)
+        } catch (e: CancellationException) { throw e }
+        catch (e: Exception) {
+            com.abrar.voyahiran.core.logging.AppLog.error("NeshanDriving", "Card automation access unavailable; retry scheduled", e)
+        }
+    }
     // The framework applies launcher theme when the map resolves its configuration
     // on our owned display, and app theme again when it returns to a physical one.
     private var autoMonitor: Job? = null
@@ -121,7 +135,9 @@ class LauncherMapPreview(private val context: Context, private val scope: Corout
         if(surfaceWidth>0 && surfaceHeight>0)attachSurface()
     }
     override fun surfaceChanged(h:SurfaceHolder,format:Int,w:Int,hgt:Int) {
-        holder=h;surfaceWidth=w;surfaceHeight=hgt
+        // Card geometry follows the View, independently of virtual render dimensions.
+        holder=h;surfaceWidth=view.width;surfaceHeight=view.height
+        if(surfaceWidth<=0 || surfaceHeight<=0)return
         attachSurface()
     }
     private fun attachSurface() {
@@ -219,6 +235,7 @@ class LauncherMapPreview(private val context: Context, private val scope: Corout
                     else {
                         // Keep the opaque card above SurfaceView until both ownership and output are ready.
                         check(awaitCardReady(id)) { "Map transfer did not produce a ready card surface" }
+                        embedded.fitCard()
                         if(!closed && active && embedded.displayId == id) error("")
                         destinationReady=true
                         com.abrar.voyahiran.core.logging.AppLog.info("LauncherMap","card transfer ready display=$id maskDisplay=$maskDisplay")
@@ -315,6 +332,7 @@ class LauncherMapPreview(private val context: Context, private val scope: Corout
                                 return@withLock
                             }
                             val inCard=isVisibleHere(r.output,id)
+                            if (inCard) restoreDrivingAccess()
                             error(if(inCard) "" else if(r.output.contains("MAP_DISPLAY=1 ")) "نقشه روی نمایشگر شاگرد است" else "نقشه در دسترس نیست")
                             if(!inCard) {recenteredDisplay=null;cardSeenAt=0L}
                             else if(packageName==com.abrar.voyahiran.feature.navigation.NavigationPreferences.NESHAN && recenteredDisplay!=id) {

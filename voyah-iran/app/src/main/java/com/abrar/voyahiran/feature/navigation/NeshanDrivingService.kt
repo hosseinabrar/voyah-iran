@@ -36,6 +36,13 @@ class NeshanDrivingService : AccessibilityService() {
 
     override fun onServiceConnected() {
         instance = this
+        if (android.os.Build.VERSION.SDK_INT == 28 && com.abrar.voyahiran.core.compat.VehiclePlatform.isH97a) {
+            runCatching {
+                val info = serviceInfo
+                info.javaClass.getField("relevantDisplay").setInt(info, -1)
+                serviceInfo = info
+            }.onFailure { AppLog.error(TAG, "OEM multi-display event registration failed", it) }
+        }
         handler.removeCallbacks(cardWatch)
         handler.postDelayed(cardWatch, 1500L)
         NeshanVoiceNavigation.serviceConnected = true
@@ -267,24 +274,36 @@ class NeshanDrivingService : AccessibilityService() {
         val cardDisplay = com.abrar.voyahiran.feature.launcher.LauncherEmbeddedMapSurface.automationDisplayId
             .takeIf { com.abrar.voyahiran.feature.launcher.VoyahLauncherActivity.mapPageVisible }
         val target = NeshanVoiceNavigation.pending?.displayId
-        val candidates = if (android.os.Build.VERSION.SDK_INT >= 30) {
+        val legacyMultiDisplay = android.os.Build.VERSION.SDK_INT == 28 &&
+            com.abrar.voyahiran.core.compat.VehiclePlatform.isH97a
+        val displays = listOfNotNull(0, 1, cardDisplay).distinct()
+        val candidates: List<Pair<Int, AccessibilityWindowInfo>> = if (android.os.Build.VERSION.SDK_INT >= 30) {
             val all = windowsOnAllDisplays
             buildList {
-                all[0]?.let { addAll(it) }
-                all[1]?.let { addAll(it) }
-                if (cardDisplay != null && cardDisplay > 1) all[cardDisplay]?.let { addAll(it) }
-                // Recycle windows from unrelated displays as well, without inspecting their content.
-                for (i in 0 until all.size()) if (all.keyAt(i) != 0 && all.keyAt(i) != 1 && all.keyAt(i) != cardDisplay)
-                    all.valueAt(i).forEach { it.recycle() }
+                for (i in 0 until all.size()) {
+                    val display = all.keyAt(i)
+                    if (display in displays) all.valueAt(i).forEach { add(display to it) }
+                    else all.valueAt(i).forEach { it.recycle() }
+                }
             }
-        } else windows // Android 9 does not expose windowsOnAllDisplays.
+        } else if (legacyMultiDisplay) {
+            // H97A backports the per-display accessibility API to Android 9.
+            // Obtain the owner display from the query, not an unavailable SDK30 window getter.
+            val query = runCatching { AccessibilityService::class.java.getMethod("getWindows", Int::class.javaPrimitiveType) }.getOrNull()
+            buildList {
+                for (display in displays) {
+                    @Suppress("UNCHECKED_CAST")
+                    val result = runCatching { query?.invoke(this@NeshanDrivingService, display) as? List<AccessibilityWindowInfo> }.getOrNull().orEmpty()
+                    result.forEach { add(display to it) }
+                }
+            }
+        } else windows.map { 0 to it }
         try {
-            for (window in candidates) {
+            for ((display, window) in candidates) {
                 if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
-                // Central background windows must not keep an old Neshan visit alive.
-                val card = android.os.Build.VERSION.SDK_INT >= 30 && window.displayId == cardDisplay
-                if (android.os.Build.VERSION.SDK_INT >= 30 && target != null && window.displayId != target) continue
-                val passenger = android.os.Build.VERSION.SDK_INT >= 30 && window.displayId == 1
+                val card = display == cardDisplay
+                if (target != null && display != target) continue
+                val passenger = display == 1
                 if (!card && !passenger && !window.isActive && !window.isFocused) continue
                 val root = window.root ?: continue
                 if (root.packageName?.toString() == NavigationPreferences.NESHAN && root.isVisibleToUser) {
@@ -293,13 +312,14 @@ class NeshanDrivingService : AccessibilityService() {
                 }
                 root.recycle()
             }
-            if (android.os.Build.VERSION.SDK_INT >= 30 && target != null && target != 0) return null
+            if (target != null && target != 0) return null
             val root = rootInActiveWindow ?: return null
-            if (candidates.any { it.id == root.windowId && it.type == AccessibilityWindowInfo.TYPE_APPLICATION }) return root
+            if (candidates.any { it.second.id == root.windowId && it.second.type == AccessibilityWindowInfo.TYPE_APPLICATION }) return root
             root.recycle()
             return null
-        } finally { candidates.forEach { it.recycle() } }
+        } finally { candidates.forEach { it.second.recycle() } }
     }
+
     private fun reset() {
         handler.removeCallbacks(tick); tickPending = false; session.leave(); verifyUntil = 0L; menuClicked = false; cardFollowRetryAt = 0L
     }

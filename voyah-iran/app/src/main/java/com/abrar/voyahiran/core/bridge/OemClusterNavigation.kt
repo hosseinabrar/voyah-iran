@@ -1,5 +1,7 @@
 package com.abrar.voyahiran.core.bridge
 
+import com.abrar.voyahiran.core.compat.VehiclePlatform
+import com.abrar.voyahiran.core.shell.ProcessCommandRunner
 import android.os.IBinder
 import android.os.SystemClock
 import com.abrar.voyahiran.core.logging.AppLog
@@ -11,6 +13,21 @@ import java.util.concurrent.TimeUnit
 
 /** Single owner with a short lease: loss of the app/listener cannot leave stale guidance. */
 internal object OemClusterNavigation {
+    private val legacyCanBus get() = android.os.Build.VERSION.SDK_INT == 28 && VehiclePlatform.isH97a
+    private val runner = ProcessCommandRunner(useBridge = false)
+    private var stockCheckAt = 0L
+    private fun stopStockNavigation() {
+        val now = SystemClock.elapsedRealtime()
+        if (now < stockCheckAt) return
+        val result = runner.run(listOf("/system/bin/pidof", "com.pateonavi.naviapp", "com.pateonavi.naviapp:remote"), 2)
+        check(!result.timedOut && result.exitCode in 0..1) { "Stock navigation process check failed" }
+        if (result.output.trim().isEmpty()) { stockCheckAt = now + 1000; return }
+        val stopped = runner.run(listOf("/system/bin/am", "force-stop", "com.pateonavi.naviapp"), 3)
+        check(!stopped.timedOut && stopped.exitCode == 0) { "Stock navigation could not release cluster guidance" }
+        stockCheckAt = SystemClock.elapsedRealtime() + 1000
+        H97aClusterBridge.stockNavigationStopped()
+        AppLog.info("NeshanClusterBridge", "H97A stock navigation stopped to release TBT ownership")
+    }
     private val lock = Any()
     private var frame: ClusterFrame? = null
     private var lastRefresh = 0L
@@ -37,7 +54,8 @@ internal object OemClusterNavigation {
         if (next == null) ClusterPlaceholder.close()
         if (next == null && !owned) return@synchronized
         try {
-            val placeholder = if (next != null && next.meters < 0) ClusterPlaceholder.available() else { ClusterPlaceholder.close(); false }
+            if (next != null && legacyCanBus) stopStockNavigation()
+            val placeholder = if (next != null && next.meters < 0 && !legacyCanBus) ClusterPlaceholder.available() else { ClusterPlaceholder.close(); false }
             val effective = next?.displayValue()
             val alive = api?.binder?.isBinderAlive == true
             // The OEM cluster expires unchanged guidance unless it receives a keepalive.
@@ -51,7 +69,7 @@ internal object OemClusterNavigation {
             lastSentAt = SystemClock.elapsedRealtime()
             sentFrame = effective; sentPlaceholder = placeholder
             owned = next != null
-            AppLog.info("NeshanClusterBridge", "OEM update active=$owned candidateTbtIcon=${next?.icon} meters=${next?.meters}; Binder returned; experimental mapping")
+            AppLog.info("NeshanClusterBridge", "OEM update route=${if(legacyCanBus)"canbus"else "cluster"} active=$owned tbtIcon=${next?.icon} meters=${next?.meters}; Binder returned")
         } catch (e: Exception) {
             api = null
             AppLog.info("NeshanClusterBridge", "OEM update failed ${e.javaClass.simpleName}: ${e.message}")
@@ -72,7 +90,7 @@ internal object OemClusterNavigation {
             check(apk.isFile) { "Installed vehicle SDK not found" }
             loader = object : PathClassLoader(apk.path, "/system/lib64:/system/lib", javaClass.classLoader) {
                 override fun loadClass(name: String, resolve: Boolean): Class<*> {
-                    if (!name.startsWith("com.qinggan.cluster.")) return super.loadClass(name, resolve)
+                    if (!name.startsWith("com.qinggan.cluster.") && !(legacyCanBus && name.startsWith("com.qinggan.canbus."))) return super.loadClass(name, resolve)
                     synchronized(this) {
                         val type = findLoadedClass(name) ?: findClass(name)
                         if (resolve) resolveClass(type)
@@ -80,14 +98,17 @@ internal object OemClusterNavigation {
                     }
                 }
             }
-            val apiType = loader.loadClass("com.qinggan.cluster.IInstrumentClusterManagerService")
+            val namespace = if (legacyCanBus) "com.qinggan.canbus" else "com.qinggan.cluster"
+            val apiName = if (legacyCanBus) "$namespace.ICanBusService" else "$namespace.IInstrumentClusterManagerService"
+            val infoNamespace = if (legacyCanBus) namespace else "$namespace.info"
+            val apiType = loader.loadClass(apiName)
             binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java)
-                .invoke(null, "qg.cluster.service") as? IBinder ?: error("Cluster service unavailable")
+                .invoke(null, if (legacyCanBus) "qg.canbus" else "qg.cluster.service") as? IBinder ?: error("Cluster service unavailable")
             check(binder.interfaceDescriptor == apiType.name) { "Cluster descriptor mismatch" }
-            remote = checkNotNull(loader.loadClass("com.qinggan.cluster.IInstrumentClusterManagerService\$Stub")
+            remote = checkNotNull(loader.loadClass("$apiName\$Stub")
                 .getMethod("asInterface", IBinder::class.java).invoke(null, binder))
-            infoType = loader.loadClass("com.qinggan.cluster.info.NaviInfo")
-            guideType = loader.loadClass("com.qinggan.cluster.info.GuideState")
+            infoType = loader.loadClass("$infoNamespace.NaviInfo")
+            guideType = loader.loadClass("$infoNamespace.GuideState")
             update = apiType.getMethod("updateNaviInfo", infoType)
         }
         fun send(frame: ClusterFrame?, placeholder: Boolean) {

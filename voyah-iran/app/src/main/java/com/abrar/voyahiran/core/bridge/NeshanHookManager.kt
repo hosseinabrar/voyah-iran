@@ -16,6 +16,9 @@ import kotlin.concurrent.thread
 internal class NeshanHookManager {
     private val directory = File("/data/local/tmp/voyahiran-bridge/neshan")
     private val executable = File(directory, "frida-inject")
+    private val scopedRuntime get() = android.os.Build.VERSION.SDK_INT == 28 &&
+        com.abrar.voyahiran.core.compat.VehiclePlatform.isH97a
+    private val supervisor = File("/system/bin/vi-neshan-run")
     private val script = File(directory, "direct-navigation.js")
     private val flag = File(directory, "enabled")
     private val runner = ProcessCommandRunner(useBridge = false)
@@ -51,7 +54,10 @@ internal class NeshanHookManager {
     fun start() {
         // Only our own copied injector, never the camera injector or another tool's Frida.
         File("/proc").listFiles()?.filter { it.name.all(Char::isDigit) }?.forEach {
-            if (runCatching { File(it, "cmdline").readText().substringBefore('\u0000') == executable.path }.getOrDefault(false))
+            val name = runCatching { File(it, "cmdline").readText().substringBefore('\u0000') }.getOrDefault("")
+            if (scopedRuntime && name in listOf(supervisor.path, "/system/bin/vi-neshan-inject"))
+                runner.run(listOf(supervisor.path, "--stop", it.name), 3)
+            else if (name == executable.path)
                 runner.run(listOf("/system/bin/kill", "-TERM", it.name), 2)
         }
         thread(name = "voyah-neshan-watch", isDaemon = true) {
@@ -126,6 +132,19 @@ internal class NeshanHookManager {
         }
         check(expected == digest.digest().joinToString("") { "%02x".format(it) }) { "Injector hash mismatch; reinstall" }
         check(directory.isDirectory || directory.mkdirs())
+        if (scopedRuntime) {
+            val native = File("/system/bin/vi-neshan-inject")
+            check(native.canExecute() && supervisor.canExecute()) { "Scoped Neshan runtime missing; reinstall" }
+            check(NeshanConfig.fileHash(native) == expected) { "Scoped injector hash mismatch; reinstall" }
+            val expectedSupervisor = File("/system/etc/vi-neshan/supervisor.sha256").readText().trim()
+            check(NeshanConfig.fileHash(supervisor) == expectedSupervisor) { "Neshan supervisor hash mismatch; reinstall" }
+            val labels = runner.run(listOf("/system/bin/ls", "-lZ", native.path, supervisor.path), 3)
+            check(labels.exitCode == 0 && labels.output.lineSequence().count { it.contains("u:object_r:vi_neshan_exec:s0") } == 2) {
+                "Scoped Neshan policy not ready; restart head unit"
+            }
+            filesReady = true
+            return
+        }
         source.copyTo(File(directory, "frida-inject.new"), overwrite = true)
         check(File(directory, "frida-inject.new").renameTo(executable))
         val chmod = runner.run(listOf("/system/bin/chmod", "700", directory.path, executable.path), 3)
@@ -209,7 +228,9 @@ internal class NeshanHookManager {
             }
             prepareFiles(); pid = target; ready = false; failure = null; routeEnabled = wantsRoute
             NeshanConfig.save(script, "const NESHAN_ROUTE_ENABLED = $routeEnabled;\nconst NESHAN_PROFILE = " + profile.json.toString() + ";\n" + NeshanSurveyScript.source + "\n" + NeshanRecenterScript.source + "\n" + NeshanHookScript.source)
-            val process = ProcessBuilder(injectorCommand() + listOf(executable.path, "-p", target, "-s", script.path, "-i")).redirectErrorStream(true).start()
+            val command = if (scopedRuntime) listOf(supervisor.path, target)
+                else injectorCommand() + listOf(executable.path, "-p", target, "-s", script.path, "-i")
+            val process = ProcessBuilder(command).redirectErrorStream(true).start()
             child = process
             thread(name = "voyah-neshan-output", isDaemon = true) {
                 try { process.inputStream.bufferedReader(Charsets.UTF_8).useLines { lines -> lines.forEach { line ->
@@ -288,8 +309,15 @@ internal class NeshanHookManager {
         clearDisplay()
         if (process != null) {
             runCatching { process.outputStream.write("disable\n".toByteArray()); process.outputStream.flush() }
-            process.destroy()
-            if (!process.waitFor(2, TimeUnit.SECONDS)) process.destroyForcibly()
+            // Scoped supervisor observes pipe EOF and terminates/reaps its own child.
+            // Shell must not gain permission to signal unrelated security domains.
+            runCatching { process.outputStream.close() }
+            if (scopedRuntime) {
+                if (!process.waitFor(4, TimeUnit.SECONDS)) AppLog.info("NeshanDirect", "supervisor cleanup pending")
+            } else {
+                process.destroy()
+                if (!process.waitFor(2, TimeUnit.SECONDS)) process.destroyForcibly()
+            }
         }
     }
     companion object { private const val PACKAGE = "org.rajman.neshan.traffic.tehran.navigator" }
