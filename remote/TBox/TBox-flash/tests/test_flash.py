@@ -72,6 +72,7 @@ class FakeLog:
  def phase(self,s,**kw):self.state.update(status=s,**kw)
 class FakeProbe:
  def __init__(self):self.begun=False;self.reset=False;self.pending=[];self.mem={a:bytes([i])*n for i,(_,a,n) in enumerate(mcu.REGIONS)};self.corrupt=False
+ def JLINKARM_SetSpeed(self,n):pass
  def JLINKARM_BeginDownload(self,n):self.begun=True
  def JLINKARM_WriteMem(self,a,n,p):
   import ctypes
@@ -92,12 +93,20 @@ class FakeLink:
  def __init__(self,j,log):self.j=j
  def select(self,*a,**kw):pass
  def identity(self):pass
+ def prepare_program(self):pass
+ def normalize_map(self):pass
+ def restore_map(self):pass
  def stable100(self):
   if self.fail_stable:raise Stop('unstable')
  def voltage(self):return 3050
  def cmd(self,s):pass
  def read(self,a,n):return self.j.mem[a][:n]
 class SequencingTests(unittest.TestCase):
+ def test_explicit_skip_omits_timed_tests_but_verifies(self):
+  manifest,folder=firmware();probe=FakeProbe()
+  with tempfile.TemporaryDirectory() as d,patch.object(mcu,'ensure',return_value=probe),patch.object(mcu,'Link',FakeLink),patch.object(FakeLink,'stable100',side_effect=AssertionError('timed test called')),patch.object(mcu.time,'sleep'):
+   mcu.flash(FakeLog(Path(d)),manifest,folder,read_test=False)
+  self.assertTrue(probe.begun);self.assertTrue(probe.reset)
  def invoke(self,probe,unstable=False):
   manifest,folder=firmware()
   with tempfile.TemporaryDirectory() as d,patch.object(mcu,'ensure',return_value=probe),patch.object(mcu,'Link',FakeLink),patch.object(mcu.time,'sleep'):

@@ -6,10 +6,16 @@ from lib.common import Log,firmware,require,ROOT,sha
 def main():
     p=argparse.ArgumentParser(description='Developer C 2.2.2 conversion kit; direct SWD or USB only')
     p.add_argument('stage',choices=['mcu','mpu']);p.add_argument('--check-package',action='store_true',help='Validate/extract package without connecting to any device')
+    p.add_argument('--skip-read-test',action='store_true',help='MCU only: skip the timed 100-sample tests; retain identity, backup and verification')
     args=p.parse_args();os.umask(0o077)
+    if args.skip_read_test and args.stage!='mcu':p.error('--skip-read-test is only valid for MCU')
     from lib.backup import prompt_vin
     vin=None if args.check_package else prompt_vin()
-    log=Log(args.stage,vin)
+    action=None
+    if args.stage=='mcu' and not args.check_package:
+        print('1. Back up MCU (no flash)\n2. Flash MCU using saved backup')
+        while action not in ('1','2'):action=input('Select 1 or 2: ').strip()
+    log=Log(args.stage+('-backup' if action=='1' else '-flash' if action=='2' else ''),vin)
     try:
         require(sys.version_info>=(3,8),'Python 3.8+ required')
         require(sys.maxsize>2**32,'64-bit Python required')
@@ -24,10 +30,13 @@ def main():
         if args.check_package:log.phase('package-verified-no-device-access');return 0
         log.say('Keep bench supply and cables connected. MCU first, then MPU; this tool does not install VI Remote or radio patches.')
         if args.stage=='mcu':
-            from lib.mcu import flash
+            from lib.mcu import flash,backup_only
+            if action=='1':backup_only(log,manifest)
+            else:flash(log,manifest,folder,read_test=False,saved_backup=True)
         else:
             from lib.mpu import flash
-        flash(log,manifest,folder);return 0
+            flash(log,manifest,folder)
+        return 0
     except BaseException as e:
         failed=log.state.get('status');log.phase('failed',failed_stage=failed,error=str(e))
         log.say(traceback.format_exc());log.say('STOP. Preserve this run folder. Do not retry a partially completed flash blindly.');return 1
