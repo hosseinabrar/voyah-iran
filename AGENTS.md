@@ -95,10 +95,18 @@ with invisible or overlaid controls as a shortcut. Import only individual artwor
 that cannot reasonably be represented by the existing UI components, at appropriate
 asset dimensions, and place it explicitly. Preserve the existing navigation rail.
 
-## Remote pre-public-release compatibility policy (owner, 2026-11-30)
-The remote product has not had its public release until the owner explicitly
-announces it. Previous server deployments and tester packages do not constitute
-that announcement. Before public release, backward compatibility is not required;
-protocol/state changes and tester reinstall/re-pairing are acceptable when needed.
-After the owner's public-release announcement, protect compatibility and plan
-migrations carefully. This does not authorize unrequested destructive actions.
+## Remote customer-release compatibility policy (owner, effective 2026-12-05)
+Customer vehicle installations have started. Backward compatibility is mandatory
+from this date. This supersedes the 2026-11-30 pre-release permission to break
+protocol/state compatibility or require tester reinstall/re-pairing freely.
+Preserve compatibility across deployed TBox agents, headunit APKs, web app and
+server, including mixed-version operation and staged updates. Preserve pairing,
+credentials, permissions, subscriptions, settings and persistent data during
+updates. Plan and test migrations and upgrade paths before changing protocols,
+storage schemas, installation behavior or version requirements. Do not assume
+customers can wipe, reflash or re-pair to recover from an update. Identify any
+unavoidable breaking change and obtain the owner's explicit approval before
+implementing that break. Existing explicitly approved version gates remain part
+of the upgrade contract; do not silently tighten them or remove them.
+The last prepared TBox release at this announcement is 1.0.19/code20; do not
+assume every customer has it—check actual deployed versions when planning changes.
