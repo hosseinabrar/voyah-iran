@@ -1,7 +1,12 @@
 #!/bin/sh
 set -eu
 # Recheck version on every boot, including after an OEM update.
-grep -Eq 'name="TBOX_Software_Version"[[:space:]]+value="2\.0\.7"' /mnt/hirain_app/etc/software_versions.xml || exit 1
+versions=/mnt/hirain_app/usr/etc/software_versions.xml
+[ -f "$versions" ] || versions=/mnt/hirain_app/etc/software_versions.xml
+version_key=TBOX_Software_Version
+if grep -q 'name="TBOX_Software_Version_orig"' "$versions"; then version_key=TBOX_Software_Version_orig; fi
+version=$(sed -n "s/.*name=\"$version_key\"[[:space:]]*value=\"\([^\"]*\)\".*/\1/p" "$versions")
+[ "$version" = 2.0.7 ] || exit 1
 BASE=/usr/local/lib/TBox-antenna
 . "$BASE/common.sh"
 exec >/tmp/voyah-tbox-kit.log 2>&1

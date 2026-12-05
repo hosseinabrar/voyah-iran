@@ -46,7 +46,9 @@ def prepare():
  if not target:raise ValueError('OEM SMS service missing')
  source=read(target)
  version_path=next((p for p in ['/mnt/hirain_app/usr/etc/software_versions.xml','/mnt/hirain_app/etc/software_versions.xml'] if os.path.isfile(p)),None)
- versions=[x.get('value') for x in ET.parse(version_path).getroot().findall('Item') if x.get('name')=='TBOX_Software_Version']
+ items=ET.parse(version_path).getroot().findall('Item')
+ name='TBOX_Software_Version_orig' if any(x.get('name')=='TBOX_Software_Version_orig' for x in items) else 'TBOX_Software_Version'
+ versions=[x.get('value') for x in items if x.get('name')==name]
  if len(versions)!=1 or versions[0] not in ('2.0.7','2.2.2'):raise ValueError('I103')
  profile=json.loads(read('/data/vi-remote/bin/sms-prebuilt.json').decode())[versions[0]]
  if os.path.basename(target)!=profile['target']:raise ValueError('I132')

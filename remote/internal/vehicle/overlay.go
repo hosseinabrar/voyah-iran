@@ -2,7 +2,6 @@ package vehicle
 
 import (
 	"context"
-	"encoding/xml"
 	"fmt"
 	"os"
 	"os/exec"
@@ -11,6 +10,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"voyah/remote/internal/firmwareversion"
 )
 
 const overlayBase = Base + "/sms-runtime"
@@ -129,25 +129,11 @@ func deviceVersion() (string, error) {
 	if e != nil {
 		return "", e
 	}
-	var root struct {
-		Items []struct {
-			Name  string `xml:"name,attr"`
-			Value string `xml:"value,attr"`
-		} `xml:"Item"`
-	}
-	if xml.Unmarshal(b, &root) != nil {
+	v, e := firmwareversion.Version(b)
+	if e != nil {
 		return "", fail("I103")
 	}
-	var versions []string
-	for _, item := range root.Items {
-		if item.Name == "TBOX_Software_Version" {
-			versions = append(versions, item.Value)
-		}
-	}
-	if len(versions) != 1 || (versions[0] != "2.0.7" && versions[0] != "2.2.2") {
-		return "", fail("I103")
-	}
-	return versions[0], nil
+	return v, nil
 }
 func prepareSMS() error {
 	if e := os.MkdirAll(overlayBase, 0700); e != nil {

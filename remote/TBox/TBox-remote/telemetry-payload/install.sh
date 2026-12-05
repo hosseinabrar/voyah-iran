@@ -22,7 +22,7 @@ command -v systemctl >/dev/null
 [ -r /mnt/hirain_app/etc/vns/dbc/can-in.xml ] || { echo 'ERROR: OEM CAN schema missing'; exit 1; }
 versions=/mnt/hirain_app/usr/etc/software_versions.xml
 [ -f "$versions" ] || versions=/mnt/hirain_app/etc/software_versions.xml
-version=$(sed -n 's/.*name="TBOX_Software_Version"[[:space:]]*value="\([^"]*\)".*/\1/p' "$versions")
+version=$(./r7 r10 "$versions")
 case "$version" in
   2.0.7|2.2.2) ;;
   *) echo 'ERROR: I103'; exit 1 ;;
@@ -152,6 +152,7 @@ BOOT
  cp "$BASE"/units/*.service /run/systemd/system/
  systemctl daemon-reload
 fi
+"$BASE/bin/r5" r09
 vi_checkpoint I130 75
 systemctl restart vi-remote-sms.service || { echo 'ERROR: I131'; exit 1; }
 systemctl restart vi-remote-agent.service vi-remote-collector.service

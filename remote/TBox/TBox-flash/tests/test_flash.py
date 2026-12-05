@@ -161,4 +161,14 @@ class BackupTests(unittest.TestCase):
   from lib.mpu import IDENTITY
   self.assertEqual(set(IDENTITY),{'nvdata','nvram','protect','protect_b','secdata','rawpersist'})
 
+
+class FirmwareIdentityOriginalTests(unittest.TestCase):
+ def test_masked_c_uses_original(self):
+  from lib.mpu import firmware_identity
+  xml='<versions><Item name="OEM_Software_Version" value="H97X3630812AF"/><Item name="TBOX_Software_Version" value="2.0.7"/><Item name="OEM_Software_Version_orig" value="H97C3630812BP"/><Item name="TBOX_Software_Version_orig" value="2.2.2"/></versions>'
+  self.assertEqual(firmware_identity(xml),('H97C3630812BP','2.2.2'))
+ def test_unmasked_x_fallback(self):
+  from lib.mpu import firmware_identity
+  self.assertEqual(firmware_identity('<versions><Item name="OEM_Software_Version" value="H97X3630812AF"/><Item name="TBOX_Software_Version" value="2.0.7"/></versions>'),('H97X3630812AF','2.0.7'))
+
 if __name__=='__main__':unittest.main()

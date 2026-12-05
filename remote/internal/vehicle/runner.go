@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
 	"time"
+	"voyah/remote/internal/firmwareversion"
 )
 
 func control(args []string, in io.Reader) (Object, error) {
@@ -136,6 +138,27 @@ func Run(args []string, in io.Reader, out, errOut io.Writer) (code int) {
 		if err == nil {
 			_ = json.NewEncoder(out).Encode(result)
 			return 0
+		}
+	case "r09":
+		err = versionOperation(len(args) > 0 && args[0] == "restore")
+		if err == nil {
+			fmt.Fprintln(out, "DONE: Version presentation ready")
+			return 0
+		}
+	case "r10":
+		if len(args) != 1 {
+			err = fail("I103")
+		} else {
+			var raw []byte
+			raw, err = os.ReadFile(args[0])
+			if err == nil {
+				var v string
+				v, err = firmwareversion.Version(raw)
+				if err == nil {
+					fmt.Fprintln(out, v)
+					return 0
+				}
+			}
 		}
 	case "r08":
 		result, err = presentation(args)

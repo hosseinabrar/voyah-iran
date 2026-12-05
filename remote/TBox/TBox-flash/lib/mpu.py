@@ -6,6 +6,15 @@ D='/mnt/ota/vi-c-flash'
 # Preserve opaque OEM identity/calibration stores; exclude firmware and user data.
 IDENTITY=('nvdata','protect','nvram','protect_b','secdata','rawpersist')
 
+def firmware_identity(raw):
+    root=ET.fromstring(raw);result=[]
+    for key in ('OEM_Software_Version','TBOX_Software_Version'):
+        name=key+'_orig' if any(x.get('name')==key+'_orig' for x in root.findall('Item')) else key
+        values=[x.get('value') for x in root.findall('Item') if x.get('name')==name]
+        require(len(values)==1 and bool(values[0]),'Invalid original firmware identity')
+        result.append(values[0])
+    return tuple(result)
+
 def key_from_xml(paths):
     found=[]
     for path in set(paths):
@@ -44,7 +53,8 @@ def flash(log,manifest,folder):
     a=Adb(log);a.choose();require(a.shell('id -u',log=False)=='0','Root required')
     require(a.shell('uname -m',log=False)=='aarch64','Not an audited TBox')
     versions=a.shell('cat /mnt/hirain_app/usr/etc/software_versions.xml 2>/dev/null || cat /mnt/hirain_app/etc/software_versions.xml',log=False)
-    require(('H97X' in versions and '2.0.7' in versions) or ('H97C' in versions and '2.2.2' in versions),'Only audited X 2.0.7 / C 2.2.2 supported')
+    oem,software=firmware_identity(versions)
+    require((oem.startswith('H97X') and software=='2.0.7') or (oem.startswith('H97C') and software=='2.2.2'),'Only audited X 2.0.7 / C 2.2.2 supported')
     (log.path/'version-before.txt').write_text(versions)
     raw=a.shell('cat /proc/mtd',log=False);layout=parse_mtd(raw)
     active=int(a.shell('cat /sys/class/ubi/ubi0/mtd_num',log=False));target,plan=target_plan(layout,active,manifest['mpu'])
@@ -162,7 +172,7 @@ def flash(log,manifest,folder):
         require(a.shell('cat '+D+'/device-nonce',log=False)==nonce,'Different device after reconnect; no key write')
         require(int(a.shell('cat /sys/class/ubi/ubi0/mtd_num',log=False))==(37 if target else 33),'Wrong bank booted')
         version=a.shell('cat /mnt/hirain_app/usr/etc/software_versions.xml',log=False)
-        require('H97C3630812BP' in version and '2.2.2' in version,'Official C identity not confirmed')
+        require(firmware_identity(version)==('H97C3630812BP','2.2.2'),'Official C identity not confirmed')
         (log.path/'version-after.txt').write_text(version)
         require(a.shell('sha256sum /dev/mtd'+str(layout['protect']['index']),log=False).split()[0]==fingerprint,'Device identity mismatch after reboot; no key write')
         log.phase('verify-or-restore-bcm')

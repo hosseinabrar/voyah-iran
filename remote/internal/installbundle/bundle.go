@@ -9,7 +9,6 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
-	"encoding/xml"
 	"errors"
 	"io"
 	"os"
@@ -17,6 +16,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"voyah/remote/internal/firmwareversion"
 )
 
 var ErrPackage = errors.New("I102")
@@ -40,28 +40,11 @@ type Manifest struct {
 // Version intentionally selects by reported version, not source binary hashes.
 // No substring match: 2.2.2VTR1.9 is not the official 2.2.2 installation profile.
 func Version(raw []byte) (string, error) {
-	var doc struct {
-		Items []struct {
-			Name  string `xml:"name,attr"`
-			Value string `xml:"value,attr"`
-		} `xml:"Item"`
-	}
-	if xml.Unmarshal(raw, &doc) != nil {
+	v, e := firmwareversion.Version(raw)
+	if e != nil {
 		return "", ErrVersion
 	}
-	found := ""
-	for _, item := range doc.Items {
-		if item.Name == "TBOX_Software_Version" {
-			if found != "" {
-				return "", ErrVersion
-			}
-			found = item.Value
-		}
-	}
-	if found != "2.0.7" && found != "2.2.2" {
-		return "", ErrVersion
-	}
-	return found, nil
+	return v, nil
 }
 
 func Verify(root string, raw, signature []byte, public ed25519.PublicKey) (*Manifest, error) {

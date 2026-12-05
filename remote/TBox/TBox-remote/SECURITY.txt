@@ -2216,3 +2216,9 @@ includes an exact-name hosts overlay and reserved blackhole sinks, reapplied at
 agent startup and removed on uninstall. This is DNS-name coverage, NOT a proven
 complete egress firewall. Existing/cached/direct-IP sessions require live audit.
 No PKI validation or DTC masking. No live installation or new release build yet.
+
+2026-12-05 — Preserve real firmware identity under *_orig; present X identity.
+Source/readback and lifecycle details: docs/tbox-headunit-version-source-20261205.fa.txt.
+Firmware readers prefer originals with strict validation. Display identity is
+not a security boundary or proof of flashed firmware. OEM PartNumber presents H97X3630810AF; PartNumber_orig retains the actual value. Shared identity readers prefer _orig. F187/F189/F195 readback on the vehicle remains required; cache writes alone do not prove MCU diagnostic responses.
+Release 1.0.19/code20 built and signed on 2026-12-05. USB ZIP (macOS arm64/amd64, Windows amd64) and dist/headunit-payload.zip regenerated. Headunit archive manifest/version and all payload checksums verified; next Android build consumes this ZIP automatically. Go firmwareversion/installbundle/vehicle/agent, 24 shared flash tests and shell guard matrix passed. No APK build, device install or live diagnostic readback in this release step.
