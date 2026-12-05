@@ -530,8 +530,9 @@ func main() {
 	go s.security.runLocation(ctx)
 	inbox, err := sms.Load(filepath.Join(filepath.Dir(*state), "messages.json"))
 	if err != nil {
-		// Preserve the damaged file and keep vehicle/battery telemetry available.
-		log.Print("SMS storage unavailable: ", err)
+		// Preserve the inbox and blocklist; systemd retries transient storage errors.
+		// Do not run indefinitely with wake reception permanently disabled.
+		log.Fatal("SMS storage unavailable; restart required")
 	} else {
 		s.messages = inbox
 		inbox.Intercept = s.receiveWakeSMS
@@ -539,6 +540,7 @@ func main() {
 		s.smsSend = smsBus.Send
 		go smsBus.Run(ctx)
 	}
+	go s.runWatchdog(ctx)
 	go s.runStreams(ctx)
 	mux := http.NewServeMux()
 	mux.HandleFunc("/local", s.authenticatedLocal)

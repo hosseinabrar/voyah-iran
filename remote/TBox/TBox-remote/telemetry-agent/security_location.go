@@ -146,10 +146,23 @@ func (s *securityService) locationSession(ctx context.Context) error {
 		return e
 	}
 	raw.SetDeadline(time.Time{})
+	owner, err := oem.Owner(ctx, c, locationBus, locationPath)
+	if err != nil {
+		return err
+	}
+	address := oem.Address()
+	health := time.NewTicker(20 * time.Second)
+	defer health.Stop()
+
 	for {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
+		case <-health.C:
+			current, err := oem.Owner(ctx, c, locationBus, locationPath)
+			if err != nil || current != owner || oem.Address() != address {
+				return errors.New("location service changed or unavailable")
+			}
 		case <-c.Context().Done():
 			return fmt.Errorf("location disconnected")
 		case sig, ok := <-signals:
@@ -195,7 +208,9 @@ func (s *securityService) runLocation(ctx context.Context) {
 func (s *securityService) pollLocation(ctx context.Context) {
 	for {
 		call, cancel := context.WithTimeout(ctx, 3*time.Second)
-		b, err := exec.CommandContext(call, "sh", "/data/vi-remote/bin/r5", "r05").Output()
+		cmd := exec.CommandContext(call, "sh", "/data/vi-remote/bin/r5", "r05")
+		cmd.WaitDelay = time.Second
+		b, err := cmd.Output()
 		cancel()
 		var p vehicleLocation
 		now := time.Now().UnixMilli()

@@ -4,8 +4,11 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"log"
 	"os/exec"
+	"sync/atomic"
 	"time"
+	"voyah/remote/internal/oem"
 )
 
 // OEM SDK raw PDU bypasses the VT modem's lossy UCS-2 text decoder. The
@@ -22,9 +25,15 @@ func (b *Bus) runPDU(ctx context.Context) {
 	}
 }
 func (b *Bus) pduSession(ctx context.Context) {
+	b.pduSessionCommand(ctx, func(ctx context.Context) *exec.Cmd {
+		return exec.CommandContext(ctx, "sh", "/data/vi-remote/bin/r5", "r04")
+	}, 30*time.Second, 5*time.Second)
+}
+func (b *Bus) pduSessionCommand(ctx context.Context, command func(context.Context) *exec.Cmd, lease, interval time.Duration) {
 	child, cancel := context.WithCancel(ctx)
 	defer cancel()
-	cmd := exec.CommandContext(child, "sh", "/data/vi-remote/bin/r5", "r04")
+	cmd := command(child)
+	cmd.WaitDelay = time.Second
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return
@@ -32,11 +41,50 @@ func (b *Bus) pduSession(ctx context.Context) {
 	if cmd.Start() != nil {
 		return
 	}
-	defer func() { cancel(); cmd.Wait(); b.mu.Lock(); b.pduReady = false; b.mu.Unlock() }()
+	defer func() {
+		b.mu.Lock()
+		b.pduReady = false
+		b.mu.Unlock()
+		cancel()
+		stdout.Close()
+		cmd.Wait()
+	}()
+	var last atomic.Pointer[time.Time]
+	now := time.Now()
+	last.Store(&now)
+	address := oem.Address()
+	generation := oem.ModemGeneration()
+	monitorDone := make(chan struct{})
+	defer func() { cancel(); <-monitorDone }()
+	go func() {
+		defer close(monitorDone)
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-child.Done():
+				return
+			case <-ticker.C:
+				if time.Since(*last.Load()) > lease || oem.Address() != address || oem.ModemGeneration() != generation {
+					b.mu.Lock()
+					b.pduReady = false
+					b.mu.Unlock()
+					log.Print("SMS receiver lease expired; reconnecting")
+					cancel()
+					stdout.Close()
+					return
+				}
+			}
+		}
+	}()
 	scanner := bufio.NewScanner(stdout)
 	scanner.Buffer(make([]byte, 4096), 65536)
 	for scanner.Scan() {
+		if child.Err() != nil {
+			break
+		}
 		var event struct {
+			Alive  bool   `json:"alive"`
 			Ready  bool   `json:"ready"`
 			Sender string `json:"sender"`
 			Body   string `json:"body"`
@@ -45,7 +93,9 @@ func (b *Bus) pduSession(ctx context.Context) {
 		if json.Unmarshal(scanner.Bytes(), &event) != nil {
 			continue
 		}
-		if event.Ready {
+		if event.Ready || event.Alive {
+			now := time.Now()
+			last.Store(&now)
 			b.mu.Lock()
 			b.pduReady = true
 			b.mu.Unlock()

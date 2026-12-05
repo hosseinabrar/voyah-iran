@@ -85,6 +85,7 @@ fi
 touch "$BASE/sms-enabled"
 cat > "vi-remote-sms.service.new" <<'UNIT'
 [Unit]
+StartLimitIntervalSec=0
 Description=VI Remote OEM SMS initialization
 After=network.target hirain-boot.service TBox-antenna.service TBox-remote.service
 Before=vi-remote-agent.service
@@ -93,6 +94,9 @@ Type=oneshot
 ExecStart=/data/vi-remote/bin/run-service sms
 RemainAfterExit=yes
 TimeoutStartSec=300
+TimeoutStopSec=15
+Restart=on-failure
+RestartSec=10
 UMask=0077
 LimitCORE=0
 NoNewPrivileges=yes
@@ -101,14 +105,20 @@ WantedBy=multi-user.target
 UNIT
 cat > "vi-remote-agent.service.new" <<'UNIT'
 [Unit]
+StartLimitIntervalSec=0
 Description=VI Remote encrypted telemetry
 After=network.target vi-remote-sms.service
 Wants=vi-remote-sms.service
 [Service]
 ExecStartPre=/bin/sh /data/vi-remote/bin/native-check.sh
+WatchdogSec=120
+NotifyAccess=main
 ExecStart=/data/vi-remote/bin/run-service agent
 Restart=always
 RestartSec=5
+TimeoutStartSec=120
+TimeoutStopSec=15
+KillMode=control-group
 UMask=0077
 LimitCORE=0
 NoNewPrivileges=yes
@@ -117,12 +127,16 @@ WantedBy=multi-user.target
 UNIT
 cat > "vi-remote-collector.service.new" <<'UNIT'
 [Unit]
+StartLimitIntervalSec=0
 Description=VI Remote OEM telemetry collector
 After=network.target
 [Service]
 ExecStart=/data/vi-remote/bin/run-service collector
 Restart=always
 RestartSec=5
+TimeoutStartSec=120
+TimeoutStopSec=15
+KillMode=control-group
 UMask=0077
 LimitCORE=0
 NoNewPrivileges=yes

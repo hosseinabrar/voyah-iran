@@ -305,5 +305,10 @@ func receiveSMS(out, errOut io.Writer) error {
 		return fail("native_unavailable")
 	}
 	emit(Object{"ready": true})
-	select {}
+	ticker := time.NewTicker(5 * time.Second)
+	defer ticker.Stop()
+	for {
+		<-ticker.C
+		emit(Object{"alive": true})
+	}
 }

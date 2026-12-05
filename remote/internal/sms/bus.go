@@ -185,6 +185,14 @@ func (b *Bus) session(ctx context.Context) error {
 		return e
 	}
 	raw.SetDeadline(time.Time{})
+	owner, err := oem.Owner(ctx, c, destination, object)
+	if err != nil {
+		return err
+	}
+	address := oem.Address()
+	health := time.NewTicker(20 * time.Second)
+	defer health.Stop()
+
 	b.mu.Lock()
 	b.conn = c
 	b.mu.Unlock()
@@ -193,6 +201,11 @@ func (b *Bus) session(ctx context.Context) error {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
+		case <-health.C:
+			current, err := oem.Owner(ctx, c, destination, object)
+			if err != nil || current != owner || oem.Address() != address {
+				return errors.New("SMS service changed or unavailable")
+			}
 		case <-c.Context().Done():
 			return ErrUnavailable
 		case sig, ok := <-signals:
