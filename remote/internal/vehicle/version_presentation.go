@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"syscall"
+	"time"
 	"voyah/remote/internal/firmwareversion"
 )
 
@@ -143,6 +144,12 @@ func syncPresentedVersion(present bool) error {
 		return fail("profile_unavailable")
 	}
 	lib := openLibrary(path)
+	// The factory process normally initializes this singleton before proxies.
+	// Standalone installation helpers must establish the session bus themselves.
+	bus := lib.call("_ZN6hirain9SingletonI12GdbusRunableE11getInstanceEv")
+	if bus == 0 || lib.call("_ZN12GdbusRunable9initGdbusEv", bus) != 1 || lib.call("_ZN12GdbusRunable18getGDBusConnectionEv", bus) == 0 {
+		return fail("I320")
+	}
 	obj := lib.call("_ZN6hirain9SingletonI" + kind + "E11getInstanceEv")
 	if obj == 0 {
 		return fail("native_unavailable")
@@ -157,15 +164,24 @@ func syncPresentedVersion(present bool) error {
 	for _, pair := range [][2]string{{firmwareversion.OEM + "_orig", realOEM}, {firmwareversion.TBox + "_orig", realVersion}, {firmwareversion.Part + "_orig", realPart}, {firmwareversion.Part, displayPart}, {firmwareversion.OEM, displayOEM}, {firmwareversion.TBox, displayVersion}} {
 		key, value := a.text(pair[0]), a.text(pair[1])
 		if int32(lib.call("_ZN"+kind+"17setSystemVariableERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEES7_", obj, key, value)) != 1 {
-			return fmt.Errorf("OEM version cache update failed")
+			return fail("I321")
 		}
+		// Factory writes are acknowledged before their shared-memory cache updates.
 		result := a.text("")
-		if int32(lib.call("_ZN"+kind+"17getSystemVariableERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEERS5_", obj, key, result)) != 1 {
-			return fmt.Errorf("OEM version cache read failed")
-		}
-		size := u64(result + 8)
-		if size > 128 || string(nativeBytes(u64(result), int(size))) != pair[1] {
-			return fmt.Errorf("OEM version cache verification failed")
+		deadline := time.Now().Add(2 * time.Second)
+		for {
+			read := int32(lib.call("_ZN"+kind+"17getSystemVariableERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEERS5_", obj, key, result))
+			size := u64(result + 8)
+			if read == 1 && size <= 128 && string(nativeBytes(u64(result), int(size))) == pair[1] {
+				break
+			}
+			if time.Now().After(deadline) {
+				if read != 1 {
+					return fail("I322")
+				}
+				return fail("I323")
+			}
+			time.Sleep(25 * time.Millisecond)
 		}
 	}
 	return nil
