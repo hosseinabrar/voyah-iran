@@ -22,7 +22,9 @@ command -v systemctl >/dev/null
 [ -r /mnt/hirain_app/etc/vns/dbc/can-in.xml ] || { echo 'ERROR: OEM CAN schema missing'; exit 1; }
 versions=/mnt/hirain_app/usr/etc/software_versions.xml
 [ -f "$versions" ] || versions=/mnt/hirain_app/etc/software_versions.xml
-version=$(./r7 r10 "$versions")
+# vi-setup has authenticated the payload. Transfers need not preserve Unix modes.
+chmod 700 ./r7 || { echo 'ERROR: I104'; exit 1; }
+version=$(./r7 r10 "$versions") || { echo 'ERROR: I103'; exit 1; }
 case "$version" in
   2.0.7|2.2.2) ;;
   *) echo 'ERROR: I103'; exit 1 ;;
