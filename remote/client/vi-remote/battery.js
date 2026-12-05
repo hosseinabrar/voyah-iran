@@ -38,7 +38,12 @@ export function chargingPresentation(v,now=Date.now()){
  const charging=v.chargeConnected===true&&v.charging===true;
  const complete=v.chargeConnected===true&&!charging&&v.chargeComplete===true;
  const waiting=v.chargeConnected===true&&!charging&&!complete&&(v.chargeWaiting===true||v.chargeScheduled===true);
- const duration=(minutes,suffix)=>{const m=Math.max(0,Math.ceil(minutes));return `${Math.floor(m/60)} ساعت و ${m%60} دقیقه ${suffix}`};
+ const duration=(minutes,suffix)=>{
+  if(minutes<1)return `کمتر از ۱ دقیقه ${suffix}`;
+  const m=Math.ceil(minutes),hours=Math.floor(m/60),remaining=m%60;
+  const parts=[];if(hours)parts.push(`${hours} ساعت`);if(remaining)parts.push(`${remaining} دقیقه`);
+  return `${parts.join(' و ')} ${suffix}`;
+ };
  let eta='';
  if(charging&&Number.isFinite(v.chargeRemainingMinutes))eta=duration(v.chargeRemainingMinutes,'تا تکمیل');
  if(waiting){

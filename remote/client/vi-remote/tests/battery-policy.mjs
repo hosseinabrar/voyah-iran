@@ -22,7 +22,7 @@ assert.equal(batteryArtworkState(undefined,false).known,false);
 console.log('PASS battery PNG cell thresholds and charging priority');
 
 assert.equal(chargingPresentation({chargeConnected:false,chargeScheduled:true}).label,'شارژر وصل نیست');
-assert.equal(chargingPresentation({chargeConnected:true,chargeScheduled:true,chargeNextStartAt:180000},60000).eta,'0 ساعت و 2 دقیقه تا شروع شارژ');
+assert.equal(chargingPresentation({chargeConnected:true,chargeScheduled:true,chargeNextStartAt:180000},60000).eta,'2 دقیقه تا شروع شارژ');
 assert.equal(chargingPresentation({chargeConnected:true,charging:true}).charging,true);
 assert.equal(chargingPresentation({chargeConnected:true,chargeComplete:true}).charging,false);
 assert.equal(chargingPresentation({chargeConnected:true,chargeComplete:true}).color,'green');
@@ -67,3 +67,8 @@ for(const k of Object.keys(powerValues))assert.equal(batteryChargePower({...powe
 assert.equal(batteryChargePower({...powerSnapshot,values:{...powerValues,batteryCurrent:12.6}},now),0);
 assert.equal(batteryChargePower({...powerSnapshot,values:{...powerValues,batteryCurrent:0}},now),0);
 console.log('PASS pack charge power, tester sample, stale/missing data and regeneration gates');
+
+for(const [minutes,expected] of [[0,'کمتر از ۱ دقیقه'],[0.5,'کمتر از ۱ دقیقه'],[1,'1 دقیقه'],[57,'57 دقیقه'],[60,'1 ساعت'],[61,'1 ساعت و 1 دقیقه'],[120,'2 ساعت']]){
+ assert.equal(chargingPresentation({chargeConnected:true,charging:true,chargeRemainingMinutes:minutes}).eta,expected+' تا تکمیل');
+}
+assert.equal(chargingPresentation({chargeConnected:true,chargeScheduled:true,chargeNextStartAt:90000},60000).eta,'کمتر از ۱ دقیقه تا شروع شارژ');
