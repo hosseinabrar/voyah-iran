@@ -1,0 +1,8 @@
+درخواست تکمیلی مالک: توقف گزارش اختصاصی B244342 (نه رفع PKI).
+تحلیل AArch64 در diagservice مرجع:
+FaultManager::initDtcItems در0x24530 مقدار getEnable را می‌خواند؛ در0x2453c با مقدار صفر از createFaultItem عبور می‌کند.
+PKIFaultItem::faultCheck در0x25160 وضعیت‌های PKI را می‌خواند و در0x252fc مسیر گزارش Platform را به پایان می‌رساند. مهار enable فقط مانع ساخت checker مربوطه می‌شود؛ سایر DTCها فعال می‌مانند.
+دو شکل XML مشاهده شد: B244342 و A44342 با index26/name یکسان. فایل دوم از آرشیو خواندن زندهٔ قدیمی است؛ برچسب نسخهٔ دستگاه فعلی از آن استنتاج نمی‌شود.
+ابزار diagnostics/certificate-dtc/prepare.py آفلاین فقط enable=true همان entry را false می‌کند؛ فایل اصلی و manifest هش حفظ می‌شود. هیچ تغییر runtime یا binary patch ندارد.
+دو خروجی در ../work/tbox-certificate-dtc-20261205/{text-code,raw-code} آماده شد. آزمون تغییر دقیق یک attribute، حفظ دیگر خطاها و رد ورودی مبهم پاس شد.
+نصب خودکار/بسته‌بندی محصول عمداً انجام نشده: config و ترتیب شروع diagservice دستگاه متصل هنوز تأیید نشده؛ ADB آفلاین است. برای نصب باید variant و مسیر واقعی فایل/واحد سرویس تعیین شود و یک .old نگه داشته شود؛ قبل از startup سرویس overlay برقرار باشد یا restart کنترل‌شدهٔ همان سرویس صورت گیرد. توقف گزارش جدید الزاماً DTC تاریخی MCU را پاک نمی‌کند. هیچ ClearAllDTC یا فیلتر عمومی CAN اجرا نشد.
