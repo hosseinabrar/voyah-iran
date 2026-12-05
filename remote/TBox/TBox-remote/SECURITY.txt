@@ -2209,3 +2209,10 @@ Full per-command audit: docs/tbox-command-condition-audit-20261205.fa.txt.
 2026-12-05 — Command-condition UX / release 1.0.18 (19)
 Owner lowered the custom climate/seat SOC floor from 20 to 15 percent on X and C. Below 15 is rejected; exactly 15 is accepted. OEM conditions and trunk-opening P guard remain. PWA explains known blocked conditions in a shared one-button dialog; unexpected execution/transport failures retain the top notification. Server rejection reason propagates through optimistic rollback.
 Validation: Go vehicle/agent tests, 28 native climate tests, command-state tests and actual-browser blocked-click/no-send, 14.9/15 boundary, server reason/rollback passed. Signed USB package and protected headunit payload prepared; no vehicle actuation test in this change.
+
+2026-12-05 — OEM domain isolation requested by owner.
+See docs/tbox-factory-cloud-policy-20261205.fa.txt. Shared installer/source now
+includes an exact-name hosts overlay and reserved blackhole sinks, reapplied at
+agent startup and removed on uninstall. This is DNS-name coverage, NOT a proven
+complete egress firewall. Existing/cached/direct-IP sessions require live audit.
+No PKI validation or DTC masking. No live installation or new release build yet.

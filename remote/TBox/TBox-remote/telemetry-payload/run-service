@@ -4,6 +4,7 @@ export PYTHONDONTWRITEBYTECODE=1
 . /data/vi-remote/bin/oem-env.sh
 case "$1" in
  agent)
+  /bin/sh /data/vi-remote/bin/factory-network.sh apply >/data/vi-remote/factory-network.log 2>&1 || echo "OEM domain policy failed; inspect factory-network.log" >&2
   /data/vi-remote/bin/r5 r08 restore >/data/vi-remote/ivi-init.log 2>&1 || echo "Presentation restore failed" >&2
   exec /data/vi-remote/bin/r1 -listen 172.16.104.20:18782 -headunit 172.16.104.40;;
  collector)

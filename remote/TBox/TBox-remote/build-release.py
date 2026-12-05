@@ -14,7 +14,7 @@ BOX = Path(__file__).resolve().parent
 REMOTE = BOX.parents[1]
 PAYLOAD = """SECURITY-NOTICE.txt bootstrap.sh install.sh install-files.sh install-status.sh install-guard.sh
 native-check.sh native-libs-source.json native-libs.tar.gz oem-env.sh python-runtime
-run-service uninstall.sh ivi-2.0.7.bin ivi-2.2.2.bin ivi-prebuilt.json sms-2.0.7.bin sms-2.2.2.bin sms-prebuilt.json
+run-service factory-network.sh factory-domains.txt uninstall.sh ivi-2.0.7.bin ivi-2.2.2.bin ivi-prebuilt.json sms-2.0.7.bin sms-2.2.2.bin sms-prebuilt.json
 radio-prebuilt.tar.gz vi-setup vi-remote-agent vi-remote-collector
 vns-battery vns-control r7""".split()
 ALIASES = {'vi-remote-agent': 'r1', 'vi-remote-collector': 'r2', 'vns-control': 'r3', 'vns-battery': 'r4', 'python-runtime': 'r5'}

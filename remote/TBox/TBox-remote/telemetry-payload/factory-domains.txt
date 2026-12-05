@@ -1,0 +1,11 @@
+dcvppki.dfmc.com.cn
+dcvptboxzh.dfmc.com.cn
+iotdev.dfmc.com.cn
+ngtplog.dcvp.dfmc.com.cn
+ota-v-ssl-dev.dfmc.com.cn
+ota-v-ssl-test.dfmc.com.cn
+pkigw.dcvp.dfmc.com.cn
+vdcvpapikpi.dfmc.com.cn
+voyah-ota-v-ssl-stg.dfmc.com.cn
+voyah-ota-v-ssl.dfmc.com.cn
+voyahevgw.dcvp.dfmc.com.cn

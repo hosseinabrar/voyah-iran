@@ -50,7 +50,7 @@ fi
 mkdir -p "$BASE/bin" "$BASE/units"
 chmod 700 "$BASE"
 # Native payload is verified by the signed installation manifest.
-for f in r1 r2 r4 r3 r7 native-check.sh uninstall.sh oem-env.sh r5 run-service install-status.sh; do
+for f in r1 r2 r4 r3 r7 native-check.sh uninstall.sh oem-env.sh r5 run-service install-status.sh factory-network.sh factory-domains.txt; do
  vi_replace "$f" "$BASE/bin/$f" 755
 done
 # Retire only known files from the pre-native layout. Unknown entries must
