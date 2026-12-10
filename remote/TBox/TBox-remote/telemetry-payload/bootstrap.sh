@@ -11,6 +11,7 @@ if [ -f "$HOME_BASE/storage" ]; then
   mount -o remount,bind,rw,exec /data/vi-remote
  fi
 fi
+/bin/sh /data/vi-remote/bin/no-network-reboot.sh apply || echo 'ERROR: I134 no-network reboot policy not applied' >&2
 for unit in /data/vi-remote/units/*.service; do cp "$unit" /run/systemd/system/; done
 systemctl daemon-reload
 systemctl start --no-block vi-remote-agent.service vi-remote-collector.service

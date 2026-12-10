@@ -11,4 +11,5 @@ if [ "$stop_status" != 0 ]; then
 fi
 /data/vi-remote/bin/r5 r09 restore
 /bin/sh /data/vi-remote/bin/factory-network.sh restore
+/bin/sh /data/vi-remote/bin/no-network-reboot.sh restore
 echo 'DONE: Remote disabled; SMS overlay removed; user data retained'

@@ -52,7 +52,7 @@ fi
 mkdir -p "$BASE/bin" "$BASE/units"
 chmod 700 "$BASE"
 # Native payload is verified by the signed installation manifest.
-for f in r1 r2 r4 r3 r7 native-check.sh uninstall.sh oem-env.sh r5 run-service install-status.sh factory-network.sh factory-domains.txt; do
+for f in r1 r2 r4 r3 r7 native-check.sh uninstall.sh oem-env.sh r5 run-service install-status.sh factory-network.sh factory-domains.txt no-network-reboot.sh no-network-reboot.xml; do
  vi_replace "$f" "$BASE/bin/$f" 755
 done
 # Retire only known files from the pre-native layout. Unknown entries must
@@ -90,8 +90,11 @@ Description=VI Remote OEM SMS initialization
 After=network.target hirain-boot.service TBox-antenna.service TBox-remote.service
 Before=vi-remote-agent.service
 [Service]
-Type=oneshot
-ExecStart=/data/vi-remote/bin/run-service sms
+# systemd 239 rejects Restart=on-failure for Type=oneshot.
+# ExecStartPre keeps dependent services waiting for successful initialization.
+Type=simple
+ExecStartPre=/data/vi-remote/bin/run-service sms
+ExecStart=/bin/true
 RemainAfterExit=yes
 TimeoutStartSec=300
 TimeoutStopSec=15
@@ -192,5 +195,7 @@ mv "$BASE/install-release.new" "$BASE/install-release"
 vi_checkpoint I140 85
 "$BASE/bin/r5" "r06" "$PWD" "$version"
 VI_INSTALL_FINISH=1 /bin/sh "$BASE/bin/install-status.sh"
+/bin/sh ./install-guard.sh stop || { echo 'ERROR: I107'; exit 1; }
+/bin/sh "$BASE/bin/no-network-reboot.sh" apply || { echo 'ERROR: I134'; exit 1; }
 vi_checkpoint I199 100
 echo 'SUCCESS: Installation complete; enable Remote Access on the subscription, then open Voyah Iran'

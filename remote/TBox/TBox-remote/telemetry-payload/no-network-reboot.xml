@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<config>
+ <key name="last_reboot_mday">0</key>
+ <key name="enable_no_net_reboot">0</key>
+</config>
