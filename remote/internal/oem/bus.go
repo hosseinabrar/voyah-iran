@@ -10,6 +10,20 @@ import (
 func validAddress(v string) bool {
 	return strings.HasPrefix(v, "unix:abstract=") || strings.HasPrefix(v, "unix:path=")
 }
+
+// Factory process environments can retain a GUID that no longer matches the
+// listening bus. sd-bus then rejects the connection before making the call.
+// Resolve the local factory socket without pinning that stale bus identity.
+func currentAddress(v string) string {
+	parts := strings.Split(v, ",")
+	out := parts[:0]
+	for _, part := range parts {
+		if !strings.HasPrefix(part, "guid=") {
+			out = append(out, part)
+		}
+	}
+	return strings.Join(out, ",")
+}
 func discover(root string) string {
 	entries, _ := os.ReadDir(root)
 	for _, entry := range entries {
@@ -27,7 +41,7 @@ func discover(root string) string {
 		env, _ := os.ReadFile(filepath.Join(dir, "environ"))
 		for _, value := range strings.Split(string(env), "\x00") {
 			if v, ok := strings.CutPrefix(value, "DBUS_SESSION_BUS_ADDRESS="); ok && validAddress(v) {
-				return v
+				return currentAddress(v)
 			}
 		}
 	}
@@ -35,10 +49,10 @@ func discover(root string) string {
 }
 func Address() string {
 	if v := discover("/proc"); v != "" {
-		return v
+		return currentAddress(v)
 	}
 	if v := os.Getenv("VI_OEM_BUS_ADDRESS"); validAddress(v) {
-		return v
+		return currentAddress(v)
 	}
 	return "unix:path=/tmp/.hirain-dbus"
 }

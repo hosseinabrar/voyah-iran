@@ -26,8 +26,21 @@ func TestDiscoverCurrentBusAfterRestart(t *testing.T) {
 			t.Fatalf("got %q", got)
 		}
 	}
+	os.WriteFile(filepath.Join(dir, "environ"), []byte("DBUS_SESSION_BUS_ADDRESS=unix:abstract=/tmp/current,guid=stale\x00"), 0600)
+	if got := discover(root); got != "unix:abstract=/tmp/current" {
+		t.Fatalf("factory GUID retained: %q", got)
+	}
 	os.WriteFile(filepath.Join(dir, "comm"), []byte("unrelated\n"), 0600)
 	if discover(root) != "" {
 		t.Fatal("trusted unrelated process")
+	}
+}
+
+func TestAddressDropsStaleFactoryGUID(t *testing.T) {
+	for _, address := range []string{"unix:abstract=/tmp/current", "unix:path=/tmp/current"} {
+		t.Setenv("VI_OEM_BUS_ADDRESS", address+",guid=stale")
+		if got := Address(); got != address {
+			t.Fatalf("got %q want %q", got, address)
+		}
 	}
 }
