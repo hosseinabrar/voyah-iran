@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"log"
 	"time"
 	t "voyah/remote/internal/telemetry"
 )
@@ -21,6 +22,21 @@ type ownerNotice struct {
 	approved          bool
 	lastBeat          time.Time
 	visible           time.Duration
+	failures          int
+	persistFailed     bool
+}
+
+func (s *service) saveNoticeHistory() {
+	n := &s.ownerNotice
+	h := t.NoticeHistory{Ready: n.ready, Pending: n.ready && !n.approved, Reminder: n.reminder, Closed: n.closed, Failures: n.failures}
+	if s.store.State.NoticeHistory == h && !n.persistFailed {
+		return
+	}
+	s.store.State.NoticeHistory = h
+	n.persistFailed = s.store.Save() != nil
+	if n.persistFailed {
+		log.Print("Owner notice history persistence failed")
+	}
 }
 
 func (s *service) noticeDevices() []t.Device {
@@ -41,15 +57,25 @@ func (s *service) updateNotice(now time.Time) {
 	sum := sha256.Sum256(b)
 	digest := hex.EncodeToString(sum[:])
 	n := &s.ownerNotice
+	defer s.saveNoticeHistory()
 	// Establish the initial roster without turning an agent restart into a
 	// presence check. A fresh READY observation below still starts a notice.
 	if n.challenge == "" {
 		n.challenge = t.Random()
 		n.session = t.Random()
 		n.digest = digest
-		n.approved = true
+		h := s.store.State.NoticeHistory
+		n.ready, n.approved = h.Ready, !h.Pending
+		n.reminder, n.closed, n.failures = h.Reminder, h.Closed, h.Failures
 	}
-	reset := n.digest != digest
+	rosterChanged := n.digest != digest
+	// Refresh an outstanding notice, but do not reopen a completed notice
+	// merely because a phone was edited/renewed during the same READY session.
+	reset := rosterChanged && (!n.approved || (n.reminder && !n.closed))
+	if rosterChanged && !reset {
+		n.digest = digest
+		n.challenge = t.Random()
+	}
 	newSession := false
 	freshPower := false
 	snap := s.snapshot()
@@ -67,18 +93,19 @@ func (s *service) updateNotice(now time.Time) {
 				n.readyAt = now
 			case "on", "sleep":
 				freshPower = true
+				if n.ready && !n.approved && len(roster) > 0 {
+					n.failures = min(3, n.failures+1)
+				}
 				n.ready = false
 				n.readyAt = now
 				n.lastBeat = time.Time{}
 			}
 		}
 	}
-	if !freshPower && n.ready && now.Sub(n.readyAt) >= 2*time.Second {
-		// A READY/off/on cycle could have occurred during an observation gap.
-		// Never carry a READY receipt silently across that gap.
-		reset = true
-		newSession = true
-		n.ready = false
+	if !freshPower {
+		// Missing telemetry is unknown, not an observed exit from READY.
+		// Pause visibility accounting without inventing another READY session.
+		n.lastBeat = time.Time{}
 	}
 	if newSession {
 		n.session = t.Random()
@@ -91,7 +118,7 @@ func (s *service) updateNotice(now time.Time) {
 			due = true
 		}
 	}
-	if n.ready && due && !n.reminder {
+	if newSession && due && !n.reminder {
 		n.reminder = true
 		reset = true
 	}
@@ -116,7 +143,7 @@ func (s *service) remoteAllowed(now time.Time) bool {
 		return true
 	} // Unit-test service instances only; main always enables it.
 	s.updateNotice(now)
-	return s.localChannel != nil && s.ownerNotice.approved
+	return s.localChannel != nil && !s.ownerNotice.persistFailed && s.ownerNotice.failures < 3
 }
 func (s *service) noticeState(now time.Time) map[string]any {
 	s.updateNotice(now)
@@ -143,6 +170,8 @@ func (s *service) noticeBeat(challenge, digest string, visible bool, now time.Ti
 	n.lastBeat = now
 	if n.visible >= 5*time.Second {
 		n.approved = true
+		n.failures = 0
+		s.saveNoticeHistory()
 	}
-	return n.approved
+	return n.approved && !n.persistFailed
 }

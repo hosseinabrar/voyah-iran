@@ -18,6 +18,12 @@ func TestRenewalThresholdAndLatch(tt *testing.T) {
 		tt.Fatal("seven whole days should not trigger")
 	}
 	s.store.State.Devices[0].ExpiresAt--
+	if s.noticeState(now)["reminder"] != false {
+		tt.Fatal("expiry created a mid-session reminder")
+	}
+	writePower(tt, s, now, "on")
+	s.noticeState(now)
+	writePower(tt, s, now, "ready")
 	state = s.noticeState(now)
 	if state["reminder"] != true {
 		tt.Fatal("under seven days should trigger")

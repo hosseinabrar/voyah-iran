@@ -40,7 +40,15 @@ type Presence struct {
 	Awake          bool   `json:"awake,omitempty"`
 	Suspended      bool   `json:"suspended,omitempty"`
 }
+type NoticeHistory struct {
+	Ready    bool `json:"ready,omitempty"`
+	Pending  bool `json:"pending,omitempty"`
+	Reminder bool `json:"reminder,omitempty"`
+	Closed   bool `json:"closed,omitempty"`
+	Failures int  `json:"failures,omitempty"`
+}
 type State struct {
+	NoticeHistory     NoticeHistory    `json:"noticeHistory,omitempty"`
 	VIN               string           `json:"vin,omitempty"`
 	SubscriptionToken string           `json:"subscriptionToken,omitempty"`
 	Presence          Presence         `json:"presence"`

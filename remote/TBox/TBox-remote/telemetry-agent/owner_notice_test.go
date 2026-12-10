@@ -12,7 +12,7 @@ import (
 func noticeFixture(tt *testing.T) (*service, time.Time) {
 	tt.Helper()
 	now := time.Now()
-	s := &service{ownerGuard: true, localChannel: &localChannel{}, snapshotPath: filepath.Join(tt.TempDir(), "snapshot.json"), store: &t.Store{State: t.State{RemoteAccess: true, Expires: now.Add(time.Hour).Unix(), Devices: []t.Device{{ExpiresAt: time.Now().Add(30 * 24 * time.Hour).Unix(), ID: "phone", Name: "Owner", Key: "secret", WakeNumbers: []string{"+989121234567"}}}}}}
+	s := &service{ownerGuard: true, localChannel: &localChannel{}, snapshotPath: filepath.Join(tt.TempDir(), "snapshot.json"), store: &t.Store{Path: filepath.Join(tt.TempDir(), "state.json"), State: t.State{RemoteAccess: true, Expires: now.Add(time.Hour).Unix(), Devices: []t.Device{{ExpiresAt: time.Now().Add(30 * 24 * time.Hour).Unix(), ID: "phone", Name: "Owner", Key: "secret", WakeNumbers: []string{"+989121234567"}}}}}}
 	writePower(tt, s, now, "ready")
 	return s, now
 }
@@ -25,7 +25,7 @@ func writePower(tt *testing.T, s *service, now time.Time, power string) {
 }
 func TestNoticeRejectsForgedEarlyStaleAndChangedRoster(tt *testing.T) {
 	s, now := noticeFixture(tt)
-	if s.remoteAllowed(now) {
+	if noticeReceiptAllowed(s, now) {
 		tt.Fatal("no receipt")
 	}
 	s.noticeState(now)
@@ -37,12 +37,12 @@ func TestNoticeRejectsForgedEarlyStaleAndChangedRoster(tt *testing.T) {
 		at := now.Add(time.Duration(i) * 250 * time.Millisecond)
 		writePower(tt, s, at, "ready")
 		s.noticeBeat(ch, d, true, at)
-		if i < 20 && s.remoteAllowed(at) {
+		if i < 20 && noticeReceiptAllowed(s, at) {
 			tt.Fatal("early approval")
 		}
 	}
 	at := now.Add(5 * time.Second)
-	if !s.remoteAllowed(at) {
+	if !noticeReceiptAllowed(s, at) {
 		tt.Fatal("valid receipt not accepted")
 	}
 	for _, dev := range s.noticeDevices() {
@@ -50,8 +50,9 @@ func TestNoticeRejectsForgedEarlyStaleAndChangedRoster(tt *testing.T) {
 			tt.Fatal("key leaked")
 		}
 	}
+	s.ownerNotice.approved = false // A pending notice must bind the current roster.
 	s.store.State.Devices[0].Name = "Changed"
-	if s.remoteAllowed(at) {
+	if noticeReceiptAllowed(s, at) {
 		tt.Fatal("roster mutation retained approval")
 	}
 	if s.noticeBeat(ch, d, true, at) {
@@ -77,17 +78,17 @@ func TestNoticeGapsCameraAndReadyFailClosed(tt *testing.T) {
 	writePower(tt, s, now.Add(4300*time.Millisecond), "sleep")
 	s.updateNotice(now.Add(4300 * time.Millisecond))
 	writePower(tt, s, now.Add(4400*time.Millisecond), "ready")
-	if s.remoteAllowed(now.Add(4400 * time.Millisecond)) {
+	if noticeReceiptAllowed(s, now.Add(4400*time.Millisecond)) {
 		tt.Fatal("new READY did not revoke")
 	}
 	s.ownerNotice.approved = true
 	s.ownerNotice = ownerNotice{}
-	if s.remoteAllowed(now.Add(4400 * time.Millisecond)) {
+	if noticeReceiptAllowed(s, now.Add(4400*time.Millisecond)) {
 		tt.Fatal("fresh READY after restart did not require notice")
 	}
 	s.ownerNotice.approved = true
 	s.localChannel = nil
-	if s.remoteAllowed(now.Add(4400 * time.Millisecond)) {
+	if noticeReceiptAllowed(s, now.Add(4400*time.Millisecond)) {
 		tt.Fatal("missing provisioned key allowed")
 	}
 }
@@ -104,14 +105,15 @@ func TestNoticeRejectsMissingAndStaleCAN(tt *testing.T) {
 		tt.Fatal("unknown readiness counted")
 	}
 	s.store.State.Devices = append(s.store.State.Devices, t.Device{ExpiresAt: time.Now().Add(30 * 24 * time.Hour).Unix(), ID: "hidden", Name: "Other"})
-	s.ownerNotice.approved = true
-	if s.remoteAllowed(now) {
+	s.ownerNotice.approved = false
+	if noticeReceiptAllowed(s, now) {
 		tt.Fatal("new device not bound to receipt")
 	}
 }
 
 func TestNoticeGateCoversEveryPhoneRequestKind(tt *testing.T) {
 	s, now := noticeFixture(tt)
+	s.store.State.NoticeHistory.Failures = 3
 	s.store.Path = filepath.Join(tt.TempDir(), "state.json")
 	s.store.State.Seen = map[string]int64{}
 	s.store.State.Vehicle = "vehicle"
@@ -140,13 +142,13 @@ func TestNoticeGateCoversEveryPhoneRequestKind(tt *testing.T) {
 	}
 }
 
-func TestNoticeApprovalDoesNotSurviveUnknownReadyGap(tt *testing.T) {
+func TestNoticeApprovalSurvivesUnknownReadyGap(tt *testing.T) {
 	s, now := noticeFixture(tt)
 	s.noticeState(now)
 	s.ownerNotice.approved = true
 	os.Remove(s.snapshotPath)
-	if s.remoteAllowed(now.Add(3 * time.Second)) {
-		tt.Fatal("receipt survived an unobserved READY gap")
+	if !noticeReceiptAllowed(s, now.Add(3*time.Second)) {
+		tt.Fatal("telemetry gap invented a READY session")
 	}
 }
 
@@ -159,18 +161,18 @@ func TestNoticeRestartAloneDoesNotBlockRemoteOrSMS(tt *testing.T) {
 			} else {
 				writePower(tt, s, now, power)
 			}
-			if !s.remoteAllowed(now) {
+			if !noticeReceiptAllowed(s, now) {
 				tt.Fatal("startup alone blocked remote")
 			}
 			if !s.locationSMSAuthorized("phone", "+989121234567") {
 				tt.Fatal("startup alone blocked SMS location")
 			}
 			s.ownerNotice = ownerNotice{}
-			if !s.remoteAllowed(now) {
+			if !noticeReceiptAllowed(s, now) {
 				tt.Fatal("restart alone blocked remote")
 			}
 			writePower(tt, s, now, "ready")
-			if s.remoteAllowed(now) {
+			if noticeReceiptAllowed(s, now) {
 				tt.Fatal("fresh READY failed to require notice")
 			}
 		})
@@ -180,20 +182,104 @@ func TestNoticeRestartAloneDoesNotBlockRemoteOrSMS(tt *testing.T) {
 func TestPairingOutsideReadyDoesNotBlockSMS(tt *testing.T) {
 	s, now := noticeFixture(tt)
 	writePower(tt, s, now, "on")
-	if !s.remoteAllowed(now) {
+	if !noticeReceiptAllowed(s, now) {
 		tt.Fatal("initial authorization")
 	}
 	s.store.State.Devices = append(s.store.State.Devices, t.Device{ID: "new", Name: "New", ExpiresAt: now.Add(30 * 24 * time.Hour).Unix()})
-	if !s.remoteAllowed(now) {
+	if !noticeReceiptAllowed(s, now) {
 		tt.Fatal("pairing outside READY blocked access")
 	}
 	writePower(tt, s, now, "ready")
-	if s.remoteAllowed(now) {
+	if noticeReceiptAllowed(s, now) {
 		tt.Fatal("READY notice gate lost")
 	}
 	writePower(tt, s, now, "on")
 	s.store.State.Devices[0].Name = "Edited"
-	if s.remoteAllowed(now) {
+	if noticeReceiptAllowed(s, now) {
 		tt.Fatal("pending READY receipt bypassed")
+	}
+}
+
+func TestCompletedNoticeOnlyRepeatsOnObservedReadyEdge(tt *testing.T) {
+	s, now := noticeFixture(tt)
+	now = now.Add(-11 * time.Second)
+	writePower(tt, s, now, "ready")
+	s.noticeState(now)
+	s.ownerNotice.approved = true
+	session := s.ownerNotice.session
+	os.Remove(s.snapshotPath)
+	s.noticeState(now.Add(10 * time.Second))
+	at := now.Add(11 * time.Second)
+	writePower(tt, s, at, "ready")
+	if state := s.noticeState(at); state["pending"] != false || s.ownerNotice.session != session {
+		tt.Fatal("gap reopened notice", state)
+	}
+	s.store.State.Devices[0].Name = "Updated"
+	s.store.State.Devices[0].ExpiresAt = at.Add(time.Hour).Unix()
+	if state := s.noticeState(at); state["pending"] != false {
+		tt.Fatal("roster/expiry reopened completed notice", state)
+	}
+	writePower(tt, s, at, "on")
+	s.noticeState(at)
+	writePower(tt, s, at, "ready")
+	if state := s.noticeState(at); state["pending"] != true || state["reminder"] != true || s.ownerNotice.session == session {
+		tt.Fatal("real READY did not start reminder", state)
+	}
+}
+
+// Receipt validation remains strict even while authorization has a grace period.
+func noticeReceiptAllowed(s *service, now time.Time) bool {
+	s.updateNotice(now)
+	return s.localChannel != nil && s.ownerNotice.approved && !s.ownerNotice.persistFailed
+}
+
+func TestThreeFailedReadySessionsAndRecovery(tt *testing.T) {
+	s, now := noticeFixture(tt)
+	for i := 1; i <= 3; i++ {
+		writePower(tt, s, now, "ready")
+		if !s.remoteAllowed(now) {
+			tt.Fatal("blocked before third failed session completed", i)
+		}
+		session := s.ownerNotice.session
+		os.Remove(s.snapshotPath)
+		s.updateNotice(now.Add(time.Second))
+		if s.ownerNotice.failures != i-1 {
+			tt.Fatal("gap counted")
+		}
+		writePower(tt, s, now, "ready")
+		s.updateNotice(now)
+		if s.ownerNotice.session != session {
+			tt.Fatal("gap created session")
+		}
+		loaded, err := t.Load(s.store.Path)
+		if err != nil {
+			tt.Fatal(err)
+		}
+		s.store = loaded
+		s.ownerNotice = ownerNotice{} // process restart must resume, not increment
+		s.updateNotice(now)
+		if s.ownerNotice.failures != i-1 {
+			tt.Fatal("restart counted")
+		}
+		writePower(tt, s, now, "on")
+		s.updateNotice(now)
+		if got := s.remoteAllowed(now); got != (i < 3) {
+			tt.Fatal("wrong threshold", i, got)
+		}
+	}
+	s.ownerNotice = ownerNotice{}
+	if s.remoteAllowed(now) {
+		tt.Fatal("restart bypassed threshold")
+	}
+	writePower(tt, s, now, "ready")
+	s.noticeState(now)
+	ch, d := s.ownerNotice.challenge, s.ownerNotice.digest
+	for i := 0; i <= 20; i++ {
+		at := now.Add(time.Duration(i) * 250 * time.Millisecond)
+		writePower(tt, s, at, "ready")
+		s.noticeBeat(ch, d, true, at)
+	}
+	if s.ownerNotice.failures != 0 || !s.remoteAllowed(now.Add(5*time.Second)) {
+		tt.Fatal("successful display did not restore access")
 	}
 }

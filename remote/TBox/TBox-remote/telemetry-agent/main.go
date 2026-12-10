@@ -328,6 +328,12 @@ func (s *service) local(w http.ResponseWriter, r *http.Request) {
 		if req.Action == "notice-dismiss" {
 			n.closed = true
 			n.approved = true
+			n.failures = 0
+			s.saveNoticeHistory()
+			if n.persistFailed {
+				http.Error(w, "save failed", 500)
+				return
+			}
 		} else if req.Action == "notice-renew" {
 			if err := s.store.RenewDevice(req.ID, now); err != nil {
 				http.Error(w, "renew failed", 409)
