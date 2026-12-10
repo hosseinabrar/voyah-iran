@@ -2248,3 +2248,43 @@ agent and collector services all active. Protected signed headunit APK with
 this payload installed via adb install-r successfully (customer app data kept).
 Live hardware validation is C2.2.2; X symbol availability and shared code checked,
 not an X hardware installation in this session. No Windows runtime test claimed.
+
+2026-12-10 — READY notice retrigger fix, 1.0.23/code24
+Missing CAN previously cleared ownerNotice.ready and created a new session;
+resumed READY then generated another notice without an observed power transition.
+Keep the last observed READY across unknown telemetry; pause receipt accumulation
+and retain existing freshness/camera display vetoes. A fresh on/sleep followed
+by READY still starts a new session. Completed notices are not reopened by roster
+edits/renewals or crossing the expiry threshold mid-session. Pending notices still
+refresh their signed local challenge/digest on roster changes. Expiry reminder
+selection occurs at READY entry; phone authorization/expiry remains independent.
+First fresh READY after agent startup continues to request a notice, as before;
+this change does not persist the READY latch across process restarts.
+Agent regression suite passed: completed gap/resume, roster/expiry no reopen,
+real READY edge/reminder, forged receipts, camera gaps and pending roster binding.
+No headunit UI or protocol field changed; backward-compatible TBox-only update.
+Upgrade testing also exposed EBUSY when replacing the policy XML used directly
+as a bind source in1.0.22. The policy now binds a /run copy so installed payload
+inodes remain atomically replaceable; removed the former live bind before retry.
+Live C1.0.23/code24 installation completed I199/I299; three services active.
+On-device atomic replacement of the policy XML now succeeds while bind remains.
+Owner visual READY-transition/repetition test remains pending; no headunit rebuild.
+
+2026-12-10 — three consecutive failed READY notices, 1.0.24/code25
+Owner explicitly replaces single-session blocking with three failed sessions.
+Count failure once on a fresh READY->on/sleep transition with paired phones and
+no completed notice. Unknown telemetry/camera gaps and process restarts do not
+count as new sessions. Two completed failed sessions retain remote/SMS access;
+third blocks remote requests and authorized control SMS, not OEM functionality
+or local headunit management. Successful five-second notice (or authenticated
+visible reminder dismissal) resets failures and restores the notice gate.
+Persist additive NoticeHistory in the existing protected store: READY latch,
+pending/reminder/closed and saturated failure count. First upgrade defaults zero;
+no pairing/schema wipe; older protocol clients unchanged. Persistence failure is
+reported and fails authorization closed, retried by the update loop. Restarts
+resume a pending session and do not reopen a completed READY notice. Presence,
+subscription, phone expiry and SMS windows remain independent and enforced.
+Regression tests cover threshold, telemetry loss, restart, successful recovery,
+receipt integrity, reminder actions and state compatibility; agent/telemetry pass.
+Live C1.0.24/code25 installed with I199/I299; pairings preserved and services
+active. Three-cycle failure/recovery tested in software, not forced on vehicle.

@@ -394,3 +394,47 @@ manifest version, archive CRC and packaged watchdog/restart units checked. Go
 race suites passed (OEM/SMS/vehicle/agent/collector/installbundle/setup), shell
 syntax and existing replacement/upgrade tests passed. No device installation or
 live long-duration X/C verification performed for these recovery changes.
+2026-12-06 — live C USB upgrade to 1.0.20/code21:
+The device's systemd 239 rejected Type=oneshot with Restart=on-failure,
+stopping installation at I131. Use Type=simple, SMS initialization in
+ExecStartPre, /bin/true as ExecStart and RemainAfterExit=yes. This preserves
+startup ordering and failure retries on the older service manager.
+Repackaged and signed both USB and headunit payloads with unchanged binaries.
+Trusted USB reinstall completed I199/I299; pairing preserved. SMS initialization
+succeeded, agent and collector running, all three units Result=success and
+NRestarts=0 at verification. No vehicle actuation or reboot performed.
+
+2026-12-10 — C sleep wake regression, 1.0.21/code22:
+Live C received and accepted authorized SMS with a 180s window, but all wake
+kinds 0/1/3 failed and CAN remained stale. Factory process environment advertised
+a unix:abstract socket plus guid. busctl with that full address returned Access
+denied even for get_mcu_status; the same socket without guid returned b true.
+A bounded factory apply_wakelock kind3 call without guid also returned b true.
+The December 5 dynamic bus discovery had retained guid, unlike oem-env.sh and
+the native Socket path. Normalize discovered and fallback addresses by removing
+only guid before calling clients; keep X kind2/C kind3 and authorization intact.
+Regression coverage includes factory-process and environment GUID removal,
+transport selection and rediscovery. OEM/agent tests passed. Rebuilt signed,
+protected native/agent/collector and both USB platforms plus headunit payload.
+Trusted USB upgrade completed I199/I299 on live C; versionCode22 and all three
+services active/Result=success verified. Pairing preserved; no reboot. Physical
+wake from sleep awaits owner SMS test after the vehicle sleeps.
+
+2026-12-10 — persistent OEM no-network reboot policy, 1.0.22/code23
+Owner requests no full TBox reboot solely for missing coverage/internet on X/C.
+Reuse the documented modemanager enable_no_net_reboot=0 factory configuration.
+Prepared XML is packaged/signature checked; no runtime binary patch. Install
+stops the temporary guard before applying the persistent bind. Bootstrap reapplies
+it after storage is mounted; failure logs I134 without preventing remote startup.
+Only modemanager is reloaded through the OEM supervisor to consume the setting.
+Original XML is retained once as no-network-reboot/modemanager.xml.old; repeated
+apply is idempotent and foreign mounts are rejected. Uninstall removes our bind
+and reloads factory configuration. MCU heartbeat and process watchdogs untouched.
+Shared USB/HU payload covers 2.0.7 and 2.2.2, rejects other versions. Shell tests
+cover both profiles, repeat apply/original preservation, restore and unknown ROM.
+No headunit UI added. Extended actual coverage-loss/cold-boot test remains pending.
+Live C: trusted USB upgrade completed I199/I299 versionCode23. Original XML
+backup verified, repeat apply succeeded, all remote services active. After OEM
+startup completed, vi-setup --guard-check on the new modemanager PID returned0,
+confirming its in-memory no-network reboot flag is disabled. Boot ID unchanged.
+X has shared configuration/source coverage, not a live-device test this session.
