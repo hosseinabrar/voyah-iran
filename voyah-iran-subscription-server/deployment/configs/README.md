@@ -47,3 +47,47 @@ accepted signed catalog and reattaches the hook. No executable code is accepted 
 70789, 70794 and 70799 have individually verified ad selectors and Android theme preferences.
 Older clients ignore these optional fields: install the updated client once before using them.
 Upload deployment/configs/neshan.json; the unsigned source and private key stay local.
+
+### Native navigation contracts (revision 16)
+
+All supported APKs now include `driving.nativeEntry`, the three
+`driving.nativeActions` (route-driving, route-start, follow), and the native
+return-to-route controller in `cardRecenter`. These optional fields require the
+native-action client engine; older clients ignore them and retain their existing
+behavior. The APK hash match, signature and monotonic revision checks remain.
+
+| Neshan / code | Free-driving entry | Driving listener | Start listener | Follow listener | Route recenter |
+| --- | --- | --- | --- | --- | --- |
+| 14.12.0.3 / 70789 | MainActivity.K6 | bs.b | k50.i | f41.d | tl0.t0.y4 |
+| 14.13.0.6 / 70794 | MainActivity.S6 | sz.b | zc0.i | dc1.e | rt0.t0.z4 |
+| 14.14.0.4 / 70799 | MainActivity.o7 | uz.b | cd0.i | fd1.e | dv0.u0.z4 |
+
+Evidence reviewed on 2026-12-11:
+- Source APK hashes were recomputed from `../Assets/Neshan versions` (relative to
+  the repository root) and match each catalog entry.
+- 70789/70794 decoded sources and resources are in
+  `../work/neshan-route-70789{,-res}` and `../work/neshan-route-70794{,-res}`.
+- Driving's `tvBriefAction` is two parents below `container` in
+  `infobox_brief_item_action.xml`; the scoped list is `buttonsRecycler`.
+  The matching holder's `P` callback dispatches the selected place action.
+- Start's `collapse_button_text_view` is two parents below `collapse_card_view`
+  in `control_panel_bottom_view.xml`. ControlPanelBottomView.e registers the
+  listed listener, which calls the stock view-model action through a/f.
+- Follow listeners dispatch f41.h.H, dc1.i.I, and fd1.i.I respectively. They
+  preserve the stock manual-camera predicate and apply the follow state.
+- Free-driving entries preserve the GPS/permission helper. Their Runnables
+  (t31.v, rb1.w, wc1.x2) dispatch the stock car-mode/free-driving camera setup.
+- Recenter's stock callbacks reach tl0.t0.D2→y4, rt0.t0.E2→z4 and dv0.u0.E2→z4.
+  Controller methods have matching instruction structure: update camera mode,
+  clear temporary overlay, dispatch the stock coroutine. No state is patched.
+
+70799 has live headunit verification, including both native route-stage callbacks
+before the ten-second countdown and owner-confirmed Follow. 70789/70794 were
+verified statically against their own APKs/resources, not by replacing the
+owner's installed Neshan. This distinction belongs in engineering records, not UI.
+
+Publication: revision 16 was uploaded atomically on 2026-12-11. The public URL
+returned HTTP 200 and byte-for-byte matched the locally signed artifact
+(SHA-256 `740ff8a4112ace1869a8b85ef69a2e90e10fd5974eb9e6de8708d3d7793006c8`).
+Catalog signature/schema/rollback tests, bridge/route-progress tests, and all 60
+native-action JavaScript lifecycle checks passed before publication.

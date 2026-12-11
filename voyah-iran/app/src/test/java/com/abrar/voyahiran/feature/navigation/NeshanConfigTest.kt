@@ -38,6 +38,36 @@ class NeshanConfigTest {
             }
         }
     }
+    @Test fun nativeContractsAreCompleteAndTypedForEverySupportedApk() {
+        val doc=JSONObject(File("../../voyah-iran-subscription-server/configs/neshan.source.json").readText())
+        val profiles=doc.getJSONArray("profiles")
+        for(i in 0 until profiles.length()) {
+            val p=profiles.getJSONObject(i)
+            val driving=p.getJSONObject("driving")
+            val entry=driving.getJSONObject("nativeEntry")
+            assertTrue(p.getJSONObject("cardRecenter").has("nativeRecenterMethod"))
+            val method=entry.getString("method")
+            entry.put("method","invalid();")
+            rejects { NeshanConfig.verify(sign(doc),publicKey) }
+            entry.put("method",method)
+            val actions=driving.getJSONObject("nativeActions")
+            assertEquals(setOf("follow","route-driving","route-start"),actions.keys().asSequence().toSet())
+            for(action in actions.keys()) {
+                val cfg=actions.getJSONObject(action)
+                for(field in listOf("viewId","listenerClass")) {
+                    val original=cfg.getString(field)
+                    cfg.put(field,"bad;command")
+                    rejects { NeshanConfig.verify(sign(doc),publicKey) }
+                    cfg.put(field,original)
+                }
+                val depth=cfg.getInt("ancestorLevels")
+                cfg.put("ancestorLevels",5)
+                rejects { NeshanConfig.verify(sign(doc),publicKey) }
+                cfg.put("ancestorLevels",depth)
+            }
+        }
+        assertEquals(profiles.length(),NeshanConfig.verify(sign(doc),publicKey).profiles.size)
+    }
     private val pair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
     private val publicKey = Base64.getEncoder().encodeToString(pair.public.encoded)
     private fun source(revision: Int = 1) = JSONObject().put("purpose", "voyah-iran-neshan-config")

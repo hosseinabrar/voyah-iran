@@ -1,7 +1,7 @@
 {
   "purpose": "voyah-iran-neshan-config",
   "schemaVersion": 1,
-  "revision": 10,
+  "revision": 16,
   "packageName": "org.rajman.neshan.traffic.tehran.navigator",
   "profiles": [
     {
@@ -9,7 +9,13 @@
       "surveySuppression": {
         "enabled": true,
         "resourcePackage": "org.rajman.neshan.traffic.tehran.navigator",
-        "requiredViewIds": ["firstTitleTextView", "badCardView", "normalCardView", "greatCardView", "autoCloseTimerProgressBar"]
+        "requiredViewIds": [
+          "firstTitleTextView",
+          "badCardView",
+          "normalCardView",
+          "greatCardView",
+          "autoCloseTimerProgressBar"
+        ]
       },
       "cardRecenter": {
         "buttonId": "followButton",
@@ -20,7 +26,10 @@
         "cameraStateClass": "di0.a",
         "builderClass": "di0.a$c",
         "followClass": "gi0.a",
-        "applyMethod": "r0"
+        "applyMethod": "r0",
+        "navigationButtonId": "back_to_navigation_button",
+        "nativeControllerClass": "tl0.t0",
+        "nativeRecenterMethod": "y4"
       },
       "versionName": "14.12.0.3",
       "versionCode": 70789,
@@ -63,7 +72,31 @@
         "entryLabels": [
           "ورود به حالت رانندگی",
           "حالت رانندگی آزاد"
-        ]
+        ],
+        "nativeEntry": {
+          "activityClass": "org.rajman.neshan.ui.activity.MainActivity",
+          "method": "K6"
+        },
+        "nativeActions": {
+          "route-driving": {
+            "viewId": "tvBriefAction",
+            "label": "رانندگی",
+            "ancestorLevels": 2,
+            "listenerClass": "bs.b",
+            "scopeId": "buttonsRecycler"
+          },
+          "route-start": {
+            "viewId": "collapse_button_text_view",
+            "label": "شروع",
+            "ancestorLevels": 2,
+            "listenerClass": "k50.i"
+          },
+          "follow": {
+            "viewId": "followButton",
+            "ancestorLevels": 0,
+            "listenerClass": "f41.d"
+          }
+        }
       },
       "adSuppression": {
         "enabled": true,
@@ -85,7 +118,13 @@
       "surveySuppression": {
         "enabled": true,
         "resourcePackage": "org.rajman.neshan.traffic.tehran.navigator",
-        "requiredViewIds": ["firstTitleTextView", "badCardView", "normalCardView", "greatCardView", "autoCloseTimerProgressBar"]
+        "requiredViewIds": [
+          "firstTitleTextView",
+          "badCardView",
+          "normalCardView",
+          "greatCardView",
+          "autoCloseTimerProgressBar"
+        ]
       },
       "cardRecenter": {
         "buttonId": "followButton",
@@ -96,7 +135,10 @@
         "cameraStateClass": "bq0.a",
         "builderClass": "bq0.a$c",
         "followClass": "eq0.a",
-        "applyMethod": "r0"
+        "applyMethod": "r0",
+        "navigationButtonId": "back_to_navigation_button",
+        "nativeControllerClass": "rt0.t0",
+        "nativeRecenterMethod": "z4"
       },
       "versionName": "14.13.0.6",
       "versionCode": 70794,
@@ -139,7 +181,31 @@
         "entryLabels": [
           "ورود به حالت رانندگی",
           "حالت رانندگی آزاد"
-        ]
+        ],
+        "nativeEntry": {
+          "activityClass": "org.rajman.neshan.ui.activity.MainActivity",
+          "method": "S6"
+        },
+        "nativeActions": {
+          "route-driving": {
+            "viewId": "tvBriefAction",
+            "label": "رانندگی",
+            "ancestorLevels": 2,
+            "listenerClass": "sz.b",
+            "scopeId": "buttonsRecycler"
+          },
+          "route-start": {
+            "viewId": "collapse_button_text_view",
+            "label": "شروع",
+            "ancestorLevels": 2,
+            "listenerClass": "zc0.i"
+          },
+          "follow": {
+            "viewId": "followButton",
+            "ancestorLevels": 0,
+            "listenerClass": "dc1.e"
+          }
+        }
       },
       "androidTheme": {
         "preferences": "Setting3",
@@ -161,7 +227,13 @@
       "surveySuppression": {
         "enabled": true,
         "resourcePackage": "org.rajman.neshan.traffic.tehran.navigator",
-        "requiredViewIds": ["firstTitleTextView", "badCardView", "normalCardView", "greatCardView", "autoCloseTimerProgressBar"]
+        "requiredViewIds": [
+          "firstTitleTextView",
+          "badCardView",
+          "normalCardView",
+          "greatCardView",
+          "autoCloseTimerProgressBar"
+        ]
       },
       "cardRecenter": {
         "buttonId": "followButton",
@@ -172,7 +244,10 @@
         "cameraStateClass": "nr0.a",
         "builderClass": "nr0.a$c",
         "followClass": "qr0.a",
-        "applyMethod": "v0"
+        "applyMethod": "v0",
+        "navigationButtonId": "back_to_navigation_button",
+        "nativeControllerClass": "dv0.u0",
+        "nativeRecenterMethod": "z4"
       },
       "versionName": "14.14.0.4",
       "versionCode": 70799,
@@ -215,7 +290,31 @@
         "entryLabels": [
           "ورود به حالت رانندگی",
           "حالت رانندگی آزاد"
-        ]
+        ],
+        "nativeEntry": {
+          "activityClass": "org.rajman.neshan.ui.activity.MainActivity",
+          "method": "o7"
+        },
+        "nativeActions": {
+          "route-driving": {
+            "viewId": "tvBriefAction",
+            "label": "رانندگی",
+            "ancestorLevels": 2,
+            "listenerClass": "uz.b",
+            "scopeId": "buttonsRecycler"
+          },
+          "route-start": {
+            "viewId": "collapse_button_text_view",
+            "label": "شروع",
+            "ancestorLevels": 2,
+            "listenerClass": "cd0.i"
+          },
+          "follow": {
+            "viewId": "followButton",
+            "ancestorLevels": 0,
+            "listenerClass": "fd1.e"
+          }
+        }
       },
       "adSuppression": {
         "enabled": true,
