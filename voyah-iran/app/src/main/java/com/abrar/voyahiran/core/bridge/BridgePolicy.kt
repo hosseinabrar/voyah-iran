@@ -86,6 +86,7 @@ object BridgePolicy {
         if (request.size == 2 && request[0] == "system-logging" && request[1] in listOf("enable", "disable", "status")) return request
         if (request == listOf("steering-back", "center")) return request
         if (request.size == 2 && request[0] == "neshan-direct" && request[1] in listOf("enable", "disable", "status", "auto-state")) return request
+        if(request.size==3 && request[0]=="neshan-direct" && request[1] in listOf("free-driving","follow","route-driving","route-start") && (request[2].toIntOrNull()==0 || request[2].toIntOrNull() in 2..10000))return request
         if(request.size==3 && request[0]=="neshan-direct" && request[1]=="recenter" && request[2].toIntOrNull() in 2..10000)return request
         if (request == listOf("cluster-navigation", "clear")) return request
         if (request.size == 5 && request[0] == "cluster-navigation" && request[1] == "show" &&

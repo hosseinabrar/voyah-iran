@@ -99,6 +99,8 @@ object BridgeServer {
                 else if (command == listOf("steering-back", "center")) LegacySteeringBack.press()
                 else if(command.first()=="launcher-vehicle" && command[1] in listOf("read","refresh","telemetry")) LauncherVehicleBridge.execute(command[1],command.getOrElse(2){""})
                 else if(command==listOf("launcher-vehicle","audio","read")) LauncherVehicleBridge.execute("audio","read")
+                else if (command.first()=="neshan-direct" && command.getOrNull(1) in listOf("follow","route-driving","route-start")) neshan.uiAction(command[1],command.getOrNull(2)?.toIntOrNull())
+                else if (command.take(2) == listOf("neshan-direct", "free-driving")) neshan.freeDriving(command.getOrNull(2)?.toIntOrNull())
                 else if (command.take(2) == listOf("neshan-direct", "recenter")) neshan.recenter(command.getOrNull(2)?.toIntOrNull())
                 else if (command.first() == "cluster-h97a") H97aClusterBridge.command(command[1])
                 else if (command.first() == "cluster-music") ClusterMusicBridge.command(command[1])

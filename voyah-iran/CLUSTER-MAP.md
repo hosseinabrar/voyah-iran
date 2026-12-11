@@ -99,3 +99,44 @@ to 1,000 ms for the next physical comparison; geometry gate and fade unchanged.
 
 Final owner choice: restore the minimum cover to 1,500 ms in source. The latest
 on-device trial remains the 1,000 ms APK until the next build/install.
+
+### Native return-to-route investigation — 2026-12-11
+
+APK 70799 / SHA-256 7e17451029594040eeccedfbeb4ae97ea29eb5f035a88fef3dc44e6ebb095330:
+back_to_navigation_button is built by yd1.h; yd1.e.d registers yd1.c.
+The click chain is yd1.c.onClick -> yd1.e.a -> yd1.e.f ->
+ae1.b.i0(zd1.a$c) -> zd1.d -> ae1.a.a -> dv0.u0$r0.a ->
+dv0.u0.E2 -> dv0.u0.z4. z4 sets follow mode through fv0.f0.d1,
+clears the temporary navigation overlay through os0.k.s and launches the
+controller's own follow-up coroutine. Calling the stock entrypoint preserves
+its own state setup; no camera field or navigation active flag is forced.
+
+A device attempt to call the button directly found its resource ID but no attached
+view, so invoking the existing controller is used for this APK. Class/method
+selectors live only in signed APK-matched catalog revision 12. Discovery is off
+Main; invocation is on Main, only with active navigation, the matching visible
+card window, a live request, and exactly one existing controller. Zero/multiple
+controllers do not trigger a guessed call. No controller is constructed. Other
+profiles use the stock button listener without synthetic drag; absent selectors
+fail closed. No blanket internal-condition override is installed.
+
+36 deterministic script checks passed (hidden button, missing/disabled controls,
+inactive navigation, unique/missing/ambiguous native controller, retained-object
+cleanup and absence of touch events). Signed build and bridge installed locally;
+configuration has NOT been published to the server. Last device result was
+navigation_inactive after installer-triggered navigator restart. Active-route
+visual confirmation remains pending; native_invoked means method returned,
+not proof the camera moved. Minimum black cover remains 1,500 ms.
+
+Vehicle acceptance: 17:35:47 on display22, native_invoked returned about 81 ms
+following the main-thread session tick, with no synthetic touch events. Owner
+confirmed correct centering/direction and removal of the drag jump after an active
+route returned from fullscreen. Evidence: ../work/map-fullscreen-20261211/native-live.log
+and native-invoked.png. This confirms APK70799; other APK native controller
+contracts are not inferred from it. Local signed catalog revision12 remains
+unpublished. No commit was requested for this change.
+
+2026-12-11: Native free-driving Follow and voice Driving/Start callbacks verified
+on Neshan 70799; selectors in signed config revision 15. See
+`docs/display-media-map.md` for exact paths, countdown caveat and integration
+bounds. Native actions do not alter map-transfer cover/fade timing.

@@ -18,7 +18,7 @@ internal class BridgeWorkLanes : AutoCloseable {
     fun execute(command:List<String>?, task:Runnable) {
         val pool=when {
             command?.let { isDisplay(it.first()) } == true -> displays
-            command?.take(2)==listOf("neshan-direct","recenter") -> recenter
+            command?.firstOrNull()=="neshan-direct" && command.getOrNull(1) in listOf("recenter","free-driving","follow","route-driving","route-start") -> recenter
             else -> commands
         }
         pool.execute(task)

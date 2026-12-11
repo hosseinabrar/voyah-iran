@@ -67,6 +67,32 @@ internal object NeshanConfig {
                 for(n in listOf("fragmentField","modelField","stateMethod","applyMethod","buttonId"))
                     require(camera.getString(n).matches(Regex("[A-Za-z_$][A-Za-z0-9_$]{0,99}")))
             }
+            p.optJSONObject("cardRecenter")?.optString("navigationButtonId")?.takeIf { it.isNotEmpty() }?.let {
+                require(it.matches(Regex("[A-Za-z_][A-Za-z0-9_]{0,159}")))
+            }
+            p.optJSONObject("cardRecenter")?.let { native ->
+                if(native.has("nativeControllerClass") || native.has("nativeRecenterMethod")) {
+                    require(native.getString("nativeControllerClass").matches(Regex("[A-Za-z_$][A-Za-z0-9_$.]{0,199}")))
+                    require(native.getString("nativeRecenterMethod").matches(Regex("[A-Za-z_$][A-Za-z0-9_$]{0,99}")))
+                }
+            }
+            p.getJSONObject("driving").optJSONObject("nativeEntry")?.let { entry ->
+                require(entry.getString("activityClass").matches(Regex("[A-Za-z_$][A-Za-z0-9_$.]{0,199}")))
+                require(entry.getString("method").matches(Regex("[A-Za-z_$][A-Za-z0-9_$]{0,99}")))
+                require(h.has("routeState"))
+            }
+            p.getJSONObject("driving").optJSONObject("nativeActions")?.let { actions ->
+                require(h.has("routeState"))
+                for(action in actions.keys()) {
+                    require(action in listOf("follow","route-driving","route-start"))
+                    val entry=actions.getJSONObject(action)
+                    require(entry.getString("viewId").matches(Regex("[A-Za-z_][A-Za-z0-9_]{0,159}")))
+                    require(entry.getString("listenerClass").matches(Regex("[A-Za-z_$][A-Za-z0-9_$.]{0,199}")))
+                    require(entry.getInt("ancestorLevels") in 0..4)
+                    if(entry.has("scopeId"))require(entry.getString("scopeId").matches(Regex("[A-Za-z_][A-Za-z0-9_]{0,159}")))
+                    if(action!="follow")require(entry.getString("label").length in 1..80)
+                }
+            }
             p.optJSONObject("surveySuppression")?.let { survey ->
                 require(survey.get("enabled") is Boolean)
                 require(survey.getString("resourcePackage") == PACKAGE)

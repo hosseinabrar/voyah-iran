@@ -107,8 +107,14 @@ internal class NeshanHookManager {
             else -> "WAITING"
         })
     } catch (e: Exception) { CommandResult(1, "Neshan direct setup failed: ${e.message}") } }
-    fun recenter(display: Int?): CommandResult = try {
-        check(BridgeSubscriptionSession.vipActive && display != null && display in 2..10000)
+    fun recenter(display: Int?): CommandResult = nativeAction("recenter",display)
+    fun freeDriving(display: Int?): CommandResult = nativeAction("free-driving",display)
+    fun uiAction(action:String,display:Int?):CommandResult {
+        if(action !in listOf("follow","route-driving","route-start"))return CommandResult(1,"Unknown action")
+        return nativeAction(action,display)
+    }
+    private fun nativeAction(action:String,display: Int?): CommandResult = try {
+        check(BridgeSubscriptionSession.vipActive && display != null && (display in 2..10000 || action!="recenter" && display==0))
         val process = child?.takeIf { ready && it.isAlive }
         if (process == null) CommandResult(75, "Neshan hook not ready") else {
             val token = java.util.UUID.randomUUID().toString()
@@ -116,13 +122,13 @@ internal class NeshanHookManager {
             recenterReplies[token] = reply
             try {
                 synchronized(process.outputStream) {
-                    process.outputStream.write("recenter $display $token ${System.currentTimeMillis()+10000}\n".toByteArray())
+                    process.outputStream.write("$action $display $token ${System.currentTimeMillis()+(if(action=="recenter")10000 else 1200)}\n".toByteArray())
                     process.outputStream.flush()
                 }
                 reply.signal.await(1500, TimeUnit.MILLISECONDS)
                 val result = reply.result ?: "ack_timeout"
                 AppLog.info("NeshanRecenter", "request=$token display=$display result=$result")
-                CommandResult(if(result == "applied" || result == "accepted") 0 else 75,
+                CommandResult(if(result in listOf("applied", "accepted", "invoked", "already_driving", "active_route")) 0 else 75,
                     "RECENTER_RESULT=$result request=$token")
             } finally { recenterReplies.remove(token) }
         }
@@ -234,7 +240,7 @@ internal class NeshanHookManager {
                 return
             }
             prepareFiles(); pid = target; ready = false; failure = null; routeEnabled = wantsRoute
-            NeshanConfig.save(script, "const NESHAN_ROUTE_ENABLED = $routeEnabled;\nconst NESHAN_PROFILE = " + profile.json.toString() + ";\n" + NeshanSurveyScript.source + "\n" + NeshanRecenterScript.source + "\n" + NeshanHookScript.source)
+            NeshanConfig.save(script, "const NESHAN_PACKAGE_NAME = " + JSONObject.quote(NeshanConfig.PACKAGE) + ";\nconst NESHAN_ROUTE_ENABLED = $routeEnabled;\nconst NESHAN_PROFILE = " + profile.json.toString() + ";\n" + NeshanSurveyScript.source + "\n" + NeshanRecenterScript.source + "\n" + NeshanDrivingScript.source + "\n" + NeshanNativeActionScript.source + "\n" + NeshanHookScript.source)
             val command = if (scopedRuntime) listOf(supervisor.path, target)
                 else injectorCommand() + listOf(executable.path, "-p", target, "-s", script.path, "-i")
             val process = ProcessBuilder(command).redirectErrorStream(true).start()
@@ -269,12 +275,12 @@ internal class NeshanHookManager {
     private fun accept(process: Process, line: String) = synchronized(stateLock) {
         if (child !== process) return@synchronized
         when {
-            line.startsWith("VI_NESHAN_RECENTER_ERROR ") ||
+            line.startsWith("VI_NESHAN_ACTION_ERROR ") || line.startsWith("VI_NESHAN_DRIVING_ERROR ") || line.startsWith("VI_NESHAN_RECENTER_ERROR ") ||
             line.startsWith("VI_NESHAN_RECENTER_STACK ") ||
             line.startsWith("VI_NESHAN_RECENTER_PHASE ") ||
             line.startsWith("VI_NESHAN_RECENTER_TIMING ") ||
             line.startsWith("VI_NESHAN_RECENTER_BUTTON ") -> AppLog.info("NeshanRecenter", line.take(2000))
-            line.startsWith("VI_NESHAN_RECENTER_RESULT ") -> {
+            line.startsWith("VI_NESHAN_RECENTER_RESULT ") || line.startsWith("VI_NESHAN_DRIVING_RESULT ") || line.startsWith("VI_NESHAN_ACTION_RESULT ") -> {
                 val parts = line.split(' ', limit=3)
                 if(parts.size==3) recenterReplies[parts[1]]?.takeIf { it.process === process }?.let {
                     it.result=parts[2];it.signal.countDown()

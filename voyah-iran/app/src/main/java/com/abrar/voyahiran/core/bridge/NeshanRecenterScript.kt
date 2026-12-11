@@ -1,6 +1,6 @@
 package com.abrar.voyahiran.core.bridge
 
-/** Bounded stock UI gesture loop. Does not modify the camera model or restart navigation. */
+/** Bounded native button invocation. Never synthesizes a drag or restarts navigation. */
 internal object NeshanRecenterScript {
     val source = """
 let recenterSession=null;
@@ -9,18 +9,11 @@ function recenterCard(display,token,deadline) {
     cancelRecenterSession();
     Java.scheduleOnMainThread(function(){dismissCardSurveys();});
     const received=Date.now();
-    let finished=false,root=null,down=false,downAt=0,x=0,y=0,attempt=0,method='setup',buttonSeen=false;
+    let finished=false,root=null,attempt=0,method='setup';
     function call(o,n,...args){method=n;return o[n](...args);}
-    function touch(action){
-        method='MotionEvent.obtain/dispatchTouchEvent';
-        const E=Java.use('android.view.MotionEvent'),now=Java.use('android.os.SystemClock').uptimeMillis();
-        const e=E.obtain.overload('long','long','int','float','float','int').call(E,downAt,now,action,x,y,0);
-        try{e.setSource(4098);return root.dispatchTouchEvent(e);}finally{e.recycle();}
-    }
     function stop(reason){
         if(finished)return;
         finished=true;
-        if(down&&root){try{touch(3);}catch(e){}down=false;}
         if(root){root.${'$'}dispose();root=null;}
         if(recenterSession===session)recenterSession=null;
         console.log('VI_NESHAN_RECENTER_RESULT '+token+' '+reason);
@@ -75,10 +68,31 @@ function recenterCard(display,token,deadline) {
         }
         if(!root){schedule(tick,200);return;}
         const reason=valid();if(reason)return stop(reason);
+        const native=NESHAN_PROFILE.cardRecenter;
+        if(native && native.nativeControllerClass && native.nativeRecenterMethod){
+            // Locate an existing controller off Main. Never instantiate or alter its fields.
+            setTimeout(function(){Java.perform(function(){
+                const matches=[];
+                Java.choose(native.nativeControllerClass,{
+                    onMatch:function(instance){matches.push(Java.retain(instance));if(matches.length>1)return 'stop';},
+                    onComplete:function(){Java.scheduleOnMainThread(function(){
+                        try{
+                            if(finished)return;
+                            const reason=valid();if(reason)return stop(reason);
+                            if(matches.length!==1)return stop(matches.length?'ambiguous_controller':'controller_missing');
+                            call(matches[0],native.nativeRecenterMethod);
+                            stop('native_invoked');
+                        }catch(e){fail(e);}finally{matches.forEach(function(v){v.${'$'}dispose();});}
+                    });}
+                });
+            });},0);
+            return;
+        }
         // followButton belongs to free driving, not active turn-by-turn navigation.
-        const name='back_to_navigation_button';
+        const name=NESHAN_PROFILE.cardRecenter && NESHAN_PROFILE.cardRecenter.navigationButtonId;
+        if(!name)return stop('unsupported_native_recenter');
         const resources=call(root,'getResources');
-        const id=call(resources,'getIdentifier',name,'id','org.rajman.neshan.traffic.tehran.navigator');
+        const id=call(resources,'getIdentifier',name,'id',String(root.getContext().getPackageName()));
         const raw=id?root.findViewById(id):null;
         const b=raw===null?null:Java.cast(raw,Java.use('android.view.View'));
         console.log('VI_NESHAN_RECENTER_TIMING '+token+' attempt='+attempt+' lookupMs='+(Date.now()-started));
@@ -86,10 +100,8 @@ function recenterCard(display,token,deadline) {
         if(b){
             const shown=call(b,'isShown'),attached=call(b,'isAttachedToWindow'),enabledButton=call(b,'isEnabled');
             const clickable=call(b,'isClickable'),listener=call(b,'hasOnClickListeners');
-            // The view exists even while GONE. Latch only once it is actually shown.
-            if(shown&&attached)buttonSeen=true;
-            blocked=!attached?'detached':!shown?'hidden':!enabledButton?'disabled':!listener?'listener_missing':'none';
-            console.log('VI_NESHAN_RECENTER_BUTTON '+token+' attempt='+attempt+' name='+name+' id='+id+' found=true class='+String(b.${'$'}className)+' shown='+shown+' visibility='+call(b,'getVisibility')+' attached='+attached+' enabled='+enabledButton+' clickable='+clickable+' listener='+listener+' blocked='+blocked+' dragStopped='+buttonSeen);
+            blocked=!attached?'detached':!enabledButton?'disabled':!listener?'listener_missing':'none';
+            console.log('VI_NESHAN_RECENTER_BUTTON '+token+' attempt='+attempt+' name='+name+' id='+id+' found=true class='+String(b.${'$'}className)+' shown='+shown+' visibility='+call(b,'getVisibility')+' attached='+attached+' enabled='+enabledButton+' clickable='+clickable+' listener='+listener+' blocked='+blocked);
             // performClick invokes the registered listener; isClickable is not its prerequisite.
             if(blocked==='none'){
                 const clicked=call(b,'performClick');
@@ -97,29 +109,11 @@ function recenterCard(display,token,deadline) {
                 if(clicked)return stop('applied');
             }
         }else{
-            console.log('VI_NESHAN_RECENTER_BUTTON '+token+' attempt='+attempt+' name='+name+' id='+id+' found=false blocked='+blocked+' dragStopped='+buttonSeen);
+            console.log('VI_NESHAN_RECENTER_BUTTON '+token+' attempt='+attempt+' name='+name+' id='+id+' found=false blocked='+blocked);
         }
-        if(buttonSeen){schedule(tick,200);return;}
-        if(root.isLayoutRequested()||root.getWidth()<100||root.getHeight()<100){schedule(tick,200);return;}
-        x=root.getWidth()/2;y=root.getHeight()/2;
-        // CARTO handles taps in native onInputEvent, independently of Android touchSlop.
-        // Use a substantial density-aware swipe, not a minimal Android-slop nudge.
-        const density=Number(root.getResources().getDisplayMetrics().density.value);
-        const slop=Number(Java.use('android.view.ViewConfiguration').get(root.getContext()).getScaledTouchSlop());
-        const distance=Math.max(35*density,slop*8);
-        if(distance>root.getWidth()*0.4)return stop('insufficient_drag_space');
-        const direction=attempt%2?1:-1;
-        downAt=Java.use('android.os.SystemClock').uptimeMillis();down=true;
-        if(!touch(0))return stop('touch_rejected');
-        console.log('VI_NESHAN_RECENTER_PHASE '+token+' drag attempt='+attempt+' distancePx='+distance+' density='+density+' touchSlop='+slop);
-        function move(step){
-            schedule(function(){
-                x+=direction*distance/3;touch(2);
-                if(step<3)move(step+1);
-                else schedule(function(){touch(1);down=false;schedule(tick,Math.max(0,200-(Date.now()-started)));},40);
-            },40);
-        }
-        move(1);
+        // A hidden stock button can still dispatch its registered listener. If
+        // it is not attached/enabled yet, retry without changing navigation state.
+        schedule(tick,200);
     }
     // Acceptance is separate from completion: do not block the bridge/heartbeat for ten seconds.
     console.log('VI_NESHAN_RECENTER_RESULT '+token+' accepted');

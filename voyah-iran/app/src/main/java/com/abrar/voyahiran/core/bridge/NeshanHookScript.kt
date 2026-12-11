@@ -101,6 +101,10 @@ rpc.exports = {
         if (cmd === 'disable') Java.perform(disable);
         const recenter=/^recenter ([0-9]{1,5}) ([a-f0-9-]{36}) ([0-9]{13})$/.exec(cmd);
         if(recenter && typeof recenterCard==='function')Java.scheduleOnMainThread(function(){recenterCard(Number(recenter[1]),recenter[2],Number(recenter[3]));});
+        const action=/^(follow|route-driving|route-start) ([0-9]{1,5}) ([a-f0-9-]{36}) ([0-9]{13})$/.exec(cmd);
+        if(action)nativeUiAction(action[1],Number(action[2]),action[3],Number(action[4]));
+        const driving=/^free-driving ([0-9]{1,5}) ([a-f0-9-]{36}) ([0-9]{13})$/.exec(cmd);
+        if(driving && typeof enterNativeDriving==='function')enterNativeDriving(Number(driving[1]),driving[2],Number(driving[3]));
     },
     dispose: function() { Java.perform(disable); }
 };

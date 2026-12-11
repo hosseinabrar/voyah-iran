@@ -34,6 +34,7 @@ class NeshanDrivingService : AccessibilityService() {
     private val session = NeshanEntrySession()
     private var verifyUntil = 0L
     private var menuClicked = false
+    private var nativeDrivingRetryAt = 0L
     private var rootIsCard = false
     private var cardRetryAt = 0L
     private var cardFollowRetryAt = 0L
@@ -133,16 +134,24 @@ class NeshanDrivingService : AccessibilityService() {
     /** Re-arm only on a recognizable idle map, never on a destination/route preview. */
     private fun maintainCardDriving(root: AccessibilityNodeInfo, now: Long) {
         val profile = NeshanConfigStore.profile ?: return
-        // Route guidance owns its existing drag + back-to-route flow. Never click
+        // Route guidance owns its native back-to-route flow. Never click
         // the free-driving follow control over an active route.
         val routing = profile.labels("routeIds").any { visible(root, it) }
         val driving = profile.labels("activeIds").any { visible(root, it) }
-        val followVisible = visible(root, "followButton")
+        val nativeFollow=profile.driving.optJSONObject("nativeActions")?.optJSONObject("follow")
+        val followId=nativeFollow?.getString("viewId") ?: profile.json.optJSONObject("cardRecenter")?.optString("buttonId")
+        val followVisible = !followId.isNullOrEmpty() && visible(root, followId)
         val action = NeshanCardDrivingPolicy.action(routing, driving, followVisible)
         if (action != NeshanCardDrivingPolicy.Action.ENTER_DRIVING) {
             if (action == NeshanCardDrivingPolicy.Action.FOLLOW && now >= cardFollowRetryAt) {
                 cardFollowRetryAt = now + 1500L
-                if (clickVisibleId(root, "followButton"))
+                if(nativeFollow!=null) {
+                    val display=com.abrar.voyahiran.feature.launcher.LauncherEmbeddedMapSurface.automationDisplayId
+                    if(display!=null) {
+                        val result=com.abrar.voyahiran.core.bridge.BridgeClient.run(listOf("neshan-direct","follow",display.toString()),3)
+                        AppLog.info(TAG,"card native follow exit=${result.exitCode}")
+                    }
+                } else if (followId!=null && clickVisibleId(root, followId))
                     AppLog.info(TAG, "card free-driving follow clicked")
             }
             if (!followVisible) cardFollowRetryAt = 0L
@@ -172,13 +181,28 @@ class NeshanDrivingService : AccessibilityService() {
             NeshanRouteProgress.Step.START -> listOf("شروع")
             else -> emptyList()
         }
-        if (labels.any { clickLabel(root, NeshanDrivingLabels.normalize(it)) }) {
+        val nativeAction=when(progress.step) {
+            NeshanRouteProgress.Step.DRIVING -> "route-driving"
+            NeshanRouteProgress.Step.START -> "route-start"
+            else -> null
+        }
+        val native=NeshanConfigStore.profile?.driving?.optJSONObject("nativeActions")?.optJSONObject(nativeAction ?: "")
+        val invoked=if(native!=null && nativeAction!=null) {
+            if(hasVisibleLabel(root,native.getString("label"))) {
+                val display=if(rootIsCard) com.abrar.voyahiran.feature.launcher.LauncherEmbeddedMapSurface.automationDisplayId else 0
+                display!=null && com.abrar.voyahiran.core.bridge.BridgeClient.run(listOf("neshan-direct",nativeAction,display.toString()),3).let {
+                    it.exitCode==0 && !it.timedOut && it.output.contains("RESULT=invoked ")
+                }
+            } else false
+        } else labels.any { clickLabel(root, NeshanDrivingLabels.normalize(it)) }
+        if (invoked) {
             AppLog.info("NeshanRoute", "clicked stage=${progress.step} destination=${request.destination.name}")
             progress.clicked(now)
         }
         val routeIds = NeshanConfigStore.profile?.labels("routeIds")
             ?: listOf("address_panel_upcoming_step_frame", "streetNameNormal", "streetNameCompact")
-        if (progress.verify(routeIds.any { visible(root, it) }, now)) {
+        val guidanceVisible=routeIds.any { visible(root, it) }
+        if (progress.verify(guidanceVisible, now)) {
             request.completed = true
             AppLog.info("NeshanRoute", "route guidance verified destination=${request.destination.name}")
         }
@@ -210,6 +234,20 @@ class NeshanDrivingService : AccessibilityService() {
             AppLog.info(TAG, "menu entry timed out menuClicked=$menuClicked")
             dump(root, "entry-timeout")
             session.consume()
+            return
+        }
+        if (profile.driving.has("nativeEntry")) {
+            if(now<nativeDrivingRetryAt)return
+            nativeDrivingRetryAt=now+1500L
+            val display=if(rootIsCard)
+                com.abrar.voyahiran.feature.launcher.LauncherEmbeddedMapSurface.automationDisplayId ?: return
+                else 0
+            val result=com.abrar.voyahiran.core.bridge.BridgeClient.run(listOf("neshan-direct","free-driving",display.toString()),3)
+            if(result.exitCode==0 && !result.timedOut) {
+                session.consume()
+                verifyUntil=now+8000L
+                AppLog.info(TAG,"native free-driving entry dispatched; awaiting visible confirmation")
+            } else AppLog.changed(TAG,"native free-driving entry pending exit=${result.exitCode}")
             return
         }
         // This menu route is available at rest, unlike the speed-dependent map button.
