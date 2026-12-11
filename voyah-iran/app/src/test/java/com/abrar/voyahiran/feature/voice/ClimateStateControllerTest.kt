@@ -57,4 +57,22 @@ class ClimateStateControllerTest {
             {assertEquals(-1,pending);writes++;pending=(state+1)%3;sentAt=clock},{},{clock},{clock+=it})
         c.set("AC_RECIRC_AIR",2);assertEquals(2,writes);assertEquals(2,state)
     }
+    @Test fun cardNeverSelectsAutomatic() {
+        assertEquals(1,AirCirculationPolicy.toggleTarget(0))
+        assertEquals(0,AirCirculationPolicy.toggleTarget(1))
+        assertEquals(0,AirCirculationPolicy.toggleTarget(2))
+    }
+    @Test fun externalToInternalWaitsForHvacKeyDebounce() {
+        var state=1; var clock=0L; var last=-1000L; val writes=mutableListOf<Long>()
+        val c=ClimateStateController({state},{
+            writes+=clock
+            if(clock-last>=500) {state=(state+1)%3;last=clock}
+        },{},{clock},{clock+=it})
+        c.set("AC_RECIRC_AIR",0)
+        assertEquals(0,state)
+        assertEquals(2,writes.size)
+        assertTrue(writes[1]-writes[0]>=500)
+        c.set("AC_RECIRC_AIR",0)
+        assertEquals(2,writes.size)
+    }
 }

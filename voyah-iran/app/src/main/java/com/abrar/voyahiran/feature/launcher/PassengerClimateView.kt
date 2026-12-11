@@ -218,7 +218,7 @@ internal class PassengerClimateView @JvmOverloads constructor(context: Context, 
                         buttonY in 301f..351f->{buttons.forEachIndexed{i,key->val center=82f+(i/3)*226f+(i%3)*69f
                             if(abs(buttonX-center)<30)when{
                                 key.startsWith("blow_")&&valid("getAirSupplyStatus",0..6)->onCommand("airflow",when(key){"blow_face"->"face";"blow_foot"->"feet";else->"windshield"})
-                                key=="cycle"&&valid("getAirCirculationMode",0..2)->onCommand("recirculation",((value("getAirCirculationMode")+1)%3).toString())
+                                key=="cycle"&&valid("getAirCirculationMode",0..2)->onCommand("recirculation",com.abrar.voyahiran.feature.voice.AirCirculationPolicy.toggleTarget(value("getAirCirculationMode")).toString())
                                 valid(field(key),0..1)->onCommand(if(key=="switch")"power" else key,if(active(key))"0" else "1")
                             }
                         }}

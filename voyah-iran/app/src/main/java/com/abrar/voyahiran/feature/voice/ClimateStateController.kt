@@ -34,9 +34,19 @@ class ClimateStateController(
         }
         // Recirculation cycles across internal=0, external=1, auto=2.
         val limit = if (field == "AC_RECIRC_AIR") 2 else 1
+        var lastPulse: Long? = null
         repeat(limit) {
+            if (field == "AC_RECIRC_AIR") {
+                lastPulse?.let { sent ->
+                    val remaining = AirCirculationPolicy.MIN_PULSE_INTERVAL_MS - (now() - sent)
+                    if (remaining > 0) sleep(remaining)
+                    current = sample()
+                    if (current == desired) return
+                }
+            }
             val before = current
             pulse(field)
+            lastPulse = now()
             val deadline = now() + 2000
             do {
                 sleep(100)

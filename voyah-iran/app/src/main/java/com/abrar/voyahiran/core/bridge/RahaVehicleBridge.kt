@@ -17,6 +17,17 @@ import java.io.File
 
 /** Runs only inside the authenticated root bridge. Uses the installed OEM SDK's enums and parceling. */
 object RahaVehicleBridge {
+    private val circulationLock = Any()
+    private var circulationFinishedAt: Long? = null
+    private fun circulationCommand(action: () -> Unit) = synchronized(circulationLock) {
+        circulationFinishedAt?.let { last ->
+            val wait = com.abrar.voyahiran.feature.voice.AirCirculationPolicy.MIN_PULSE_INTERVAL_MS -
+                (android.os.SystemClock.elapsedRealtime() - last)
+            if (wait > 0) Thread.sleep(wait)
+        }
+        try { action() } finally { circulationFinishedAt = android.os.SystemClock.elapsedRealtime() }
+    }
+
     internal fun setLauncherFan(level:Int):CommandResult = try {
         require(level in 0..7);check(BridgeSubscriptionSession.vipActive)
         val sdk=OemSession()
@@ -279,12 +290,13 @@ object RahaVehicleBridge {
         }
         fun write(write: RahaWrite) {
             if (write.family == "air-state") {
-                ClimateStateController(
+                val applyState = { ClimateStateController(
                     { airValue(it).toInt() },
                     { field -> write(RahaWrite("air", field, 1)) },
                     { AppLog.info("RahaVehicle", "climate $it") },
                     manualFan = { value -> write(RahaWrite("air", "AC_BLOWER", value)) }
-                ).set(write.field, write.value)
+                ).set(write.field, write.value) }
+                if (write.field == "AC_RECIRC_AIR") circulationCommand(applyState) else applyState()
                 return
             }
             if (write.family == "qg") {

@@ -1,0 +1,39 @@
+Recirculation correction, 2026-12-11
+
+Card used (feedback+1)%3: from external (1) it explicitly requested auto (2).
+Card now requests internal (0) from external/auto and external (1) from internal.
+No geometry or artwork changes.
+
+Shared Raha ClimateStateController already targeted the requested feedback, but
+sent the second OEM key pulse immediately after observing the first transition.
+Live original-code reproduction on H97X: internal->external succeeded;
+external->internal returned "feedback unchanged; toggle not retried" and actual
+feedback remained auto (2). A later request reached internal (0).
+
+Inspected H97C/H97X OEM AC_RECIRC_AIR setter carries a one-bit key event, not an
+absolute internal/external value. The bundle setter uses the same key event.
+No supported direct selector bypassing intermediate auto was established.
+Do not send feedback enum values as raw setter values.
+
+Correction: maintain a minimum 500 ms between the two confirmed circulation key
+pulses; resample before the second pulse and skip it if target already reached.
+Unchanged feedback is still an error, never a blind repeated toggle. Other
+climate keys and explicit voice auto requests retain compatibility.
+
+Nine ClimateStateController tests pass, including binary card targets, delayed
+feedback, no-op repeat, stale-feedback rejection and debounce regression.
+Signed release assembled and installed with updated bridge.
+Physical/feedback validation of the corrected timing is recorded below.
+
+Live verification after final install:
+Four successive app-bridge requests external/internal/external/internal all
+succeeded without a user repeat. Final OEM feedback getAirCirculationMode=0.
+Shared bridge also serializes circulation commands and waits 500 ms after the
+previous command, covering consecutive card/voice requests as well as pulses
+within one request. First failed burst experiment demonstrated why this was
+needed. Final tests: 9 passed, release build passed, diff whitespace clean.
+
+Limitation: this fixes binary selection and failure to complete a request. It
+does NOT eliminate the OEM intermediate automatic state; observed transition
+external(1)->automatic(2)->internal(0) remains. Do not claim a direct two-state
+hardware command or that automatic is never entered, even briefly.
