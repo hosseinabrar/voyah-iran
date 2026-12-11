@@ -2,6 +2,11 @@
 <!-- Shared by production and passenger_climate_preview.xml.
      Coordinates use the card's 770 x 370 design canvas, not screen pixels.
      x/y = top-left of PNG (including its transparent padding).
+     Window/feet share the dashboard's OEM 1920x720 to 770x370 center-crop:
+     scale=370/720, xOffset=-108.3333, yOffset=0 (rounded to design pixels).
+     Live OEM window bounds: 570,15,786,257; feet: 450,467,473,240
+     and 1057,466,473,240. Transparent PNG margins are included.
+     Owner adjustment: feet shifted upward by 15 design pixels (2026-12-11).
      Preserve width/height ratio when resizing. -->
 <resources>
     <integer name="air_face_left_x">85</integer>
@@ -19,18 +24,18 @@
     <integer name="air_face_right_width">160</integer>
     <integer name="air_face_right_height">160</integer>
 
-    <integer name="air_window_x">235</integer>
-    <integer name="air_window_y">65</integer>
-    <integer name="air_window_width">300</integer>
-    <integer name="air_window_height">98</integer>
+    <integer name="air_window_x">185</integer>
+    <integer name="air_window_y">8</integer>
+    <integer name="air_window_width">404</integer>
+    <integer name="air_window_height">132</integer>
 
-    <integer name="air_foot_left_x">175</integer>
-    <integer name="air_foot_left_y">190</integer>
-    <integer name="air_foot_left_width">180</integer>
-    <integer name="air_foot_left_height">55</integer>
+    <integer name="air_foot_left_x">123</integer>
+    <integer name="air_foot_left_y">225</integer>
+    <integer name="air_foot_left_width">243</integer>
+    <integer name="air_foot_left_height">123</integer>
 
-    <integer name="air_foot_right_x">415</integer>
-    <integer name="air_foot_right_y">190</integer>
-    <integer name="air_foot_right_width">180</integer>
-    <integer name="air_foot_right_height">55</integer>
+    <integer name="air_foot_right_x">435</integer>
+    <integer name="air_foot_right_y">224</integer>
+    <integer name="air_foot_right_width">243</integer>
+    <integer name="air_foot_right_height">123</integer>
 </resources>

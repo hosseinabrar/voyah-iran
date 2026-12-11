@@ -1,0 +1,38 @@
+Passenger climate airflow alignment — 2026-12-11
+
+Reference: owner's currently open factory AC application, H97X build659.
+Captured screenshot and UI hierarchy in ../work/compass-pressure-20261211/
+ac-reference.png and ac-layout.xml (relative to parent Voyah folder).
+
+The approved dashboard background fills the 770x370 card by center-cropping
+OEM 1920x720 artwork: s=370/720, offsetX=(770-1920*s)/2=-108.3333.
+Previously window/feet used unrelated hand-positioned rectangles. Feet were
+compressed to 180x55 although their original image is 473x240.
+
+Measured live OEM window: x570 y15 w786 h257 (including transparent margins).
+Feet full rectangles: left x450 y467 w473 h240; right x1057 y466 w473 h240.
+Accessibility bounds clip at y640; full source drawable/layout height is 240.
+Window asset original 786x257; foot original 473x240. Baked frames retain
+padding/aspect, with lower bitmap resolution only.
+
+Applying the dashboard transform, rounding to card design pixels:
+window 185,8,404,132; left foot 123,240,243,123; right foot 435,239,243,123.
+Face outlets, dashboard, controls, fonts and animation timing/assets unchanged.
+Shared position XML applies to production and editor preview.
+
+Native renderer verified for face, feet, window and window+feet, both themes.
+Render fixture now waits for loaded airflow assets and freezes the frame after
+state publication; no substitute image or generated UI is used.
+Results: app/build/reports/passenger-climate/climate-{dark,light}-{0,2,4,3}.png.
+
+Owner revision: move both foot outlets up 15 design pixels (y225/y224).
+Opacity audit: factory foot PNG peak alpha=35/255; baked dark/light peak alpha
+also 35/255. Runtime further multiplied alpha by 215/255 (dark) or 180/255
+(light). Removed that extra attenuation: draw at paint alpha=255, retaining
+native PNG alpha and existing theme tint. No artificial boost to source alpha.
+Native previews rerendered for both themes and all four airflow combinations.
+
+Review status: owner still finds airflow too faint after removing runtime alpha
+attenuation. Further visual intensity matching is deferred; current opacity is
+not approved as final. Latest 15-pixel/opacity revision rendered successfully but
+has not been installed on the headunit; preceding geometry revision was installed.

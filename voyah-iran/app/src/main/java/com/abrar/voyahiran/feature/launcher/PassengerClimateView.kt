@@ -105,7 +105,8 @@ internal class PassengerClimateView @JvmOverloads constructor(context: Context, 
         fun frame(name:String,rect:RectF){
             val path="passenger/baked/air-${if(light)"light"else "dark"}-$name.png"
             val b=artwork(path)?:return
-            paint.shader=null;paint.color=Color.WHITE;paint.alpha=if(light)180 else 215
+            // OEM frames already encode the airflow transparency; do not dim it twice.
+            paint.shader=null;paint.color=Color.WHITE;paint.alpha=255
             paint.colorFilter=null
             c.drawBitmap(b,null,rect,paint);paint.colorFilter=null;paint.alpha=255
         }

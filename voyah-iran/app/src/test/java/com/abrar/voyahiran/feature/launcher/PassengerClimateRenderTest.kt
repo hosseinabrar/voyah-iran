@@ -28,13 +28,19 @@ class PassengerClimateRenderTest {
         val view=PassengerClimateView(RuntimeEnvironment.getApplication());view.layout(0,0,770,370);view.update(sample())
         PassengerClimateView::class.java.getDeclaredField("airflowTime").apply{isAccessible=true}.setLong(view,1400L)
         val output=File("build/reports/passenger-climate").apply{mkdirs()}
-        for(light in listOf(false,true)){
+        for(light in listOf(false,true)) for(mode in listOf(0,2,4,3)) {
             view.light=light
+            view.update(sample().put("getAirSupplyStatus",mode))
             val b=Bitmap.createBitmap(770,370,Bitmap.Config.ARGB_8888)
             // Allow asynchronous production artwork to arrive before capturing the frozen frame.
             repeat(10){view.draw(Canvas(b));Thread.sleep(30);org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()}
+            val ready=PassengerClimateView::class.java.getDeclaredField("airReady").apply{isAccessible=true}
+            val deadline=System.nanoTime()+10_000_000_000L
+            while(!ready.getBoolean(view) && System.nanoTime()<deadline){Thread.sleep(20);org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()}
+            assertTrue("Airflow frames must be loaded",ready.getBoolean(view))
+            PassengerClimateView::class.java.getDeclaredField("airflowTime").apply{isAccessible=true}.setLong(view,1400L)
             view.draw(Canvas(b))
-            File(output,"climate-${if(light)"light" else "dark"}.png").outputStream().use{b.compress(Bitmap.CompressFormat.PNG,100,it)}
+            File(output,"climate-${if(light)"light" else "dark"}-$mode.png").outputStream().use{b.compress(Bitmap.CompressFormat.PNG,100,it)}
             assertTrue(b.getPixel(385,100)!=b.getPixel(385,365));b.recycle()
         }
     }
