@@ -13,6 +13,8 @@ class LauncherMapPreview(private val context: Context, private val scope: Corout
     private var mapInCard=false
     private var recenteredDisplay: Int? = null
     private var cardSeenAt = 0L
+    private var recenterJob: Job? = null
+    private var transferGeneration = 0L
     private var drivingAccessRetryAt = 0L
     private suspend fun restoreDrivingAccess() {
         if (packageName != com.abrar.voyahiran.feature.navigation.NavigationPreferences.NESHAN ||
@@ -169,25 +171,29 @@ class LauncherMapPreview(private val context: Context, private val scope: Corout
     }
     private fun move(id: Int, claim: Boolean, done: (() -> Unit)? = null) {
         if(closed || busy)return
+        transferGeneration++
         recenteredDisplay=null;cardSeenAt=0L
+        recenterJob?.cancel(); recenterJob=null
         busy=true
         mapInCard=false;embedded.cluster(false)
         departingUntil=0L
-        error(LOADING)
+        error(TRANSFER)
         job=scope.launch {
             var mask: LauncherTransferMask? = null
             var destinationReady = false
             try {
                 moves.withLock {
                     if(closed || ((fullscreen || !active) && id!=0))return@withLock
-                    val before=withContext(Dispatchers.IO) {
-                        ProcessCommandRunner().run(listOf("su","0","launcher-map-status",packageName,"0"),4)
+                    // Cover the target before even querying/moving the foreign task.
+                    // A card overlay is independent of HOME's SurfaceView/window redraws.
+                    val cover = if(id==0) null else {
+                        val position=IntArray(2)
+                        view.getLocationOnScreen(position)
+                        android.graphics.Rect(position[0],position[1],position[0]+view.width,position[1]+view.height)
                     }
-                    val maskDisplay=transferMaskDisplay(id,if(before.exitCode==0 && !before.timedOut)before.output else "")
-                    if (maskDisplay != null) {
-                        mask = LauncherTransferMask(context,packageName,maskDisplay)
-                        check(mask!!.show()) { "Map transfer cover did not draw on display=$maskDisplay" }
-                    }
+                    mask = LauncherTransferMask(context,packageName,view.display?.displayId ?: 0,cover)
+                    check(mask!!.show()) { "Map transfer cover did not draw" }
+                    val coveredAt=android.os.SystemClock.elapsedRealtime()
                     val clean = !claim && id != 0 && packageName.isNotBlank() &&
                         LauncherMapWakeSession.pending &&
                         (context.applicationContext as com.abrar.voyahiran.VoyahIranApplication).subscriptions.vipAllowed &&
@@ -206,39 +212,17 @@ class LauncherMapPreview(private val context: Context, private val scope: Corout
                         error(if(r.output.contains("passenger display")) "نقشه روی نمایشگر شاگرد است" else "نقشه در دسترس نیست")
                         com.abrar.voyahiran.core.logging.AppLog.info("LauncherMap",r.output)
                     } else if(id==0) {
-                        fullscreen=true;initialAttempted=false;error("");done?.invoke()
-                        // HOME stop/surface callbacks can delay Main by seconds on the
-                        // vehicle ROM. Keep readiness polling off that lifecycle queue.
-                        val readyStarted=android.os.SystemClock.elapsedRealtime()
-                        destinationReady = withContext(Dispatchers.IO) {
-                            withTimeoutOrNull(8000) {
-                                var stable=0
-                                while (isActive) {
-                                    val status=ProcessCommandRunner().run(
-                                        listOf("su","0","launcher-map-status",packageName,"0"),4)
-                                    stable=if(status.exitCode==0 && !status.timedOut &&
-                                        isVisibleHere(status.output,0) && status.output.contains("MAP_FITTED=1")) stable+1 else 0
-                                    if(stable>=2) {
-                                        com.abrar.voyahiran.core.logging.AppLog.info("LauncherMap",
-                                            "central readiness confirmed elapsedMs=${android.os.SystemClock.elapsedRealtime()-readyStarted}")
-                                        return@withTimeoutOrNull true
-                                    }
-                                    delay(120)
-                                }
-                                false
-                            } == true
-                        }
-                        com.abrar.voyahiran.core.logging.AppLog.info("LauncherMap",
-                            "central readiness UI resumed elapsedMs=${android.os.SystemClock.elapsedRealtime()-readyStarted}")
+                        fullscreen=true;initialAttempted=false;error(TRANSFER);done?.invoke()
+                        destinationReady=awaitMapReady(0,coveredAt)
                         com.abrar.voyahiran.core.logging.AppLog.info("LauncherMap", "central transfer fitted=$destinationReady")
                     }
                     else {
-                        // Keep the opaque card above SurfaceView until both ownership and output are ready.
-                        check(awaitCardReady(id)) { "Map transfer did not produce a ready card surface" }
                         embedded.fitCard()
-                        if(!closed && active && embedded.displayId == id) error("")
+                        check(awaitMapReady(id,coveredAt)) { "Map has not reached card size" }
                         destinationReady=true
-                        com.abrar.voyahiran.core.logging.AppLog.info("LauncherMap","card transfer ready display=$id maskDisplay=$maskDisplay")
+                        if(!closed && active && embedded.displayId == id) error("")
+                        requestRecenter(id)
+                        com.abrar.voyahiran.core.logging.AppLog.info("LauncherMap","card transfer fitted display=$id")
                     }
                 }
             } catch(e:CancellationException) {throw e}
@@ -267,37 +251,47 @@ class LauncherMapPreview(private val context: Context, private val scope: Corout
             delay(150)
         }
     }
-    private suspend fun awaitCardReady(id: Int): Boolean {
-        return withTimeoutOrNull(12_000L) {
-            var confirmations = 0
-            while (!closed && active && !fullscreen && embedded.displayId == id) {
-                val status = withContext(Dispatchers.IO) {
-                    ProcessCommandRunner().run(listOf("su", "0", "launcher-map-status", packageName, id.toString()), 4)
+    private suspend fun awaitMapReady(id:Int, coveredAt:Long):Boolean {
+        // Keep the committed black cover for at least 1.5 s in both directions.
+        // Transfer runs underneath; suspend only this coroutine, never the UI thread.
+        val remaining=1500L-(android.os.SystemClock.elapsedRealtime()-coveredAt)
+        if(remaining>0) delay(remaining)
+
+        val started=android.os.SystemClock.elapsedRealtime()
+        return withTimeoutOrNull(8000L) {
+            while(!closed && (id==0 || active && embedded.displayId==id)) {
+                val status=withContext(Dispatchers.IO) {
+                    ProcessCommandRunner().run(listOf("su","0","launcher-map-status",packageName,id.toString()),4)
                 }
-                val ready = status.exitCode == 0 && !status.timedOut && isVisibleHere(status.output, id) &&
-                    embedded.attached && outputReady()
-                confirmations = if (ready) confirmations + 1 else 0
-                if (confirmations >= 2) return@withTimeoutOrNull true
-                delay(150)
+                // Reveal on destination geometry. Rendering, drag and recenter must
+                // not keep the transfer cover up after the task has reached its size.
+                if(status.exitCode==0 && !status.timedOut && isVisibleHere(status.output,id) &&
+                    status.output.contains("MAP_FITTED=1")) {
+                    com.abrar.voyahiran.core.logging.AppLog.info("LauncherMap","size ready display=$id elapsedMs=${android.os.SystemClock.elapsedRealtime()-started}")
+                    return@withTimeoutOrNull true
+                }
+                delay(120)
             }
             false
         } ?: false
     }
-    /** PixelCopy reports whether the live SurfaceView has a buffer; never expose the anchor alone. */
-    private suspend fun outputReady(): Boolean {
-        val bitmap = android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888)
-        val result = CompletableDeferred<Boolean>()
-        try {
-            android.view.PixelCopy.request(view, bitmap, { code ->
-                bitmap.recycle()
-                result.complete(code == android.view.PixelCopy.SUCCESS)
-            }, android.os.Handler(android.os.Looper.getMainLooper()))
-        } catch (_: IllegalArgumentException) {
-            bitmap.recycle()
-            return false
+    private fun requestRecenter(id: Int) {
+        if (closed || fullscreen || !active || embedded.displayId != id ||
+            packageName != com.abrar.voyahiran.feature.navigation.NavigationPreferences.NESHAN ||
+            recenteredDisplay == id || recenterJob?.isActive == true) return
+        val arrival = android.os.SystemClock.elapsedRealtime()
+        cardSeenAt = arrival
+        recenterJob = scope.launch {
+            val camera = withContext(Dispatchers.IO) {
+                com.abrar.voyahiran.core.bridge.BridgeClient.run(listOf("neshan-direct", "recenter", id.toString()), 3)
+            }
+            if (closed || fullscreen || !active || embedded.displayId != id || cardSeenAt != arrival) return@launch
+            val accepted = camera.exitCode == 0 && !camera.timedOut &&
+                (camera.output.startsWith("RECENTER_RESULT=applied ") || camera.output.startsWith("RECENTER_RESULT=accepted "))
+            if (accepted) recenteredDisplay = id
+            com.abrar.voyahiran.core.logging.AppLog.info("NeshanRecenter",
+                "display=$id accepted=$accepted elapsedMs=${android.os.SystemClock.elapsedRealtime()-arrival}")
         }
-        // The callback owns the bitmap even if the transfer is cancelled while copying.
-        return withTimeoutOrNull(1000) { result.await() } ?: false
     }
     fun showInCard() {
         if(ensureDisplay()) move(embedded.displayId!!,true)
@@ -307,6 +301,7 @@ class LauncherMapPreview(private val context: Context, private val scope: Corout
         if(closed)return
         // A page change must not reattach/resize an already live virtual display.
         if(active && !fullscreen && monitor?.isActive==true)return
+        if(fullscreen) error(TRANSFER)
         active=true
         fullscreen=false
         runCatching {embedded.active(true)}.onFailure {error("نقشه در دسترس نیست")}
@@ -316,12 +311,13 @@ class LauncherMapPreview(private val context: Context, private val scope: Corout
             while(isActive && !closed && !fullscreen) {
                 val id=embedded.displayId
                 if(id!=null && embedded.attached && !busy) {
-                    try { moves.withLock {
-                        if(busy || closed || fullscreen)return@withLock
+                    try { run {
+                        if(busy || closed || fullscreen)return@run
+                        val observedGeneration = transferGeneration
                         val r=withContext(Dispatchers.IO) {
                             ProcessCommandRunner().run(listOf("su","0","launcher-map-status",packageName,id.toString()),4)
                         }
-                        if(busy || !active || !embedded.attached || embedded.displayId!=id || android.os.SystemClock.elapsedRealtime()<departingUntil)return@withLock
+                        if(observedGeneration != transferGeneration || busy || !active || !embedded.attached || embedded.displayId!=id || android.os.SystemClock.elapsedRealtime()<departingUntil)return@run
                         if(r.exitCode==0 && !r.timedOut) {
                             if (isVisibleHere(r.output,id) && LauncherMapWakeSession.pending &&
                                 packageName.isNotBlank() &&
@@ -329,31 +325,13 @@ class LauncherMapPreview(private val context: Context, private val scope: Corout
                                 com.abrar.voyahiran.feature.navigation.NeshanVoiceNavigation.pending == null &&
                                 (context.applicationContext as com.abrar.voyahiran.VoyahIranApplication).subscriptions.vipAllowed) {
                                 move(id, false)
-                                return@withLock
+                                return@run
                             }
                             val inCard=isVisibleHere(r.output,id)
                             if (inCard) restoreDrivingAccess()
                             error(if(inCard) "" else if(r.output.contains("MAP_DISPLAY=1 ")) "نقشه روی نمایشگر شاگرد است" else "نقشه در دسترس نیست")
                             if(!inCard) {recenteredDisplay=null;cardSeenAt=0L}
-                            else if(packageName==com.abrar.voyahiran.feature.navigation.NavigationPreferences.NESHAN && recenteredDisplay!=id) {
-                                val now=android.os.SystemClock.elapsedRealtime()
-                                if(cardSeenAt==0L)cardSeenAt=now
-                                // Wait for the resized card layout, once per arrival, not each heartbeat.
-                                if(now-cardSeenAt>=500) {
-                                    val arrival=cardSeenAt
-                                    val camera=withContext(Dispatchers.IO) {
-                                        com.abrar.voyahiran.core.bridge.BridgeClient.run(listOf("neshan-direct","recenter",id.toString()),3)
-                                    }
-                                    // A reply from a previous arrival must not complete the current one.
-                                    if(closed || fullscreen || !active || !mapInCard || embedded.displayId!=id || cardSeenAt!=arrival)return@withLock
-                                    val confirmed=camera.exitCode==0 && !camera.timedOut && camera.output.startsWith("RECENTER_RESULT=applied ")
-                                    val accepted=camera.exitCode==0 && !camera.timedOut && camera.output.startsWith("RECENTER_RESULT=accepted ")
-                                    val exhausted=android.os.SystemClock.elapsedRealtime()-arrival>=5000
-                                    com.abrar.voyahiran.core.logging.AppLog.info("NeshanRecenter",
-                                        "display=$id arrival=$arrival accepted=$accepted confirmed=$confirmed exhausted=$exhausted exit=${camera.exitCode} timedOut=${camera.timedOut} result=${camera.output.take(700)}")
-                                    if(accepted || confirmed || exhausted)recenteredDisplay=id
-                                }
-                            }
+                            else requestRecenter(id)
                         } else if(r.exitCode!=75) error("نقشه در دسترس نیست")
                     } } catch(e:CancellationException) {throw e}
                     catch(e:Exception) {error("نقشه در دسترس نیست")}
@@ -485,6 +463,7 @@ class LauncherMapPreview(private val context: Context, private val scope: Corout
             return true
         }
 
+        internal const val TRANSFER = "__map_transfer__"
         internal const val LOADING = "در حال نمایش نقشه…"
         internal fun transferMaskDisplay(destination:Int,status:String):Int? = when {
             destination==0 -> 0

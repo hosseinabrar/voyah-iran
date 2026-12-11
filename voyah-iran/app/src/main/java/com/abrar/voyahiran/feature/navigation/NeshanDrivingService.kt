@@ -13,7 +13,24 @@ import com.abrar.voyahiran.core.logging.AppLog
 /** Operates Neshan's visible menu and reads its upcoming-turn panel, without coordinates. */
 @Suppress("DEPRECATION") // Nodes are pooled on the car's Android 11 and must be recycled there.
 class NeshanDrivingService : AccessibilityService() {
-    private val handler = Handler(Looper.getMainLooper())
+    // Accessibility node queries synchronously wait for the other app. Never run
+    // them on HOME's UI thread, especially during display reconfiguration.
+    private val worker = android.os.HandlerThread("NeshanAccessibility").apply { start() }
+    private val handler = Handler(worker.looper)
+    @Volatile private var closed = false
+    private val focusQueued = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val focusRequested = java.util.concurrent.atomic.AtomicBoolean(false)
+    private fun requestInspection(forceFocus: Boolean = true) {
+        if (forceFocus) focusRequested.set(true)
+        if (closed || !focusQueued.compareAndSet(false, true)) return
+        handler.post {
+            focusQueued.set(false)
+            if (!closed) {
+                runCatching { if (focusRequested.getAndSet(false) || !session.inside) inspectFocus() }.onFailure { AppLog.error(TAG, "focus inspection failed", it) }
+                if (session.inside) schedule()
+            }
+        }
+    }
     private val session = NeshanEntrySession()
     private var verifyUntil = 0L
     private var menuClicked = false
@@ -24,12 +41,17 @@ class NeshanDrivingService : AccessibilityService() {
         com.abrar.voyahiran.feature.launcher.LauncherEmbeddedMapSurface.automationDisplayId != null
     private val cardWatch = object : Runnable {
         override fun run() {
-            if (cardVisible && enabled) inspectFocus()
+            if (closed) return
+            runCatching { if (cardVisible && enabled) inspectFocus() }
+                .onFailure { AppLog.error(TAG, "card inspection failed", it) }
             handler.postDelayed(this, 1500L)
         }
     }
     private var tickPending = false
-    private val tick = Runnable { tickPending = false; inspect() }
+    private val tick = Runnable {
+        tickPending = false
+        if (!closed) runCatching { inspect() }.onFailure { AppLog.error(TAG, "inspection failed", it) }
+    }
     private val preferences get() = NavigationPreferences(this)
     private val enabled get() = (application as VoyahIranApplication).subscriptions.vipAllowed &&
         (preferences.autoDriving || preferences.voiceNavigationEnabled || com.abrar.voyahiran.feature.launcher.LauncherPreferences.clusterMap(this))
@@ -47,14 +69,14 @@ class NeshanDrivingService : AccessibilityService() {
         handler.postDelayed(cardWatch, 1500L)
         NeshanVoiceNavigation.serviceConnected = true
         AppLog.info(TAG, "accessibility connected; menu entry + visible navigation reader")
-        inspectFocus()
+        requestInspection()
     }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (!enabled) { reset(); return }
-        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
-            event?.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED || !session.inside) inspectFocus()
-        if (session.inside) schedule()
+        // Do not retain the framework-owned event or query nodes in this callback.
+        requestInspection(event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
+            event?.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED)
     }
+
     private fun inspectFocus() {
         if (!enabled) { reset(); return }
         val root = automationRoot() ?: return
@@ -74,7 +96,7 @@ class NeshanDrivingService : AccessibilityService() {
         } finally { root.recycle() }
     }
     private fun schedule() {
-        if (!tickPending) { tickPending = true; handler.postDelayed(tick, 350) }
+        if (!closed && !tickPending) { tickPending = true; handler.postDelayed(tick, 350) }
     }
     private fun inspect() {
         if (!enabled || !session.inside) { reset(); return }
@@ -323,19 +345,21 @@ class NeshanDrivingService : AccessibilityService() {
     private fun reset() {
         handler.removeCallbacks(tick); tickPending = false; session.leave(); verifyUntil = 0L; menuClicked = false; cardFollowRetryAt = 0L
     }
-    override fun onInterrupt() { NeshanVoiceNavigation.pending?.failure = "Accessibility interrupted"; reset() }
+    override fun onInterrupt() { handler.post { NeshanVoiceNavigation.pending?.failure = "Accessibility interrupted"; reset() } }
     override fun onDestroy() {
-        handler.removeCallbacks(cardWatch)
+        closed = true
+        handler.removeCallbacksAndMessages(null)
+        worker.quitSafely()
         if (instance === this) instance = null
         NeshanVoiceNavigation.serviceConnected = false
         NeshanVoiceNavigation.pending?.failure = "Accessibility disconnected"
-        reset(); super.onDestroy()
+        super.onDestroy()
     }
     companion object {
         @Volatile var clusterRouting=false
             private set
         private const val TAG = "NeshanDriving"
         private var instance: NeshanDrivingService? = null
-        internal fun inspectForRoute() { instance?.let { it.inspectFocus(); it.schedule() } }
+        internal fun inspectForRoute() { instance?.let { it.requestInspection() } }
     }
 }

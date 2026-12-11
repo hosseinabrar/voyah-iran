@@ -139,8 +139,24 @@ class LauncherDashboard(context: Context) : android.widget.FrameLayout(context) 
     }
     var weather = LauncherWeatherState()
         set(value) { if(field==value)return;field=value;weatherView.state=value }
+    private var mapCoverAlpha = 0f
+    private var mapCoverAnimation: android.animation.ValueAnimator? = null
     var mapMessage = LauncherMapPreview.LOADING
-        set(value) { if(field==value)return;field = value; invalidate() }
+        set(value) {
+            if(field==value)return
+            mapCoverAnimation?.cancel()
+            val wasCovered=field==LauncherMapPreview.TRANSFER
+            field=value
+            if(value==LauncherMapPreview.TRANSFER) mapCoverAlpha=1f
+            else if(value.isEmpty() && wasCovered) {
+                mapCoverAnimation=android.animation.ValueAnimator.ofFloat(mapCoverAlpha,0f).apply {
+                    duration=350
+                    addUpdateListener { mapCoverAlpha=it.animatedValue as Float; invalidate() }
+                    start()
+                }
+            } else mapCoverAlpha=0f
+            invalidate()
+        }
     var onMap: () -> Unit = {}
     var onShowMap: () -> Unit = {}
     private val mapLight get() = bitmaps.get(R.drawable.launcher_map_default_light)
@@ -169,7 +185,7 @@ class LauncherDashboard(context: Context) : android.widget.FrameLayout(context) 
             staticArtwork.draw(c,"central-card-${if(lightTheme)"light"else "dark"}-${h.toInt()}",RectF(x,y,x+w,y+h))
         }
         card(887f,0f,428f,660f); card(1331f,0f,428f,426f); card(1331f,442f,428f,218f)
-        if(mapMessage.isNotEmpty()) {
+        if(mapMessage.isNotEmpty() && mapMessage!=LauncherMapPreview.TRANSFER) {
             val mapDefault=if(lightTheme)mapLight else mapDefault
             val scale=maxOf(871f/mapDefault.width,660f/mapDefault.height)
             val dw=mapDefault.width*scale;val dh=mapDefault.height*scale
@@ -200,7 +216,7 @@ class LauncherDashboard(context: Context) : android.widget.FrameLayout(context) 
             staticArtwork.draw(c,"loading-${if(lightTheme)"light"else "dark"}",RectF(375f,440f,495f,560f))
             c.restore()
             if(isShown) postInvalidateOnAnimation()
-        } else if(mapMessage.isNotEmpty()) {
+        } else if(mapMessage.isNotEmpty() && mapMessage!=LauncherMapPreview.TRANSFER) {
             staticArtwork.draw(c,"show-map-${if(lightTheme)"light"else "dark"}",RectF(285f,465f,585f,535f))
             text("Show Map",435f,510f,27f,Color.WHITE,center=true)
         }
@@ -261,6 +277,11 @@ class LauncherDashboard(context: Context) : android.widget.FrameLayout(context) 
         }
         paint.colorFilter=null
         c.restore()
+        if(mapCoverAlpha>0f) {
+            paint.shader=null; paint.color=Color.BLACK; paint.alpha=(255*mapCoverAlpha).toInt()
+            c.drawRoundRect(RectF(0f,0f,871f,660f),16f,16f,paint)
+            paint.alpha=255
+        }
         c.restore()
     }
     internal var clockTime:()->Long={System.currentTimeMillis()}
@@ -300,7 +321,7 @@ class LauncherDashboard(context: Context) : android.widget.FrameLayout(context) 
             when {
                 x<871 -> {
                     if(mapMessage.isEmpty())onMap()
-                    else if(mapMessage != LauncherMapPreview.LOADING) onShowMap()
+                    else if(mapMessage != LauncherMapPreview.LOADING && mapMessage != LauncherMapPreview.TRANSFER) onShowMap()
                 }
                 x in 887f..1315f -> when {
                     mediaButton(x,y)>=0 -> Unit
@@ -314,6 +335,7 @@ class LauncherDashboard(context: Context) : android.widget.FrameLayout(context) 
     }
     override fun performClick():Boolean {super.performClick();return true}
     override fun onDetachedFromWindow() {
+        mapCoverAnimation?.cancel()
         bitmaps.stop()
         coverAnimation?.cancel();oldCover=null;coverFade=1f
         buttonAnimations.forEach {it?.cancel()}

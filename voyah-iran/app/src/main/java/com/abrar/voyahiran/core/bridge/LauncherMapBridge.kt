@@ -93,7 +93,7 @@ internal object LauncherMapBridge {
                 "-a", "android.intent.action.VIEW", "-d", "geo:${args[3].toDouble()},${args[4].toDouble()}",
                 "-p", pkg, "-f", "0x10000000"), 8)
         }
-        if(args[0]=="launcher-map-status") {
+        if(args[0] in listOf("launcher-map-status", "launcher-map-frame")) {
             // Status queries prefer an actually visible map over a background copy.
             val visibleStack=candidates.firstOrNull {
                 (it.javaClass.getField("topActivity").get(it) as? ComponentName)?.packageName==pkg &&
@@ -102,7 +102,7 @@ internal object LauncherMapBridge {
             val current=visibleStack?.let { it.javaClass.getField("displayId").getInt(it) } ?: -1
             val top=visibleStack?.let { (it.javaClass.getField("topActivity").get(it) as? ComponentName)?.packageName==pkg } == true
             val visible=visibleStack?.let { runCatching { it.javaClass.getField("visible").getBoolean(it) }.getOrDefault(top) } == true
-            val fitted = if (current in 0..1 && visibleStack != null) runCatching {
+            val fitted = if (current >= 0 && visibleStack != null) runCatching {
                 val bounds = visibleStack.javaClass.getField("bounds").get(visibleStack) as android.graphics.Rect
                 val global = Class.forName("android.hardware.display.DisplayManagerGlobal")
                 val info = global.getMethod("getDisplayInfo", Int::class.javaPrimitiveType)
@@ -110,7 +110,12 @@ internal object LauncherMapBridge {
                 bounds.isEmpty || (bounds.width() >= info.javaClass.getField("logicalWidth").getInt(info) * .9 &&
                     bounds.height() >= info.javaClass.getField("logicalHeight").getInt(info) * .9)
             }.getOrDefault(false) else false
-            CommandResult(0,"MAP_DISPLAY=$current MAP_VISIBLE=${if(top && visible) 1 else 0} MAP_FITTED=${if(fitted) 1 else 0}")
+            val frame = if(args[0]=="launcher-map-frame" && current==destination && top && visible && fitted) {
+                val result=ProcessCommandRunner(useBridge=false).run(
+                    listOf("/system/bin/dumpsys","gfxinfo",pkg,"framestats"),2)
+                if(result.exitCode==0 && !result.timedOut) MapFrameReadiness.latestFrame(result.output) else 0L
+            } else 0L
+            CommandResult(0,"MAP_DISPLAY=$current MAP_VISIBLE=${if(top && visible) 1 else 0} MAP_FITTED=${if(fitted) 1 else 0} MAP_FRAME_NS=$frame")
         } else {
         if (stack != null) {
             val taskIds=stack.javaClass.getField("taskIds").get(stack) as IntArray

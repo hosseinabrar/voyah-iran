@@ -49,19 +49,31 @@ object BridgeServer {
         }
     }
 
+    private val workLanes = BridgeWorkLanes()
+
     private val comfortLocks = ComfortExecutionLocks()
 
-    private fun handle(socket: Socket, token: String, runner: ProcessCommandRunner, execution: java.util.concurrent.locks.ReentrantLock) {
+    private fun handle(socket: Socket, token: String, runner: ProcessCommandRunner, execution: java.util.concurrent.locks.ReentrantLock, prepared: BridgeRequest? = null) {
         var handedOff=false
         try {
             try {
                 socket.soTimeout = 3000
                 val input = DataInputStream(socket.getInputStream())
                 val output = DataOutputStream(socket.getOutputStream())
-                val parsed = BridgeProtocol.read(input, token)
+                val parsed = prepared ?: BridgeProtocol.read(input, token)
+                if (prepared == null) {
+                    val resolved = BridgePolicy.resolve(parsed.arguments, android.os.Build.VERSION.SDK_INT)
+                    try {
+                        workLanes.execute(resolved, Runnable { handle(socket, token, runner, execution, parsed) })
+                        handedOff = true
+                    } catch (_: java.util.concurrent.RejectedExecutionException) {
+                        reply(output, parsed.id, CommandResult(75, "Bridge busy; no command executed"))
+                    }
+                    return
+                }
                 val request = parsed.id
                 val command = BridgePolicy.resolve(parsed.arguments, android.os.Build.VERSION.SDK_INT)
-                val operationLock = comfortLocks.forOperation(command?.firstOrNull().orEmpty(), execution)
+                val operationLock = if (workLanes.isDisplay(command?.firstOrNull().orEmpty())) workLanes.displayLock else comfortLocks.forOperation(command?.firstOrNull().orEmpty(), execution)
                 if(command!=null && command.firstOrNull()=="launcher-vehicle" && command.getOrNull(1) in listOf("watch","watch-central","watch-passenger")) {
                     try {
                         watchPool.execute {
@@ -87,6 +99,7 @@ object BridgeServer {
                 else if (command == listOf("steering-back", "center")) LegacySteeringBack.press()
                 else if(command.first()=="launcher-vehicle" && command[1] in listOf("read","refresh","telemetry")) LauncherVehicleBridge.execute(command[1],command.getOrElse(2){""})
                 else if(command==listOf("launcher-vehicle","audio","read")) LauncherVehicleBridge.execute("audio","read")
+                else if (command.take(2) == listOf("neshan-direct", "recenter")) neshan.recenter(command.getOrNull(2)?.toIntOrNull())
                 else if (command.first() == "cluster-h97a") H97aClusterBridge.command(command[1])
                 else if (command.first() == "cluster-music") ClusterMusicBridge.command(command[1])
                 else if (command.first() == "launcher-startup") LauncherStartupBridge.open()
@@ -111,7 +124,7 @@ object BridgeServer {
                                 runner.run(listOf("/system/bin/am", "force-stop", "--user", "0", command[1]), parsed.timeout)
                             else runner.run(listOf("/system/bin/pm", "uninstall", "--user", "0", command[1]), parsed.timeout)
                         }
-                        "launcher-map-theme", "launcher-map-clean", "launcher-map", "launcher-map-claim", "launcher-map-status", "launcher-map-release", "launcher-map-route" -> LauncherMapBridge.execute(command)
+                        "launcher-map-theme", "launcher-map-clean", "launcher-map", "launcher-map-claim", "launcher-map-status", "launcher-map-frame", "launcher-map-release", "launcher-map-route" -> LauncherMapBridge.execute(command)
                         "launcher-home" -> {
                             val enable=command[1]=="enable" && BridgeSubscriptionSession.vipActive
                             val access=if(enable && android.os.Build.VERSION.SDK_INT==28) runner.run(LauncherDrawerAccess.arguments,5) else CommandResult(0,"")

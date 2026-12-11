@@ -97,21 +97,7 @@ internal class NeshanHookManager {
                 return CommandResult(0, "NESHAN_AUTO=" + data.toString())
             }
             "status" -> Unit
-            "recenter" -> {
-                check(BridgeSubscriptionSession.vipActive && display != null && display in 2..10000)
-                if (!ready || child?.isAlive != true) return CommandResult(75, "Neshan hook not ready")
-                val process = child ?: return CommandResult(75, "hook_missing")
-                val token = java.util.UUID.randomUUID().toString()
-                val reply = RecenterReply(process)
-                recenterReplies[token] = reply
-                try {
-                    process.outputStream.apply { write("recenter $display $token ${System.currentTimeMillis()+10000}\n".toByteArray()); flush() }
-                    reply.signal.await(1500, TimeUnit.MILLISECONDS)
-                    val result = reply.result ?: "ack_timeout"
-                    AppLog.info("NeshanRecenter", "request=$token display=$display result=$result")
-                    return CommandResult(if(result == "applied" || result == "accepted") 0 else 75, "RECENTER_RESULT=$result request=$token")
-                } finally { recenterReplies.remove(token) }
-            }
+            "recenter" -> return recenter(display)
             else -> error("Unsupported Neshan command")
         }
         CommandResult(0, "NESHAN_DIRECT=" + when {
@@ -121,6 +107,27 @@ internal class NeshanHookManager {
             else -> "WAITING"
         })
     } catch (e: Exception) { CommandResult(1, "Neshan direct setup failed: ${e.message}") } }
+    fun recenter(display: Int?): CommandResult = try {
+        check(BridgeSubscriptionSession.vipActive && display != null && display in 2..10000)
+        val process = child?.takeIf { ready && it.isAlive }
+        if (process == null) CommandResult(75, "Neshan hook not ready") else {
+            val token = java.util.UUID.randomUUID().toString()
+            val reply = RecenterReply(process)
+            recenterReplies[token] = reply
+            try {
+                synchronized(process.outputStream) {
+                    process.outputStream.write("recenter $display $token ${System.currentTimeMillis()+10000}\n".toByteArray())
+                    process.outputStream.flush()
+                }
+                reply.signal.await(1500, TimeUnit.MILLISECONDS)
+                val result = reply.result ?: "ack_timeout"
+                AppLog.info("NeshanRecenter", "request=$token display=$display result=$result")
+                CommandResult(if(result == "applied" || result == "accepted") 0 else 75,
+                    "RECENTER_RESULT=$result request=$token")
+            } finally { recenterReplies.remove(token) }
+        }
+    } catch (e: Exception) { CommandResult(1, "Neshan recenter failed: ${e.message}") }
+
     private fun prepareFiles() {
         if (filesReady) return
         val source = File("/data/local/tmp/voyahiran-bridge/roa/frida-inject")
@@ -243,7 +250,7 @@ internal class NeshanHookManager {
             AppLog.info("NeshanDirect", "attached pid=$pid, direct route model; background updates require vehicle test")
         }
         if (now() >= pingAt) {
-            child?.let { it.outputStream.write("ping\n".toByteArray()); it.outputStream.flush() }
+            child?.let { synchronized(it.outputStream) { it.outputStream.write("ping\n".toByteArray()); it.outputStream.flush() } }
             pingAt = now() + 1000
         }
         val value = sample?.takeIf { routeEnabled && ready && now() - it.at in 0..5000 }
@@ -308,7 +315,7 @@ internal class NeshanHookManager {
         synchronized(stateLock) { child = null; ready = false; sample = null; pid = "" }
         clearDisplay()
         if (process != null) {
-            runCatching { process.outputStream.write("disable\n".toByteArray()); process.outputStream.flush() }
+            runCatching { synchronized(process.outputStream) { process.outputStream.write("disable\n".toByteArray()); process.outputStream.flush() } }
             // Scoped supervisor observes pipe EOF and terminates/reaps its own child.
             // Shell must not gain permission to signal unrelated security domains.
             runCatching { process.outputStream.close() }

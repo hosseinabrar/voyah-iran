@@ -8,7 +8,7 @@ import com.abrar.voyahiran.core.logging.AppLog
 import com.abrar.voyahiran.core.shell.CommandResult
 import kotlinx.coroutines.*
 
-/** All access is on the application's main thread (Raha + AccessibilityService). */
+/** Voice orchestration stays on Main; accessibility observations arrive from its serial worker. */
 internal object NeshanVoiceNavigation {
     data class Destination(val name: String, val latitude: Double, val longitude: Double)
     // Coordinates from each dealer's map link in the official Soroush Motor dealer directory.
@@ -16,16 +16,16 @@ internal object NeshanVoiceNavigation {
         "soroush_central" to Destination("نمایندگی مرکزی سروش موتور", 35.59486389160156, 51.29362487792969),
         "shahpary" to Destination("نمایندگی شاهپری", 35.7361246, 51.4933056)
     )
-    class Request(val destination: Destination, var progress: NeshanRouteProgress) {
+    class Request(val destination: Destination, @Volatile var progress: NeshanRouteProgress) {
         val startup = NeshanStartupGate()
-        var displayId: Int? = null
-        var destinationSent = false
-        var entered = false
-        var completed = false
-        var failure: String? = null
+        @Volatile var displayId: Int? = null
+        @Volatile var destinationSent = false
+        @Volatile var entered = false
+        @Volatile var completed = false
+        @Volatile var failure: String? = null
     }
-    var pending: Request? = null; private set
-    var serviceConnected = false
+    @Volatile var pending: Request? = null; private set
+    @Volatile var serviceConnected = false
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var routeJob: Job? = null
 
