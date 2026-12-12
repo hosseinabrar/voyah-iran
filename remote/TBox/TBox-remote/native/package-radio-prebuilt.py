@@ -3,6 +3,7 @@
 The C partition executor is intentionally separate from ordinary file replacement.
 This archive contains no guessed active-slot numbers, device keys or calibration.
 """
+import os
 from pathlib import Path
 import gzip
 import hashlib
@@ -11,7 +12,7 @@ import json
 import tarfile
 
 BOX=Path(__file__).resolve().parents[1]
-WORK=BOX.parents[2].parent/'work'
+WORK=Path(os.environ.get('VI_TBOX_INPUT_ROOT', BOX/'build-inputs/sources'))
 X=BOX.parent/'TBox-antenna/payload'
 NAMES=('install.sh','preflight.sh','bootstrap.sh','connect.sh','rollback.sh',
        'reconcile.sh','TBox-network.timer','TBox-network.service','common.sh','uninstall.sh','TBox-antenna.service','apns.tsv','apn-override',
@@ -22,14 +23,22 @@ C={
     'md1dsp':('X-md1dsp.img.raw','acb63e0bc1af3bbd884520e7f04a689f9f3bab1b108ce4aec1b627e592b3f9d1'),
 }
 
+def checked_bytes(data,digest,name):
+    if hashlib.sha256(data).hexdigest()==digest:return data
+    normalized=data.replace(b'\r\n',b'\n')
+    if hashlib.sha256(normalized).hexdigest()==digest:return normalized
+    raise ValueError('X radio payload checksum: '+name)
+
+
 def build():
     files={}
     for name in NAMES:files['2.0.7/'+name]=(X/name).read_bytes()
+    files['2.0.7/SHA256SUMS']=b'\n'.join(files['2.0.7/SHA256SUMS'].splitlines())+b'\n'
     # Do not ship a stale checksum list with modified lifecycle scripts.
     for line in files['2.0.7/SHA256SUMS'].decode().splitlines():
         digest,name=line.split(None,1)
-        if hashlib.sha256((X/name).read_bytes()).hexdigest()!=digest:
-            raise ValueError('X radio payload checksum: '+name)
+        data=checked_bytes((X/name).read_bytes(),digest,name)
+        if '2.0.7/'+name in files:files['2.0.7/'+name]=data
     profile={'2.0.7':{'kind':'persistent-file-overlay'},'2.2.2':{'kind':'modem-dsp-partitions','images':[]}}
     for partition,(name,expected) in C.items():
         data=(WORK/'tbox-radio-repair-20261114'/name).read_bytes()

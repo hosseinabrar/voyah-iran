@@ -5,3 +5,6 @@ voyah-iran/raha-runtime/src/main/assets/raha-intent/model.delta filter=lfs diff=
 
 # Preserve exact payload bytes across Windows/macOS checkouts (SHA256SUMS).
 remote/TBox/TBox-antenna/payload/** -text
+
+# Owner-approved private build inputs: preserve exact firmware/key bytes.
+remote/TBox/TBox-remote/build-inputs/** -text

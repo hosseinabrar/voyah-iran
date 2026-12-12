@@ -22,6 +22,14 @@ if (-not $settings.StorePassword) {
     & (Join-Path $PSScriptRoot 'Edit-BuildSettings.ps1') -SettingsPath $settingsPath
     $settings=Get-VoyahBuildSettings $settingsPath
 }
+# Always rebuild TBox before computing the Android reuse fingerprint.
+# A missing prerequisite or failed build must never package an older payload.
+$tboxBuilder=Join-Path $PSScriptRoot 'prepare-tbox.py'
+if ($PythonExe) { & $PythonExe $tboxBuilder }
+elseif (Get-Command py -ErrorAction SilentlyContinue) { & py -3 $tboxBuilder }
+elseif (Get-Command python -ErrorAction SilentlyContinue) { & python $tboxBuilder }
+else { throw 'Python 3.9+ is required to build the TBox payload.' }
+if ($LASTEXITCODE -ne 0) { throw 'TBox build failed; Android and installer publish stopped.' }
 . (Join-Path $PSScriptRoot 'Payload-Reuse.ps1')
 $installerRoot=Split-Path -Parent $PSScriptRoot
 $receipt=Join-Path $PSScriptRoot 'PayloadReuse.local.json'

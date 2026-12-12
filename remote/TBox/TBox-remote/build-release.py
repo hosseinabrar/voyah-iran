@@ -65,6 +65,12 @@ def build(public, storage_root):
             env={**os.environ, 'GOGARBLE': 'voyah/remote', 'CGO_ENABLED': '0', 'GOOS': system, 'GOARCH': arch})
 
 
+def release_bytes(source):
+    data=source.read_bytes()
+    # Git on Windows can check scripts out with CRLF; target is always Linux.
+    return data.replace(b'\r\n',b'\n') if source.suffix=='.sh' or data.startswith(b'#!') else data
+
+
 def package(output, authority, storage_root):
     storage_secret = storage_root.read_bytes()
     files = {name: BOX / name for name in LAUNCHERS}
@@ -78,6 +84,7 @@ def package(output, authority, storage_root):
     for name, source in files.items():
         if not source.is_file() or source.stat().st_size == 0:
             raise ValueError('Missing or empty package dependency: ' + name)
+    contents={name:release_bytes(source) for name,source in files.items()}
     # Fail closed if a later build change accidentally restores readable product code.
     if any(n.endswith('.py') or n.endswith('/control-plans.json') or n.endswith('python-runtime.tar.gz') for n in files):
         raise ValueError('Product source leaked into release')
@@ -89,20 +96,21 @@ def package(output, authority, storage_root):
             if marker in data:
                 raise ValueError('Protection audit failed: ' + name)
     # Explicit allowlist excludes dumps, credentials, logs, diagnostics and old agents.
-    sums = ''.join(hashlib.sha256(files['telemetry-payload/' + ALIASES.get(name,name)].read_bytes()).hexdigest()
+    sums = ''.join(hashlib.sha256(contents['telemetry-payload/' + ALIASES.get(name,name)]).hexdigest()
                    + '  ' + ALIASES.get(name,name) + '\n' for name in sorted(PAYLOAD))
-    (BOX / 'telemetry-payload/SHA256SUMS').write_text(sums)
+    (BOX / 'telemetry-payload/SHA256SUMS').write_bytes(sums.encode())
     # Sign exactly the archive allowlist, not unrelated files in a working tree.
     with tempfile.TemporaryDirectory(prefix='install-sign-', dir=BOX / 'dist') as temp:
         import shutil
         stage = Path(temp)
         for name in PAYLOAD:
-            shutil.copyfile(BOX / 'telemetry-payload' / name, stage / ALIASES.get(name,name))
+            (stage / ALIASES.get(name,name)).write_bytes(contents['telemetry-payload/' + ALIASES.get(name,name)])
         run('go', 'run', './tools/install-sign', '--action', 'sign', '--authority', str(authority),
             '--payload', str(stage), '--release', hashlib.sha256(sums.encode()).hexdigest())
         for name in ('manifest.json', 'manifest.sig'):
             shutil.copyfile(stage / name, BOX / 'telemetry-payload' / name)
             files['telemetry-payload/' + name] = BOX / 'telemetry-payload' / name
+            contents['telemetry-payload/' + name] = files['telemetry-payload/' + name].read_bytes()
     output.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=output.name + '.', suffix='.new', dir=output.parent)
     os.close(fd)
@@ -110,11 +118,11 @@ def package(output, authority, storage_root):
         with zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as z:
             for name, source in sorted(files.items()):
                 info = zipfile.ZipInfo.from_file(source, 'TBox-remote/' + name)
-                executable = name.endswith('.command') or name.startswith('dist/') or name.endswith('/adb') or (name.startswith('telemetry-payload/') and source.stat().st_mode & 0o111)
+                executable = name.endswith('.command') or name.startswith('dist/') or name.endswith('/adb') or (name.startswith('telemetry-payload/') and (contents[name].startswith((b'#!',b'\x7fELF'))))
                 info.create_system = 3
                 info.external_attr = (0o100755 if executable else 0o100644) << 16
                 info.compress_type = zipfile.ZIP_DEFLATED
-                z.writestr(info, source.read_bytes())
+                z.writestr(info, contents[name])
             z.writestr('TBox-remote/telemetry-payload/SHA256SUMS', sums)
         with zipfile.ZipFile(tmp) as z:
             if z.testzip() is not None:
@@ -131,7 +139,12 @@ def package(output, authority, storage_root):
             with zipfile.ZipFile(headunit_tmp, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as z:
                 for name, source in sorted(files.items()):
                     if name.startswith('telemetry-payload/'):
-                        z.write(source, name.removeprefix('telemetry-payload/'))
+                        info=zipfile.ZipInfo(name.removeprefix('telemetry-payload/'))
+                        info.create_system=3
+                        executable=contents[name].startswith((b'#!',b'\x7fELF'))
+                        info.external_attr=(0o100755 if executable else 0o100644)<<16
+                        info.compress_type=zipfile.ZIP_DEFLATED
+                        z.writestr(info, contents[name])
                 z.writestr('SHA256SUMS', sums)
             with zipfile.ZipFile(headunit_tmp) as z:
                 if z.testzip() is not None: raise ValueError('Headunit payload integrity failure')
@@ -147,7 +160,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, default=BOX / 'dist/TBox-remote.zip')
     parser.add_argument('--storage-root', type=Path, default=os.environ.get('VI_TBOX_STORAGE_ROOT'))
-    parser.add_argument('--signing-key', type=Path, default=os.environ.get('VI_TBOX_SIGNING_KEY'))
+    parser.add_argument('--signing-key', type=Path, default=os.environ.get('VI_TBOX_SIGNING_KEY',str(BOX/'build-inputs/keys/authority.key')))
     args = parser.parse_args()
     authority = args.signing_key.resolve() if args.signing_key else None
     public = authority_public(authority)

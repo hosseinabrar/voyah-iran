@@ -1,9 +1,10 @@
 """Prepare IVI presentation binaries offline for the common USB/HU installer."""
+import os
 from pathlib import Path
 import hashlib,json
 from presentation_patch import patch
 BOX=Path(__file__).resolve().parents[1]
-WORK=BOX.parents[2].parent/'work'
+WORK=Path(os.environ.get('VI_TBOX_INPUT_ROOT', BOX/'build-inputs/sources'))
 SOURCES={'2.0.7':WORK/'tbox-signal-live-20261204/ivi-x','2.2.2':WORK/'charge-live-20261127/ivi'}
 def build():
  profiles={}

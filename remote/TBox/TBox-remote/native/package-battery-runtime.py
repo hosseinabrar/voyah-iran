@@ -1,9 +1,10 @@
 """Package the owner's already extracted MPU dependencies, without building or device access."""
+import os
 from pathlib import Path
 import json,hashlib,tarfile
 root=Path(__file__).resolve().parents[1]
 repo=root.parents[2]
-source=repo.parent/'work/tbox-x-remote-runtime-20261117'
+source=Path(os.environ.get('VI_TBOX_INPUT_ROOT',root/'build-inputs/sources'))/'tbox-x-remote-runtime-20261117'
 manifest=json.loads((source/'manifest.json').read_text())
 if manifest['source_sha256']!='7dd21a5181d6d7fc544703c3778547d74735bf48e77237fa548cd46a17c561f8':raise SystemExit('Unexpected owner MPU source')
 if manifest['missing_libraries']:raise SystemExit('Incomplete runtime extraction')

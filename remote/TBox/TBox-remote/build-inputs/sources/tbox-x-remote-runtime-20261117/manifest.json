@@ -1,0 +1,429 @@
+{
+  "source": "../tbox-enablement-20261108/inputs/mpu.zip",
+  "source_sha256": "7dd21a5181d6d7fc544703c3778547d74735bf48e77237fa548cd46a17c561f8",
+  "binary_sha256": "e7fb77a1bd64bbb16712c2019a9635fc1421f3c4bd6809e0b7931dabd1b786c3",
+  "missing_libraries": [],
+  "files": [
+    {
+      "image": "appfwk.ubi",
+      "path": "/usr/bin/remotecontrol",
+      "output": "bin/remotecontrol",
+      "sha256": "e7fb77a1bd64bbb16712c2019a9635fc1421f3c4bd6809e0b7931dabd1b786c3",
+      "bytes": 969432
+    },
+    {
+      "image": "system.img",
+      "path": "/lib64/libc.so.6",
+      "output": "lib/libc.so.6",
+      "sha256": "0c285c65a1e4a6420b01aa3e05cc9891a212638ddcb9dd3ca8aa0f3ea65ab1eb",
+      "bytes": 1238664
+    },
+    {
+      "image": "system.img",
+      "path": "/lib/ld-linux-aarch64.so.1",
+      "output": "lib/ld-linux-aarch64.so.1",
+      "sha256": "c3ede896e52d30327fe27eee4146edba5176983af4ce2c4e282982e9bb48cf7b",
+      "bytes": 120408
+    },
+    {
+      "image": "system.img",
+      "path": "/lib64/libgcc_s.so.1",
+      "output": "lib/libgcc_s.so.1",
+      "sha256": "febd4693c126b3295f2afb61287260007a324888a170e1ecf4875400b08b9cc6",
+      "bytes": 83792
+    },
+    {
+      "image": "system.img",
+      "path": "/lib64/libm.so.6",
+      "output": "lib/libm.so.6",
+      "sha256": "65f1320286d6c27ef7ce34c3cfe17228aa1c5809534e406e9ba32bc2dee25601",
+      "bytes": 637040
+    },
+    {
+      "image": "system.img",
+      "path": "/usr/lib64/libstdc++.so.6",
+      "output": "lib/libstdc++.so.6",
+      "sha256": "fdd343f818c39d40f7aff131ca0279b031dcb87523c65f02c3d1646d358885c5",
+      "bytes": 1304960
+    },
+    {
+      "image": "appfwk.ubi",
+      "path": "/usr/lib/libcommonconf.so.1",
+      "output": "lib/libcommonconf.so.1",
+      "sha256": "b2701b0ba3595d9d3763efd21f9823843b98444e5d5ce2df69a94007195c1931",
+      "bytes": 569880
+    },
+    {
+      "image": "system.img",
+      "path": "/lib64/libpthread.so.0",
+      "output": "lib/libpthread.so.0",
+      "sha256": "54e077bcd61f73b5187d3f8db6a44faa91cbf6a7cba6021fab4a28c5aeb3e4fe",
+      "bytes": 101648
+    },
+    {
+      "image": "system.img",
+      "path": "/lib64/libz.so.1",
+      "output": "lib/libz.so.1",
+      "sha256": "bd333acff7a2b9fc2e7ebf651d7efe78d529a4d985187310345f2d333574efd8",
+      "bytes": 79768
+    },
+    {
+      "image": "system.img",
+      "path": "/usr/lib64/libxml2.so.2",
+      "output": "lib/libxml2.so.2",
+      "sha256": "6d26dd47734fd2acad0575924d2e43abe92a1920fa590d16fb86fb6e40e494a2",
+      "bytes": 1200696
+    },
+    {
+      "image": "system.img",
+      "path": "/lib64/libdl.so.2",
+      "output": "lib/libdl.so.2",
+      "sha256": "767967e59fc23c0669e268dfdd0db1f38bfe80a27a789d18a5c342219f1d890e",
+      "bytes": 14520
+    },
+    {
+      "image": "system.img",
+      "path": "/usr/lib64/libcrypto.so.1.1",
+      "output": "lib/libcrypto.so.1.1",
+      "sha256": "c5c83f4919087f23fe73052367ecf0213558e673ab6ad82534c012b704d3d3ee",
+      "bytes": 2387640
+    },
+    {
+      "image": "system.img",
+      "path": "/usr/lib64/libglib-2.0.so.0",
+      "output": "lib/libglib-2.0.so.0",
+      "sha256": "e5ffbe7b353b2f1fb6fd2996e4d4126288de9699ad184de5c8714efdf4c54152",
+      "bytes": 1052016
+    },
+    {
+      "image": "system.img",
+      "path": "/usr/lib64/libpcre.so.1",
+      "output": "lib/libpcre.so.1",
+      "sha256": "d3babf1154cb0746005175e7de17542962d89fa7b9918ee7f41d6173f6c4623f",
+      "bytes": 223080
+    },
+    {
+      "image": "system.img",
+      "path": "/usr/lib64/libgobject-2.0.so.0",
+      "output": "lib/libgobject-2.0.so.0",
+      "sha256": "633738b0dc5397660975d7b4f1d68f57dfc6b18fb1df805eb40c5f98c543ba83",
+      "bytes": 286248
+    },
+    {
+      "image": "system.img",
+      "path": "/usr/lib64/libffi.so.6",
+      "output": "lib/libffi.so.6",
+      "sha256": "93e42d0efa14182962e0ade8cb504696b36028f4e3c78d4ac70cd8bbb3252bea",
+      "bytes": 30552
+    },
+    {
+      "image": "system.img",
+      "path": "/usr/lib64/libgio-2.0.so.0",
+      "output": "lib/libgio-2.0.so.0",
+      "sha256": "c6a3d7773beef01cb21692c5868efbbb6156bafa7cfdf48e069bd370c1445dc4",
+      "bytes": 1621184
+    },
+    {
+      "image": "system.img",
+      "path": "/lib64/libmount.so.1",
+      "output": "lib/libmount.so.1",
+      "sha256": "bd8fbca71709cfe28c4b85c502214859697dd68c4cef26d5819dcab11716a76f",
+      "bytes": 326016
+    },
+    {
+      "image": "system.img",
+      "path": "/lib64/librt.so.1",
+      "output": "lib/librt.so.1",
+      "sha256": "c70f8ecc259b47342e34cceaddfc1379f8a5120abd4e8ba0f5c3934ff9628a83",
+      "bytes": 27448
+    },
+    {
+      "image": "system.img",
+      "path": "/lib64/libuuid.so.1",
+      "output": "lib/libuuid.so.1",
+      "sha256": "5b5fc24cfe3df719000b982056d94661f5805c3909d8e779d156c04d45bffb5b",
+      "bytes": 26584
+    },
+    {
+      "image": "system.img",
+      "path": "/lib64/libblkid.so.1",
+      "output": "lib/libblkid.so.1",
+      "sha256": "57f20107ab1826e767f11b052024a29d613336bd6ab00c5077c02143fd3166a3",
+      "bytes": 297848
+    },
+    {
+      "image": "system.img",
+      "path": "/lib64/libresolv.so.2",
+      "output": "lib/libresolv.so.2",
+      "sha256": "97f27440775e46f038f457511adb8421e301e52fa256bddb5719cea2ea355792",
+      "bytes": 72384
+    },
+    {
+      "image": "system.img",
+      "path": "/usr/lib64/libgmodule-2.0.so.0",
+      "output": "lib/libgmodule-2.0.so.0",
+      "sha256": "668fcb74db880479c9e8289248ddfbd10aaab50e1bd18f15ef94f712945f8979",
+      "bytes": 14152
+    },
+    {
+      "image": "appfwk.ubi",
+      "path": "/usr/lib/libhframework.so",
+      "output": "lib/libhframework.so",
+      "sha256": "1abeca25762052de8e3ae6355f2f019c28c067c413db683267395458b702a11e",
+      "bytes": 15457424
+    },
+    {
+      "image": "system.img",
+      "path": "/usr/lib64/libboost_thread.so.1.75.0",
+      "output": "lib/libboost_thread.so.1.75.0",
+      "sha256": "a9fa14a05e72d5178f6e5874b48ac33758744bb97c0805283e6572c1e1b3ce95",
+      "bytes": 100296
+    },
+    {
+      "image": "appfwk.ubi",
+      "path": "/usr/lib/libtbox_hal.so",
+      "output": "lib/libtbox_hal.so",
+      "sha256": "e955651520635248724cce4ced4a4d086828a3abed4d592d20a1cafc04e46b00",
+      "bytes": 166504
+    },
+    {
+      "image": "system.img",
+      "path": "/usr/lib64/libbcm8955xspi.so",
+      "output": "lib/libbcm8955xspi.so",
+      "sha256": "65c77bd5269995b439aa9d018cacb971d377839e334723753e68fc54b7e28e8b",
+      "bytes": 26720
+    },
+    {
+      "image": "system.img",
+      "path": "/usr/lib64/libbcmutil.so",
+      "output": "lib/libbcmutil.so",
+      "sha256": "192036bba49100760ff0f9956d422f766c29de2080ddcbc62fcd476f4fe1606c",
+      "bytes": 88488
+    },
+    {
+      "image": "appfwk.ubi",
+      "path": "/usr/lib/libvns.so",
+      "output": "lib/libvns.so",
+      "sha256": "193d4f764c952c7e177f4afae92634402ae237a439ae1d5693c0ba6b5f3a1420",
+      "bytes": 4354936
+    },
+    {
+      "image": "appfwk.ubi",
+      "path": "/usr/lib/libhcore.so",
+      "output": "lib/libhcore.so",
+      "sha256": "920d73326a61c10faf218783595b18120a5f182daaecdf2c5ceb31254be33828",
+      "bytes": 2105280
+    },
+    {
+      "image": "appfwk.ubi",
+      "path": "/usr/lib/libhgnss.so",
+      "output": "lib/libhgnss.so",
+      "sha256": "a990e78cdc78fab27b843c5216c2fbb672b72b808f49c06f7ad09fee3567d4ba",
+      "bytes": 506688
+    },
+    {
+      "image": "system.img",
+      "path": "/usr/lib64/libql_location.so",
+      "output": "lib/libql_location.so",
+      "sha256": "8f8e32962c0d3eea1dda117fc4b77c3ac4cafa63c8c1b7afc87853649ed5a9b7",
+      "bytes": 26488
+    },
+    {
+      "image": "system.img",
+      "path": "/usr/lib64/libql_sys_log.so.1",
+      "output": "lib/libql_sys_log.so.1",
+      "sha256": "ff71117e0a75579dbe273e8fcfa373f58aaf676bdf441881187fedf2f51ca513",
+      "bytes": 9984
+    },
+    {
+      "image": "system.img",
+      "path": "/usr/lib64/libql_lib_utils.so",
+      "output": "lib/libql_lib_utils.so",
+      "sha256": "89b0a4864817db12f3929b1a65151d2f0a62cae8b528660fd14d71a47e847bb7",
+      "bytes": 79640
+    },
+    {
+      "image": "system.img",
+      "path": "/usr/lib64/libgnsshal.so",
+      "output": "lib/libgnsshal.so",
+      "sha256": "bd228a8094e41e7263e2e693b255ad9bb4ce4ead5cd64a932f0b75b8da5ab527",
+      "bytes": 143880
+    },
+    {
+      "image": "appfwk.ubi",
+      "path": "/mega/lib/libcurl.so.4",
+      "output": "lib/libcurl.so.4",
+      "sha256": "35c1f22c2a184965c76798b4897e98987174ef14c1f2494afc880c740e9df8e4",
+      "bytes": 524528
+    },
+    {
+      "image": "system.img",
+      "path": "/usr/lib64/libssl.so.1.1",
+      "output": "lib/libssl.so.1.1",
+      "sha256": "ed00784404b76a149b4e6249e6cfbb5ec25fb55f4ca1383b2a2751d21d953774",
+      "bytes": 519856
+    },
+    {
+      "image": "system.img",
+      "path": "/usr/lib64/libidn2.so.0",
+      "output": "lib/libidn2.so.0",
+      "sha256": "17b5e35da10cb9d3632e1e4eadd0699d8691b55b0a8c476cd7ba0259aac32a21",
+      "bytes": 120664
+    },
+    {
+      "image": "system.img",
+      "path": "/usr/lib64/libunistring.so.2",
+      "output": "lib/libunistring.so.2",
+      "sha256": "8fc297641911fe69483a3f1977aaeb6e77518ac675a2edd9b1b9e395e961bd4a",
+      "bytes": 1521568
+    },
+    {
+      "image": "appfwk.ubi",
+      "path": "/mega/lib/libcares.so.2",
+      "output": "lib/libcares.so.2",
+      "sha256": "5def8c8136c248076d6a4e9c81ab4331aa618a860f3613f7a82b447413e0e8b2",
+      "bytes": 84576
+    },
+    {
+      "image": "appfwk.ubi",
+      "path": "/usr/lib/libhcommon.so",
+      "output": "lib/libhcommon.so",
+      "sha256": "3046c2ba8c73efd3c75dfc16d0114ac99bc01d9c98f1b67351490a9090c59991",
+      "bytes": 1582000
+    },
+    {
+      "image": "appfwk.ubi",
+      "path": "/usr/lib/libplatformC.so",
+      "output": "lib/libplatformC.so",
+      "sha256": "b47b9af1e9288fbafef73490f2d0d728b880d0f35f691c8216f4f529946ec919",
+      "bytes": 1061928
+    },
+    {
+      "image": "appfwk.ubi",
+      "path": "/usr/lib/libprotobuf.so",
+      "output": "lib/libprotobuf.so",
+      "sha256": "5d5a3456c13bf7406e3c53bcffbcb9e25a21143b7225f344ba29adb1a2af5d2c",
+      "bytes": 24907720
+    },
+    {
+      "image": "appfwk.ubi",
+      "path": "/usr/lib/libhsms_sec.so",
+      "output": "lib/libhsms_sec.so",
+      "sha256": "170d46a803497bebfdc72ba0ec5ec5a439243137aca2ff77b0a0c01d0da0c3be",
+      "bytes": 46496
+    },
+    {
+      "image": "appfwk.ubi",
+      "path": "/usr/lib/libifacegdbus.so",
+      "output": "lib/libifacegdbus.so",
+      "sha256": "8a57efd81132a74f013c47611547239e93b6d91ecacaace39ee258f3e3b9dfa2",
+      "bytes": 6385824
+    },
+    {
+      "image": "appfwk.ubi",
+      "path": "/usr/lib/libprotobuf-c.so.1",
+      "output": "lib/libprotobuf-c.so.1",
+      "sha256": "a7dbaeb7fa8ec5a56bba86952f66d7620efc171a7629f6f4d93b30221e9a0f46",
+      "bytes": 124192
+    },
+    {
+      "image": "appfwk.ubi",
+      "path": "/usr/lib/libcomm_fw.so",
+      "output": "lib/libcomm_fw.so",
+      "sha256": "4ce201190f32b98a775357d541e8c6146232e0eaee1e0e93ee32bb045580a969",
+      "bytes": 252120
+    },
+    {
+      "image": "appfwk.ubi",
+      "path": "/usr/lib/libcomm_conf.so",
+      "output": "lib/libcomm_conf.so",
+      "sha256": "9561b054faa48bdc838c706652c5744233b590d0de7bf745d9bcb0a834ed13b4",
+      "bytes": 163696
+    },
+    {
+      "image": "appfwk.ubi",
+      "path": "/usr/lib/libuthash.so",
+      "output": "lib/libuthash.so",
+      "sha256": "6fc44e58021254983a377097f14b62cb02e6c7b6332f9727e6c4975d1aa3e8f2",
+      "bytes": 78680
+    },
+    {
+      "image": "appfwk.ubi",
+      "path": "/usr/lib/libcomm_ipc.so",
+      "output": "lib/libcomm_ipc.so",
+      "sha256": "b575f52a82929ea2b0f9dfdbc0b96ea9c865407a004166394c37c469ee35bce2",
+      "bytes": 744632
+    },
+    {
+      "image": "appfwk.ubi",
+      "path": "/usr/lib/libmxml.so",
+      "output": "lib/libmxml.so",
+      "sha256": "b3e7374fc79fa5035bfb85a44685a42f2fd05afdaa612abfb1fea07c1571640a",
+      "bytes": 207552
+    },
+    {
+      "image": "appfwk.ubi",
+      "path": "/usr/lib/libappcommon.so",
+      "output": "lib/libappcommon.so",
+      "sha256": "608bb9b176158fa9f1ab3a9ad1412dc2e3cfb0a75e0800476a4b9186176f9adb",
+      "bytes": 15758416
+    },
+    {
+      "image": "appfwk.ubi",
+      "path": "/usr/lib/libdata_queue.so",
+      "output": "lib/libdata_queue.so",
+      "sha256": "fa3d80f3435b3e90176408ca2d9130e8743bf0be86e36c814a81e353689786a7",
+      "bytes": 47344
+    },
+    {
+      "image": "system.img",
+      "path": "/usr/lib64/libboost_filesystem.so.1.75.0",
+      "output": "lib/libboost_filesystem.so.1.75.0",
+      "sha256": "c20d89e5f3578f0d81c1e3253ed69be2b6b853a376815db36faa63fe7bd19f16",
+      "bytes": 116672
+    },
+    {
+      "image": "appfwk.ubi",
+      "path": "/usr/lib/libappcommonC.so",
+      "output": "lib/libappcommonC.so",
+      "sha256": "bd7fc1b65acbfd9f59d096775716062b8a254530c950aa0f0e7e3798e1c20532",
+      "bytes": 330816
+    },
+    {
+      "image": "appfwk.ubi",
+      "path": "/usr/etc/remotecontrol/control_atoms.xml",
+      "output": "config/control_atoms.xml",
+      "sha256": "782f1538b0c46cf2db548f8bc48f0cec9131992be1da3b4af5db57e8a53f2489",
+      "bytes": 135077
+    },
+    {
+      "image": "appfwk.ubi",
+      "path": "/usr/etc/remotecontrol/control_command.xml",
+      "output": "config/control_command.xml",
+      "sha256": "01a1e6c551b10c387d506db60d680a4381edef9bcbb4edb839b55144c306f771",
+      "bytes": 32673
+    },
+    {
+      "image": "appfwk.ubi",
+      "path": "/usr/etc/remotecontrol/control_signal_mapping.xml",
+      "output": "config/control_signal_mapping.xml",
+      "sha256": "0a7107b75872c14d99b65c5b483cb2f66191ea55dfb82569106f81cab4066e4e",
+      "bytes": 3796
+    },
+    {
+      "image": "appfwk.ubi",
+      "path": "/usr/etc/remotecontrol/sys_config.xml",
+      "output": "config/sys_config.xml",
+      "sha256": "d684524acfb9b790122e58a18a5dfbc7553e7642f598eccc168c8c1050a91964",
+      "bytes": 1101
+    },
+    {
+      "image": "appfwk.ubi",
+      "path": "/usr/etc/remotecontrol/task_config.xml",
+      "output": "config/task_config.xml",
+      "sha256": "4aa165976c604a1be6771f0c77c31150225ae7bff918eaa4fb428c1e757aff9b",
+      "bytes": 688
+    }
+  ],
+  "installed": false
+}

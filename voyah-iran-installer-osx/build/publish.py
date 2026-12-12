@@ -253,6 +253,7 @@ def build_android(args, work, env, version, code, prefs):
     env = env.copy()
     env.update(JAVA_HOME=str(java_home), ANDROID_HOME=str(sdk), ANDROID_SDK_ROOT=str(sdk))
     env = signing_environment(env, Path(args.keystore).resolve(), args.alias)
+    run([sys.executable, WINDOWS / "build/prepare-tbox.py"], cwd=REPO, env=env)
     print("1/4 Building a fresh signed Android release…", flush=True)
     # No prebuilt APK fallback. A failed build cannot package yesterday's APK.
     run(["/bin/sh", ANDROID / "gradlew", "--no-daemon", "--console=plain",

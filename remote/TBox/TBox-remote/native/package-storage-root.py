@@ -1,11 +1,11 @@
 """Generate private, ignored build input. Never package the root file itself."""
 from pathlib import Path
-import argparse, os, secrets, stat
+import argparse, os, secrets
+from private_build_file import require_private
 p=argparse.ArgumentParser(description=__doc__)
 p.add_argument('--root',required=True,type=Path)
 a=p.parse_args()
-mode=a.root.lstat().st_mode
-if not stat.S_ISREG(mode) or mode & 0o077:raise SystemExit('Storage root must be a private regular file')
+require_private(a.root)
 root=a.root.read_bytes()
 if len(root)!=32:raise SystemExit('Invalid storage root')
 # Independently randomized shares keep the root bytes out of literal byte scans;

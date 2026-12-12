@@ -1,11 +1,12 @@
 """Create version-specific replacement files OFFLINE from audited source images."""
+import os
 from pathlib import Path
 import hashlib
 import json
 from sms_patch import patch
 
 BOX = Path(__file__).resolve().parents[1]
-WORK = BOX.parents[2].parent / 'work'
+WORK = Path(os.environ.get('VI_TBOX_INPUT_ROOT', BOX/'build-inputs/sources'))
 SOURCES = {
     '2.0.7': (WORK/'tbox-enablement-20261108/radio-audit/binaries/hrild', 'hrild',
               '25b8787e5bfe471abb4329c4128e942dab89544ffab4b7aca3e8901b105ed721'),

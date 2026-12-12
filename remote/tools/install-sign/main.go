@@ -1,4 +1,4 @@
-// Offline release authority. Private keys must stay outside the repository/APK/ZIP.
+// Offline release authority. Private keys must stay outside APK/ZIP outputs; repository storage is owner-managed.
 package main
 
 import (
