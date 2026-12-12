@@ -53,6 +53,29 @@ class ToolBootstrapTests(unittest.TestCase):
   self.assertIn('ensure-tbox-tools.sh --python build/launch.py',entry)
   subprocess.run(['/bin/bash','-n',str(ROOT/'voyah-iran-installer/build/ensure-tbox-tools.sh')],check=True)
 
+class NativeTableTests(unittest.TestCase):
+ def test_table_packaging_does_not_import_vehicle_runtime(self):
+  # Simulate Windows lacking fcntl, and forbid importing the runtime at all.
+  script=ROOT/'remote/TBox/TBox-remote/native/package-native-data.py'
+  code="""import builtins,runpy,sys
+original=builtins.__import__
+def guarded(name,*args,**kwargs):
+ if name in ('fcntl','control_engine','x_state'):raise ImportError('Runtime import forbidden: '+name)
+ return original(name,*args,**kwargs)
+builtins.__import__=guarded
+runpy.run_path(sys.argv[1])
+"""
+  import sys
+  subprocess.run([sys.executable,'-c',code,str(script)],check=True)
+ def test_runtime_and_packager_share_tables(self):
+  import runpy,sys
+  payload=ROOT/'remote/TBox/TBox-remote/telemetry-payload'
+  tables=runpy.run_path(str(payload/'x_signal_tables.py'))
+  with patch.dict('sys.modules',{'control_engine':type('Engine',(),{'Failure':RuntimeError})}),patch.object(sys,'path',[str(payload),*sys.path]):
+   runtime=runpy.run_path(str(payload/'x_state.py'))
+  for name in ('SIGNALS','PUBLIC_SIGNALS','MARKERS','PUBLIC_BOUNDS'):
+   self.assertEqual(runtime[name],tables[name])
+
 class PrivateKeyTests(unittest.TestCase):
  def test_posix_rejects_shared_or_symlink_key(self):
   private=module('private_build',ROOT/'remote/TBox/TBox-remote/native/private_build_file.py')
