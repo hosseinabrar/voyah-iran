@@ -78,7 +78,9 @@ done
 # Stop here if the partition cannot be remounted. Never disable verity.
 # H97A scoped-policy installation below has its own bounded, trapped maintenance transaction.
 mountpoint=/
-if awk '$2 == "/system" {found=1} END {exit !found}' /proc/mounts; then mountpoint=/system; fi
+while read -r mount_device mount_path mount_rest; do
+    if [ "$mount_path" = /system ]; then mountpoint=/system; break; fi
+done < /proc/mounts
 mount -o remount,rw "$mountpoint" || { echo 'System is read-only. No boot files changed.'; exit 20; }
 backup="/data/local/tmp/voyahiran-backup-$(date +%s)"
 mkdir "$backup"
@@ -185,13 +187,16 @@ if [ "$(getprop ro.build.version.sdk)" = 28 ] &&
     cil=/system/etc/selinux/plat_sepolicy.cil
     contexts=/system/etc/selinux/plat_file_contexts
     digest=/system/etc/selinux/plat_and_mapping_sepolicy.cil.sha256
-    for path in "$cil" "$contexts" "$digest"; do
-        [ -f "$path.vi-old" ] || cp -p "$path" "$ns/$(basename "$path").original"
+    mapping=/system/etc/selinux/mapping/28.0.cil
+    vendor_public=/vendor/etc/selinux/plat_pub_versioned.cil
+    vendor_policy=/vendor/etc/selinux/vendor_sepolicy.cil
+    for path in "$cil" "$contexts" "$digest" "$mapping" "$vendor_public" "$vendor_policy"; do
+        [ -s "$path" ] || { echo "H97A policy input missing: $path"; exit 61; }
     done
-    base="$cil.vi-old"; [ -f "$base" ] || base="$ns/plat_sepolicy.cil.original"
-    [ "$(sha256sum "$base" | cut -d ' ' -f 1)" = 0306472bcb8a95ffe97e52b83089056cf0b911541717ca1f47ff062eb7c93338 ] || { echo 'Unsupported H97A policy; no policy files changed'; exit 61; }
-    cat "$base" > "$ns/plat.new"
-    cat >> "$ns/plat.new" <<'VI_NESHAN_CIL'
+    [ -x /system/bin/secilc ] || { echo 'H97A policy compiler unavailable'; exit 61; }
+    # Use this firmware's live policy, not an old backup from another firmware.
+    # Remove only our exact known suffix. Preserve every unrelated OEM rule.
+    cat > "$ns/fragment.new" <<'VI_NESHAN_CIL'
 (type vi_neshan)
 (roletype r vi_neshan)
 (typeattributeset domain (vi_neshan))
@@ -268,13 +273,41 @@ if [ "$(getprop ro.build.version.sdk)" = 28 ] &&
 (allow vi_neshan vi_neshan_exec (file (execute_no_trans)))
 
 VI_NESHAN_CIL
-    # Validate complete policy before any protected-file replacement. Neverallow checks stay ON.
-    /system/bin/secilc -m -M true -G -c 30 "$ns/plat.new" /system/etc/selinux/mapping/28.0.cil /vendor/etc/selinux/plat_pub_versioned.cil /vendor/etc/selinux/vendor_sepolicy.cil -o "$ns/validated.policy" -f "$ns/validated.contexts"
-    base_contexts="$contexts.vi-old"; [ -f "$base_contexts" ] || base_contexts="$ns/plat_file_contexts.original"
-    [ "$(sha256sum "$base_contexts" | cut -d ' ' -f 1)" = 83f32227a1685a3a7b5864439c378b72f8c444273337005b791f3ab152e59ba6 ] || exit 62
-    cat "$base_contexts" > "$ns/contexts.new"
-    printf '\n/system/bin/vi-neshan-inject u:object_r:vi_neshan_exec:s0\n/system/bin/vi-neshan-run u:object_r:vi_neshan_exec:s0\n' >> "$ns/contexts.new"
-    { cat "$ns/plat.new"; cat /system/etc/selinux/mapping/28.0.cil; } | sha256sum | cut -d ' ' -f 1 > "$ns/digest.new"
+    cat "$cil" > "$ns/base.new"
+    if grep -q vi_neshan "$cil"; then
+        previous="$ns/fragment.new"
+        [ ! -s "$ns/installed-fragment.cil" ] || previous="$ns/installed-fragment.cil"
+        lines=$(wc -l < "$previous" | tr -d ' ')
+        tail -n "$lines" "$cil" > "$ns/suffix.new"
+        cmp -s "$previous" "$ns/suffix.new" || { echo 'H97A existing VI policy is not a recognized suffix; policy unchanged'; exit 61; }
+        total=$(wc -l < "$cil" | tr -d ' ')
+        head -n "$((total-lines))" "$cil" > "$ns/base.new"
+        if grep -q vi_neshan "$ns/base.new"; then
+            echo 'H97A conflicting VI policy definitions; policy unchanged'; exit 61
+        fi
+    fi
+    policy_version=$(cat /sys/fs/selinux/policyvers)
+    case "$policy_version" in ''|*[!0-9]*) echo 'Invalid SELinux policy version'; exit 61;; esac
+    compile_policy() {
+        /system/bin/secilc -m -M true -G -c "$policy_version" "$1" "$mapping" "$vendor_public" "$vendor_policy" -o "$ns/validated.policy" -f "$ns/validated.contexts" > "$ns/validation.log" 2>&1
+    }
+    # Validate both the firmware baseline and our additions with neverallow ON.
+    if ! compile_policy "$ns/base.new"; then
+        echo 'H97A baseline policy validation failed; policy unchanged'; cat "$ns/validation.log"; exit 61
+    fi
+    cat "$ns/base.new" "$ns/fragment.new" > "$ns/plat.new"
+    if ! compile_policy "$ns/plat.new"; then
+        echo 'H97A scoped policy validation failed; policy unchanged'; cat "$ns/validation.log"; exit 61
+    fi
+    # Replace only the two exact entries owned by this installer.
+    inject_context='/system/bin/vi-neshan-inject u:object_r:vi_neshan_exec:s0'
+    run_context='/system/bin/vi-neshan-run u:object_r:vi_neshan_exec:s0'
+    grep -Fvx -e "$inject_context" -e "$run_context" "$contexts" > "$ns/contexts.new" || [ "$?" = 1 ]
+    if grep -q vi_neshan "$ns/contexts.new"; then
+        echo 'H97A conflicting VI file contexts; policy unchanged'; exit 62
+    fi
+    printf '\n%s\n%s\n' "$inject_context" "$run_context" >> "$ns/contexts.new"
+    { cat "$ns/plat.new"; cat "$mapping"; } | sha256sum | cut -d ' ' -f 1 > "$ns/digest.new"
     base64 -d > "$ns/supervisor.new" <<'VI_NESHAN_NATIVE'
 f0VMRgIBAQAAAAAAAAAAAAIAtwABAAAA8BYBAQAAAABAAAAAAAAAAFBxAAAAAAAAAAAAAEAAOAAI
 AEAADQAMAAYAAAAEAAAAQAAAAAAAAABAAAABAAAAAEAAAAEAAAAAwAEAAAAAAADAAQAAAAAAAAgA
@@ -850,10 +883,13 @@ VI_NESHAN_RC
         cp "$ns/digest.new" "$digest.new"; chmod 644 "$digest.new"; chown 0:0 "$digest.new"; chcon u:object_r:sepolicy_file:s0 "$digest.new"; mv "$digest.new" "$digest"
         [ "$(sha256sum "$cil" | cut -d ' ' -f 1)" = "$(sha256sum "$ns/plat.new" | cut -d ' ' -f 1)" ]
         [ "$(sha256sum /system/bin/vi-neshan-run | cut -d ' ' -f 1)" = '54865bb07cdb2570e63473e900175bf904cf712cdce9da5c96dcfed5d5cd0e90' ]
-        committed=1
         setenforce 1
+        [ "$(getenforce)" = Enforcing ]
+        committed=1
     )
     [ "$(getenforce)" = Enforcing ] || exit 66
+    cp "$ns/fragment.new" "$ns/installed-fragment.cil"
+    chmod 644 "$ns/installed-fragment.cil"
     sync
     echo 'VOYAH_NESHAN_RUNTIME: installed; platform policy activates on reboot'
 fi
