@@ -28,16 +28,27 @@ def secure_checkout_keys(authority,storage):
         script=r"""
 $ErrorActionPreference='Stop'
 $path=$env:VI_BUILD_KEY_PATH
-$acl=Get-Acl -LiteralPath $path
+# Build a fresh DACL: never persist owner/group/SACL through Set-Acl.
+# The latter can request SeSecurityPrivilege even on an already private file.
+$acl=New-Object Security.AccessControl.FileSecurity
 $acl.SetAccessRuleProtection($true,$false)
-foreach($rule in @($acl.Access)){[void]$acl.RemoveAccessRuleSpecific($rule)}
 $sids=@([Security.Principal.WindowsIdentity]::GetCurrent().User.Value,'S-1-5-18','S-1-5-32-544')
 foreach($id in $sids){
  $sid=New-Object Security.Principal.SecurityIdentifier($id)
  $rule=New-Object Security.AccessControl.FileSystemAccessRule($sid,'FullControl','Allow')
  $acl.AddAccessRule($rule)
 }
-Set-Acl -LiteralPath $path -AclObject $acl
+[IO.File]::SetAccessControl($path,$acl)
+$actual=[IO.File]::GetAccessControl($path,[Security.AccessControl.AccessControlSections]::Access)
+if(-not $actual.AreAccessRulesProtected){throw 'Build key ACL still inherits permissions.'}
+$seen=@()
+foreach($rule in $actual.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])){
+ if($rule.AccessControlType -ne 'Allow' -or $rule.IdentityReference.Value -notin $sids){
+  throw 'Unexpected build key access rule after restricting permissions.'
+ }
+ $seen+=$rule.IdentityReference.Value
+}
+foreach($id in $sids){if($id -notin $seen){throw 'Missing build key access rule.'}}
 """
         subprocess.run(['powershell','-NoProfile','-NonInteractive','-Command',script],
                        env={**os.environ,'VI_BUILD_KEY_PATH':str(key)},check=True)

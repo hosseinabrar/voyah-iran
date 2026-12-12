@@ -61,6 +61,31 @@ class PrivateKeyTests(unittest.TestCase):
    private.require_private(key)
    key.chmod(0o644)
    with self.assertRaises(ValueError):private.require_private(key)
+ def test_checkout_key_acl_only_changes_dacl(self):
+  # Capture the exact Windows script without changing pathlib's host platform.
+  from types import SimpleNamespace
+  with patch.object(p,'os',SimpleNamespace(name='nt',environ=os.environ)),patch.object(p.subprocess,'run') as run:
+   p.secure_checkout_keys(p.BOX/'build-inputs/keys/authority.key',p.BOX/'build-inputs/keys/storage-root.key')
+   self.assertEqual(run.call_count,2)
+   script=run.call_args.args[0][-1]
+   self.assertIn('New-Object Security.AccessControl.FileSecurity',script)
+   self.assertIn('[IO.File]::SetAccessControl($path,$acl)',script)
+   self.assertIn('AccessControlSections]::Access',script)
+   self.assertNotIn('Set-Acl -LiteralPath',script)
+   self.assertIn('AreAccessRulesProtected',script)
+ @unittest.skipUnless(os.name=='nt','Windows ACL integration requires Windows')
+ def test_windows_acl_repeated_setup_preserves_bytes_and_privacy(self):
+  private=module('private_build_integration',ROOT/'remote/TBox/TBox-remote/native/private_build_file.py')
+  with tempfile.TemporaryDirectory() as d:
+   box=Path(d);keys=box/'build-inputs/keys';keys.mkdir(parents=True)
+   authority=keys/'authority.key';storage=keys/'storage-root.key'
+   authority.write_bytes(b'a'*64);storage.write_bytes(b's'*32)
+   with patch.object(p,'BOX',box):
+    for _ in range(2):
+     p.secure_checkout_keys(authority,storage)
+     private.require_private(authority);private.require_private(storage)
+   self.assertEqual(authority.read_bytes(),b'a'*64)
+   self.assertEqual(storage.read_bytes(),b's'*32)
  def test_windows_uses_acl_not_posix_mode(self):
   private=module('private_build_win',ROOT/'remote/TBox/TBox-remote/native/private_build_file.py')
   with tempfile.TemporaryDirectory() as d:
