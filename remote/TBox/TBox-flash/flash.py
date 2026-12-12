@@ -13,9 +13,9 @@ def main():
     vin=None if args.check_package else prompt_vin()
     action=None
     if args.stage=='mcu' and not args.check_package:
-        print('1. Back up MCU (no flash)\n2. Flash MCU using saved backup')
-        while action not in ('1','2'):action=input('Select 1 or 2: ').strip()
-    log=Log(args.stage+('-backup' if action=='1' else '-flash' if action=='2' else ''),vin)
+        print('1. Back up MCU (no flash)\n2. Flash MCU using saved backup\n3. Recover interrupted MCU flash using original backup')
+        while action not in ('1','2','3'):action=input('Select 1, 2 or 3: ').strip()
+    log=Log(args.stage+('-backup' if action=='1' else '-flash' if action=='2' else '-recovery' if action=='3' else ''),vin)
     try:
         require(sys.version_info>=(3,8),'Python 3.8+ required')
         require(sys.maxsize>2**32,'64-bit Python required')
@@ -32,7 +32,7 @@ def main():
         if args.stage=='mcu':
             from lib.mcu import flash,backup_only
             if action=='1':backup_only(log,manifest)
-            else:flash(log,manifest,folder,read_test=False,saved_backup=True)
+            else:flash(log,manifest,folder,read_test=False,saved_backup=True,recovery=action=='3')
         else:
             from lib.mpu import flash
             flash(log,manifest,folder)

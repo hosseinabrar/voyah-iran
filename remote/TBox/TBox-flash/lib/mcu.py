@@ -22,6 +22,29 @@ def blocks_from_backup(base, images, folder):
         require(end<=len(base),'MCU image out of bank')
         blocks.append((address,bytes(expected[off:end])))
     return bytes(expected),blocks
+def validate_saved_region(actual,saved,name,blocks,recovery=False):
+    require(len(actual)==len(saved),'MCU region size mismatch')
+    if recovery and name=='code0':
+        actual=bytearray(actual)
+        for addr,data in blocks:
+            off=addr-0x10000000
+            require(0<=off<=off+len(data)<=len(saved),'Recovery range outside code bank')
+            actual[off:off+len(data)]=saved[off:off+len(data)]
+    require(actual==saved,'Connected MCU differs from saved backup outside permitted ranges: '+name+'; no flash performed')
+
+def read_saved_region(link,addr,saved,name,blocks,recovery=False):
+    if not recovery or name!='code0':return link.read(addr,len(saved))
+    # Interrupted erase may leave unreadable ECC in target sectors. Read every
+    # byte outside those sectors; never relax identity/other-bank validation.
+    result=bytearray(saved);cursor=0
+    for target,data in sorted(blocks):
+        off=target-0x10000000;end=off+len(data)
+        require(cursor<=off<=end<=len(saved),'Invalid recovery sector ranges')
+        if cursor<off:result[cursor:off]=link.read(addr+cursor,off-cursor)
+        cursor=end
+    if cursor<len(saved):result[cursor:]=link.read(addr+cursor,len(saved)-cursor)
+    return bytes(result)
+
 class Link:
     def __init__(self,j,log):
         self.j=j;self.log=log
@@ -104,11 +127,13 @@ class Link:
             self.voltage();require(self.word(0xe000ed00)==0x410cc601,'M0 CPUID mismatch')
             self.read(0x10025000,4);time.sleep(.1)
         self.log.say('100/100 uncached CPUID + flash reads passed')
-    def identity(self):
+    def identity(self,allow_reset=False):
         require(self.word(0xe000ed00)==0x410cc601,'Unexpected MCU')
         require(self.word(0x17001a00)==0x80,'MCU protection state differs; no unlock/mass erase allowed')
         require(self.word(0x17007c0c)==0x10000000,'Unexpected boot vector')
-        value=validate_map(self.word(0x40240000));self.log.say('FLASH_CTL=%08x'%value)
+        value=self.word(0x40240000)
+        if not (allow_reset and value==0x110000):validate_map(value)
+        self.log.say('FLASH_CTL=%08x'%value)
 def load_snapshot(log, manifest):
     root=log.backup_path/'mcu-session'
     complete=root/'complete.private.json'
@@ -156,32 +181,37 @@ def backup_only(log, manifest):
                 except Exception as e:log.say('Core resume failed: '+str(e))
         finally:j.JLINKARM_Close()
 
-def flash(log, manifest, folder, read_test=True, saved_backup=False):
+def flash(log, manifest, folder, read_test=True, saved_backup=False, recovery=False):
+    require(not recovery or saved_backup,'Recovery requires the original saved backup')
     if saved_backup:read_test=False
     # Validate saved files before even opening the probe.
     snapshot,info=load_snapshot(log,manifest) if saved_backup else (None,None)
     j=ensure(log);link=Link(j,log);programming=False;verified=False
     try:
-        link.select('M0');link.identity();link.voltage()
+        link.select('M0');link.identity(allow_reset=recovery);link.voltage()
         if read_test:log.phase('read-test-running',vtref_mv=link.voltage());link.stable100()
         else:log.phase('timed-read-tests-skipped',reason='explicit developer option')
         link.select('M0',halt=True)
         if read_test:log.phase('read-test-m0-halted');link.stable100()
         link.select('M4',halt=True);link.select('M0',halt=True)
         if read_test:log.phase('read-test-both-halted');link.stable100()
-        link.identity()
+        link.identity(allow_reset=recovery)
+        if recovery and link.word(0x40240000)==0x110000:
+            link.set_map(0x511001,allow_reset=True)
         if saved_backup:
             current=validate_map(link.word(0x40240000))
             backup=dict(snapshot)
             if info['mapping']==0x511101:
                 backup['code0'],backup['code1']=backup['code1'],backup['code0']
+            _,recovery_blocks=blocks_from_backup(backup['code0'],manifest['mcu'],folder)
             # Match the saved device contents before any register or flash write.
             # This is validation, not another backup or timed read test.
             log.phase('validate-saved-backup')
             for name,addr,size in FLASH_REGIONS:
                 physical=('code1' if name=='code0' else 'code0') if current==0x511101 and name.startswith('code') else name
-                require(link.read(addr,size)==backup[physical],
-                        'Connected MCU differs from saved backup: '+name+'; no write performed')
+                actual=read_saved_region(link,addr,backup[physical],physical,recovery_blocks,recovery)
+                validate_saved_region(actual,backup[physical],physical,recovery_blocks,recovery)
+                log.say('Saved backup matched outside permitted flash sectors: '+physical)
             link.original_map=current
 
         else:
@@ -207,7 +237,8 @@ def flash(log, manifest, folder, read_test=True, saved_backup=False):
         j.JLINKARM_BeginDownload(0)
         for addr,data in blocks:
             require(j.JLINKARM_WriteMem(addr,len(data),C.create_string_buffer(data))==len(data),'Download buffer failed')
-        require(j.JLINKARM_EndDownload()>=0,'MCU programming failed; do not power cycle; preserve logs')
+        result=j.JLINKARM_EndDownload()
+        require(result>=0,'MCU programming failed (J-Link %d); flash may be partially erased. Preserve original backup and jlink.log; use recovery, not a new backup.'%result)
         log.phase('verify-mcu')
         j.JLINKARM_Close();require(not j.JLINKARM_Open(),'Independent reconnect failed');link.select('M0',halt=True)
         link.cmd('SetSkipDebugDeInit = 1')
@@ -221,7 +252,7 @@ def flash(log, manifest, folder, read_test=True, saved_backup=False):
     finally:
         # Never resume a partially programmed image automatically.
         try:
-            if not programming:
+            if not programming and not recovery:
                 try:link.restore_map()
                 except Exception as e:
                     log.say('Could not restore original map; keeping cores stopped: '+str(e))
@@ -229,4 +260,10 @@ def flash(log, manifest, folder, read_test=True, saved_backup=False):
                     for core in ('M4','M0'):
                         try:link.select(core);j.JLINKARM_Go()
                         except Exception as e:log.say('Core resume failed: '+str(e))
-        finally:j.JLINKARM_Close()
+        finally:
+            if not verified and (programming or recovery):
+                try:
+                    j.JLINKARM_Halt()
+                    log.say('Failure cleanup: M0 halted=%s'%j.JLINKARM_IsHalted())
+                except Exception as e:log.say('Could not confirm halt after failure: '+str(e))
+            j.JLINKARM_Close()

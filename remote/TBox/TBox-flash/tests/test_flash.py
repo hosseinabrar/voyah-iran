@@ -92,7 +92,7 @@ class FakeLink:
  fail_stable=False
  def __init__(self,j,log):self.j=j
  def select(self,*a,**kw):pass
- def identity(self):pass
+ def identity(self,allow_reset=False):pass
  def prepare_program(self):pass
  def normalize_map(self):pass
  def restore_map(self):pass
@@ -100,7 +100,10 @@ class FakeLink:
   if self.fail_stable:raise Stop('unstable')
  def voltage(self):return 3050
  def cmd(self,s):pass
- def read(self,a,n):return self.j.mem[a][:n]
+ def read(self,a,n):
+  for base,data in self.j.mem.items():
+   if base<=a and a+n<=base+len(data):return data[a-base:a-base+n]
+  raise Stop('unmapped fake memory')
 class SequencingTests(unittest.TestCase):
  def test_explicit_skip_omits_timed_tests_but_verifies(self):
   manifest,folder=firmware();probe=FakeProbe()

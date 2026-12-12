@@ -69,3 +69,45 @@ class LoaderPreparationTests(unittest.TestCase):
   with patch.object(link,'word',return_value=0x511101),patch.object(link,'set_map') as mapping:
    with self.assertRaises(Stop):link.prepare_program()
    mapping.assert_not_called()
+
+class RecoveryTests(unittest.TestCase):
+ def test_partial_erase_skipped_only_in_target_sectors(self):
+  from lib.mcu import read_saved_region,validate_saved_region
+  saved=b'x'*64;blocks=[(0x10000000,b'y'*8),(0x10000020,b'y'*16)]
+  class Reader:
+   def __init__(self):self.calls=[]
+   def read(self,a,n):
+    self.calls.append((a,n));return b'x'*n
+  r=Reader();actual=read_saved_region(r,0x10000000,saved,'code0',blocks,True)
+  self.assertEqual(r.calls,[(0x10000008,24),(0x10000030,16)])
+  validate_saved_region(actual,saved,'code0',blocks,True)
+  bad=bytearray(actual);bad[20]=0
+  with self.assertRaises(Stop):validate_saved_region(bad,saved,'code0',blocks,True)
+ def test_identity_and_other_bank_never_relaxed(self):
+  from lib.mcu import validate_saved_region
+  for region in ('nar','toc2','user_sflash','protection','code1'):
+   with self.assertRaises(Stop):validate_saved_region(b'a'*8,b'b'*8,region,[(0x10000000,b'c'*8)],True)
+ def test_normal_flash_requires_exact_backup(self):
+  from lib.mcu import validate_saved_region
+  with self.assertRaises(Stop):validate_saved_region(b'a'*8,b'b'*8,'code0',[(0x10000000,b'c'*8)],False)
+
+class WindowsLoaderTests(unittest.TestCase):
+ def test_directory_handle_lives_with_library(self):
+  from lib.jlink_setup import load_library
+  from unittest.mock import Mock
+  handle=Mock();library=Mock()
+  with patch('lib.jlink_setup.os.add_dll_directory',create=True,return_value=handle),patch('lib.jlink_setup.ctypes.CDLL',return_value=library):
+   self.assertIs(load_library(Path('vendor/JLink_x64.dll'),windows=True),library)
+   self.assertIs(library._dll_directory_handle,handle);handle.close.assert_not_called()
+ def test_failed_load_closes_directory_handle(self):
+  from lib.jlink_setup import load_library
+  from unittest.mock import Mock
+  handle=Mock()
+  with patch('lib.jlink_setup.os.add_dll_directory',create=True,return_value=handle),patch('lib.jlink_setup.ctypes.CDLL',side_effect=OSError('bad dll')):
+   with self.assertRaises(OSError):load_library(Path('vendor/JLink_x64.dll'),windows=True)
+   handle.close.assert_called_once()
+ def test_explicit_version_beats_other_installations(self):
+  from lib.jlink_setup import ordered_paths
+  with tempfile.TemporaryDirectory() as d,patch.dict(os.environ,{'JLINK_PATH':d}):
+   preferred=Path(d)/'JLink_x64.dll'
+   self.assertEqual(ordered_paths([Path('/zzz/vendor/JLink_x64.dll'),preferred])[0],preferred)

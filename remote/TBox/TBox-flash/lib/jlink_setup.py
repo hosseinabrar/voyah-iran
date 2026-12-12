@@ -14,6 +14,23 @@ def locate():
     # pathlib does not recurse into version-directory symlinks.
     linked=[p.resolve() for r in roots if r.is_dir() for p in r.iterdir() if p.is_symlink() and p.is_dir()]
     return list(dict.fromkeys(p for r in roots+linked if r.is_dir() for n in names for p in r.rglob(n)))
+def load_library(path,windows=None):
+    windows=os.name=='nt' if windows is None else windows
+    directory=os.add_dll_directory(str(path.parent)) if windows else None
+    try:
+        lib=ctypes.CDLL(str(path))
+    except BaseException:
+        if directory is not None:directory.close()
+        raise
+    # Keep search path alive for dependencies loaded later by the flash loader.
+    if directory is not None:lib._dll_directory_handle=directory
+    return lib
+
+def ordered_paths(paths):
+    preferred=os.environ.get('JLINK_PATH')
+    root=Path(preferred).expanduser().resolve() if preferred else None
+    return sorted(paths,key=lambda p:(bool(root and (p.resolve()==root or root in p.resolve().parents)),str(p)),reverse=True)
+
 def ensure(log):
     paths=locate()
     if not paths:
@@ -46,9 +63,8 @@ def ensure(log):
             dest.unlink(missing_ok=True)
             raise Stop('J-Link automatic installation failed: %s\nInstall manually (include USB driver on Windows): %s'%(e,DOWNLOAD))
         paths=locate()
-    for p in sorted(paths,reverse=True):
+    for p in ordered_paths(paths):
         try:
-            if os.name=='nt':os.add_dll_directory(str(p.parent))
-            lib=ctypes.CDLL(str(p));log.say('J-Link library: '+str(p));return lib
+            lib=load_library(p);log.say('J-Link library: '+str(p));return lib
         except OSError:continue
     raise Stop('No compatible J-Link library. Use 64-bit Python and matching J-Link Software: '+DOWNLOAD)

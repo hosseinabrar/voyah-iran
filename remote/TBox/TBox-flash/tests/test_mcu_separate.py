@@ -69,3 +69,17 @@ class SeparateTests(unittest.TestCase):
    self.assertTrue(probe.reset)
    self.assertEqual(probe.mem[0x14000000],b'x'*0x20000)
    self.assertTrue(all(0x10000000<=a<0x10108000 for a,b in probe.pending))
+
+ def test_recover_unreadable_target_preserves_identity(self):
+  manifest,folder=firmware();probe=FakeProbe();read=SavedLink.read
+  with tempfile.TemporaryDirectory() as d,self.context(probe):
+   log=FakeLog(Path(d));mcu.backup_only(log,manifest)
+   before=dict(probe.mem)
+   bank=bytearray(probe.mem[0x10000000]);bank[:0x8000]=b'\xff'*0x8000;probe.mem[0x10000000]=bytes(bank)
+   def guarded(link,a,n):
+    if not probe.begun and a<0x10030000 and a+n>0x10028000:raise Stop('target ECC unreadable')
+    return read(link,a,n)
+   with patch.object(SavedLink,'read',guarded):mcu.flash(log,manifest,folder,False,True,recovery=True)
+   self.assertEqual(log.state['status'],'success')
+   for name,a,n in mcu.FLASH_REGIONS:
+    if name!='code0':self.assertEqual(probe.mem[a],before[a])

@@ -1,0 +1,29 @@
+MCU Windows erase failure and shared recovery — 2026-12-12
+
+Private evidence: remote/TBox/TBox-flash/<VIN>/logs; original backup retained
+under <VIN>/backup/mcu-session (gitignored). VIN ending 900454.
+Windows V10.12: EndDownload returned -5 after erase began, at range
+10020000–1003ffff. No programming stage was reached. Six backup hashes verified.
+Prior successful V9.94 log had the same old-probe warnings: those warnings alone
+are not a diagnosis. Do not claim a V10.12 regression from this comparison.
+
+Local unmodified option 2 refused reset mapping 00110000. Recovery initially
+failed reading the interrupted target area, reproducibly at 10028000 with map
+remaining 00511001. This is compatible with interrupted-erase/ECC state, not
+proof of ECC root cause. Owner corrected RESET connection during investigation.
+Recovery reads all non-target ranges, identity areas, and opposite physical bank;
+only official image sector spans are skipped before write. Original snapshot
+supplies preserved bytes. No mass erase, identity writes, or Work writes.
+
+Hardware result: 20261212-135729-mcu-recovery-83658, V9.94 macOS.
+13:57:42 programming; 13:57:49 independent verification; 13:58:06 success.
+Both code banks and all four identity/config regions matched expected contents.
+Reset/Go occurred only after successful full readback. MCU official C 2.2.2.
+No MPU work performed.
+
+Shared corrections: explicit recovery menu 3, reset-state handling, bounded
+recovery read exclusions, numeric EndDownload failure reporting, best-effort
+halt on recovery/programming failure. Windows DLL search handle retained and
+explicit JLINK_PATH honored. No probe firmware update or licensing changes.
+Windows runtime remains unverified. Corrected RESET and differing DLL versions
+prevent assigning the initial erase failure to either one conclusively.
