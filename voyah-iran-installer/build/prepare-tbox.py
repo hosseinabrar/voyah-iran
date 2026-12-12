@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Shared Windows/macOS publish prerequisite. Never contacts a vehicle."""
 from pathlib import Path
-import json,os,shutil,subprocess,sys,zipfile,venv
+import json,os,shutil,subprocess,sys,zipfile,venv,hashlib,time
 from contextlib import contextmanager
 REPO=Path(__file__).resolve().parents[2]
 BOX=REPO/'remote/TBox/TBox-remote'
@@ -76,6 +76,41 @@ def build_lock():
             else:fcntl.flock(f,fcntl.LOCK_UN)
 
 
+def file_digest(path):
+    h=hashlib.sha256()
+    with path.open('rb') as f:
+        for block in iter(lambda:f.read(1024*1024),b''):h.update(block)
+    return h.hexdigest()
+
+def input_fingerprint(authority,storage,inputs):
+    # Include source changes, deletions and new non-ignored files; no timestamps.
+    raw=subprocess.check_output(['git','ls-files','-z','--cached','--others','--exclude-standard',
+        '--','remote','voyah-iran-installer/build'],cwd=REPO)
+    paths={REPO/os.fsdecode(name) for name in raw.split(b'\0') if name}
+    paths.update((authority,storage,Path(__file__).resolve()))
+    paths.update(p for p in inputs.rglob('*') if p.is_file())
+    h=hashlib.sha256()
+    for path in sorted(paths,key=str):
+        h.update(str(path).encode());h.update(b'\0')
+        h.update((file_digest(path) if path.is_file() else 'missing').encode())
+    h.update(str((sys.version,sys.platform,os.environ.get('VI_GARBLE'))).encode())
+    for tool,args in [('go',['version']),('clang',['--version']),('git',['--version'])]:
+        h.update(subprocess.check_output([tool,*args]))
+    return h.hexdigest()
+
+def reusable_build(receipt,fingerprint,outputs):
+    try:
+        saved=json.loads(receipt.read_text(encoding='utf-8'))
+        return (0<=time.time()-saved['created']<600 and saved['input']==fingerprint and
+                saved['outputs']=={str(p):file_digest(p) for p in outputs})
+    except (OSError,ValueError,KeyError,TypeError):return False
+
+def record_build(receipt,fingerprint,outputs):
+    data={'created':time.time(),'input':fingerprint,'outputs':{str(p):file_digest(p) for p in outputs}}
+    temp=receipt.with_suffix('.tmp')
+    temp.write_text(json.dumps(data),encoding='utf-8');temp.replace(receipt)
+
+
 def prepare():
     if sys.version_info<(3,9):raise RuntimeError('TBox build requires Python 3.9 or newer')
     authority,storage,inputs=configuration()
@@ -103,15 +138,24 @@ def prepare():
     missing=[name for name in sources if not (inputs/name).is_file()]
     if missing:raise RuntimeError('Missing private TBox inputs under InputsRoot: '+', '.join(missing))
     env=dict(os.environ,VI_TBOX_SIGNING_KEY=str(authority),VI_TBOX_STORAGE_ROOT=str(storage),VI_TBOX_INPUT_ROOT=str(inputs))
-    print('Building fresh signed TBox payload before Android...',flush=True)
     # No cached payload fallback: any child failure aborts publish before Gradle.
     with build_lock():
+        receipt=BOX/'dist/.publish-reuse.json'
+        outputs=[BOX/'dist/headunit-payload.zip',BOX/'dist/TBox-remote.zip']
+        fingerprint=input_fingerprint(authority,storage,inputs)
+        if reusable_build(receipt,fingerprint,outputs):
+            print('Reusing verified unchanged TBox payload from the preceding build.',flush=True)
+            return
+        receipt.unlink(missing_ok=True)
+        print('Building fresh signed TBox payload before Android...',flush=True)
         subprocess.run([sys.executable,str(BOX/'build-release.py')],cwd=REPO,env=env,check=True)
         bundle=BOX/'dist/headunit-payload.zip'
         with zipfile.ZipFile(bundle) as z:
             if z.testzip() is not None:raise RuntimeError('TBox payload ZIP integrity failure')
             for name in ('manifest.json','manifest.sig','SHA256SUMS','r1','r2','r3','r4','r5','r7'):
                 if not z.getinfo(name).file_size:raise RuntimeError('Missing TBox payload member: '+name)
+        # Some tracked generated binaries are refreshed by the build. Record final state.
+        record_build(receipt,input_fingerprint(authority,storage,inputs),outputs)
     print('Fresh TBox payload ready for APK packaging.',flush=True)
 
 if __name__=='__main__':

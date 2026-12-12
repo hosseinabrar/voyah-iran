@@ -53,6 +53,30 @@ class ToolBootstrapTests(unittest.TestCase):
   self.assertIn('ensure-tbox-tools.sh --python build/launch.py',entry)
   subprocess.run(['/bin/bash','-n',str(ROOT/'voyah-iran-installer/build/ensure-tbox-tools.sh')],check=True)
 
+class ReuseTests(unittest.TestCase):
+ def test_reuse_requires_same_inputs_intact_outputs_and_recent_success(self):
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d);receipt=root/'receipt';a=root/'a.zip';b=root/'b.zip'
+   a.write_bytes(b'one');b.write_bytes(b'two');outputs=[a,b]
+   self.assertFalse(p.reusable_build(receipt,'inputs',outputs))
+   p.record_build(receipt,'inputs',outputs)
+   self.assertTrue(p.reusable_build(receipt,'inputs',outputs))
+   self.assertFalse(p.reusable_build(receipt,'edited source',outputs))
+   a.write_bytes(b'bad')
+   self.assertFalse(p.reusable_build(receipt,'inputs',outputs))
+   a.write_bytes(b'one')
+   with patch.object(p.time,'time',return_value=p.time.time()+601):
+    self.assertFalse(p.reusable_build(receipt,'inputs',outputs))
+   b.unlink();self.assertFalse(p.reusable_build(receipt,'inputs',outputs))
+ def test_fingerprint_detects_content_change_even_with_same_size(self):
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d);source=root/'remote/main.go';source.parent.mkdir();source.write_bytes(b'one')
+   inputs=root/'inputs';inputs.mkdir();key=root/'key';key.write_bytes(b'key')
+   def output(args,**kw):return b'remote/main.go\0' if args[1]=='ls-files' else b'version'
+   with patch.object(p,'REPO',root),patch.object(p.subprocess,'check_output',side_effect=output):
+    before=p.input_fingerprint(key,key,inputs);source.write_bytes(b'two')
+    self.assertNotEqual(before,p.input_fingerprint(key,key,inputs))
+
 class CompilerPreflightTests(unittest.TestCase):
  def test_missing_git_fails_before_any_compiler_work(self):
   with patch.object(b.shutil,'which',side_effect=lambda name:None if name=='git' else name),patch.object(b,'run') as run:

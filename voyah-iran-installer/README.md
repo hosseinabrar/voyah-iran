@@ -113,3 +113,14 @@ Publish ابزارهای Python 3.10+، Git، Go 1.25+ و clang با پشتیب�
 پیش از آماده‌سازی فایل‌ها، یک برنامهٔ کوچک با همان تنظیمات نهایی برای هر چهار مقصد بیلد می‌شود و اسمبل AArch64 هم اجرا می‌شود؛ خرابی ابزار، linker یا ناسازگاری نسخه‌ها در همین مرحله متوقف می‌شود.
 
 نصاب‌های لپ‌تاپ ویندوز و مک با Go استاندارد و اطلاعات تشخیصی معمول بیلد می‌شوند؛ garble فقط برای باینری‌های لینوکسی تی‌باکس استفاده می‌شود. هیچ استثنای آنتی‌ویروس یا تغییری در تنظیمات Defender اعمال نمی‌شود.
+
+### Visual Studio Build → Publish reuse
+VS can invoke payload preparation in both Build and Publish. The shared TBox
+builder now reuses a successful build for up to ten minutes only when source,
+private inputs, tool versions and both output archive hashes match. It checks
+tracked and new non-ignored files, including content changes with unchanged size.
+Failed builds invalidate the receipt and never fall back to an old payload.
+The Android receipt records the final input state after packaging so generated
+inputs do not invalidate the immediately following Publish. Local consecutive
+TBox runs verified that the second invocation skips compilation and packaging;
+full Visual Studio execution still requires Windows validation.

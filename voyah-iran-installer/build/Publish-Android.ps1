@@ -22,7 +22,7 @@ if (-not $settings.StorePassword) {
     & (Join-Path $PSScriptRoot 'Edit-BuildSettings.ps1') -SettingsPath $settingsPath
     $settings=Get-VoyahBuildSettings $settingsPath
 }
-# Always rebuild TBox before computing the Android reuse fingerprint.
+# Validate or rebuild TBox before computing the Android reuse fingerprint.
 # A missing prerequisite or failed build must never package an older payload.
 $tboxBuilder=Join-Path $PSScriptRoot 'prepare-tbox.py'
 . (Join-Path $PSScriptRoot 'Ensure-TBoxTools.ps1')
@@ -75,7 +75,7 @@ try {
             $payloadOptions=@{ Apk=$release; FastCompression=$true }
             if ($settings.MinifyEnabled) { $payloadOptions.Mapping=Join-Path $android 'app/build/outputs/mapping/release/mapping.txt' }
             & (Join-Path $PSScriptRoot 'Prepare-Payload.ps1') @payloadOptions
-            Save-VoyahPayloadReuse $receipt $bundle $fingerprint
+            Save-VoyahPayloadReuse $receipt $bundle (Get-VoyahPayloadFingerprint $android $installerRoot "$JavaHome|$PythonExe|$Keystore|$Alias")
         }
         return
     }
@@ -89,7 +89,7 @@ try {
     Write-Host 'Android build, protection and signing completed.'
     if ($PreparePayload) {
         & (Join-Path $PSScriptRoot 'Prepare-Payload.ps1') -ProtectedRun $created[0].FullName
-        Save-VoyahPayloadReuse $receipt $bundle $fingerprint
+        Save-VoyahPayloadReuse $receipt $bundle (Get-VoyahPayloadFingerprint $android $installerRoot "$JavaHome|$PythonExe|$Keystore|$Alias")
     }
 } finally {
     $storePassword=$null; $keyPassword=$null
