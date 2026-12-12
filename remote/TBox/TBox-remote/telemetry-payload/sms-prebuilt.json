@@ -7,6 +7,6 @@
   "2.2.2": {
     "file": "sms-2.2.2.bin",
     "target": "rild",
-    "sha256": "053284b31f47e7616e1509c9afac28b7015aaa5698f12b8a5d9a2bd96d163f43"
+    "sha256": "601446dc76b5c16fb7ecc6197095d7112abad53dd15f25cd8ea91c344b85a9ca"
   }
 }

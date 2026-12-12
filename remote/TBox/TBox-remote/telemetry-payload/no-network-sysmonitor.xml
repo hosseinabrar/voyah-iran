@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<config>
+    <dnsCheckSwitch value="off"/> <!-- on or off -->
+    <checkApnIdx value="2"/> <!-- use apn index (1,2,3 or 4) -->
+    <resolveAddress value="www.baidu.com"/>
+    <dnsConfigFile value="/etc/resolv.conf"/>
+    <cpuMonitorSwitch value="on"/> <!-- on or off -->
+    <topPeriod value="30"/> <!-- unit:s -->
+    <topShowNumber value="10"/>
+    <dbusCheckSwitch value="off"/>
+    <dbusServerKey value="dbus-1/session.conf"/> <!-- default is for session dbus -->
+    <checkImsSwitch value="off"/> <!-- on or off -->
+    <ExtdataManage
+        minFreeSize="600"
+	deleteFileSw="off"
+	validFile1="messages*"
+	validFile2="log.tar"
+	validFile3="upgrade"
+	validFile4="gbev"
+	validFile5="restartCnt"
+	validFile6="iviUpgrade"
+	validFile7="log*.tgz"
+	validFile8="tbox_log*"
+	validFile9="fota"
+	validFile10="eol.log"
+	validFile11="log.tar.gz"
+    validFile12="test.file"
+    validFile13="wake_sources.txt"
+	/> <!-- minFreeSize unit:M -->
+</config>

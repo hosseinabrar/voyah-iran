@@ -24,6 +24,11 @@ class PublishTests(unittest.TestCase):
    self.assertEqual(b.release_bytes(path),b'#!/bin/sh\nset -eu\n')
    binary=Path(d)/'r1';binary.write_bytes(b'\x7fELF\r\n')
    self.assertEqual(b.release_bytes(binary),binary.read_bytes())
+ def test_linux_configuration_line_endings_are_normalized(self):
+  with tempfile.TemporaryDirectory() as d:
+   for name in ('factory-domains.txt','no-network-reboot.xml','apns.tsv','runtime.service'):
+    path=Path(d)/name;path.write_bytes(b'configuration\r\n')
+    self.assertEqual(b.release_bytes(path),b'configuration\n')
  def test_build_failure_propagates_even_with_previous_zip(self):
   with tempfile.TemporaryDirectory() as d:
    root=Path(d);key=root/'key';key.write_bytes(b'k'*64);storage=root/'storage';storage.write_bytes(b's'*32)

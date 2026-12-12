@@ -2288,3 +2288,49 @@ Regression tests cover threshold, telemetry loss, restart, successful recovery,
 receipt integrity, reminder actions and state compatibility; agent/telemetry pass.
 Live C1.0.24/code25 installed with I199/I299; pairings preserved and services
 active. Three-cycle failure/recovery tested in software, not forced on vehicle.
+
+2026-12-12 — C 2.2.2 radio signal reporting on NR/LTE anchor networks
+Live HU Internet worked while the antenna was crossed out. Modem COPS RAT=13,
+QL cell RAT=18 and data registration=1; NR PLMN bytes at cell+0x430 were
+00 f0 00, while LTE anchor valid=3 and PLMN=34 f2 53. C rild getSignalInfo
+rejected the entire signal report at 0x3ccfc because the NR PLMN was empty.
+Offline radio_signal_patch.py adds a fallback ONLY for OEM internal RAT=4,
+empty NR PLMN, nonzero OEM LTE-valid flag, and nonempty LTE PLMN. It then
+continues the original signal conversion. No fake registration, strength,
+network settings, data route, SMS or eCall changes. Unknown firmware hashes
+are rejected; X output stays unchanged. Prepared C replacement is signed in
+the ordinary install bundle and uses the existing reversible SMS/rild overlay.
+Input (after Unicode SMS patch): 053284b31f47e7616e1509c9afac28b7015aaa5698f12b8a5d9a2bd96d163f43
+Output: 601446dc76b5c16fb7ecc6197095d7112abad53dd15f25cd8ea91c344b85a9ca
+Live temporary overlay produced HU Network info 0d-02-01; user confirmed 5G
+icon without touching settings. Network also transitioned normally to 06
+(4G), then back to 0d (5G). AArch64 Unicorn tests execute the actual branch
+for valid NR, LTE fallback, invalid anchors and non-NR RATs.
+Upgrade follow-up: changing the prepared rild inode while an earlier bind
+still occupies the target caused mount(2) ENOENT on this OEM kernel. The
+upgrade path now verifies/restores its previous overlay before replacing the
+prepared file; the recorded underlying hash stays the original factory file.
+Never remove unknown mounts or bypass the previous-overlay hash check.
+Windows CRLF configuration packaging also fixed: factory-domains.txt was
+rejected by the OEM-domain policy parser. Normalize Linux text configuration
+in the signed archive, retaining binary files byte-for-byte.
+The no-network-reboot policy overlay also compares against its saved runtime
+copy before replacing/removing its own mount on upgrade. A changed signed
+source (including CRLF-to-LF normalization) is accepted only after the old
+runtime-to-live comparison succeeds; foreign overlays still fail closed.
+Apply/repeat/upgrade/restore and foreign-overlay rejection tested on X/C
+fixtures. Original policy backup remains unchanged.
+
+2026-12-12 — Separate sysmond DNS-triggered reboot policy
+Customer C rebooted with modemanager no-network flag already disabled. Boot ID
+changed, pstore showed systemd shutdown, and /mnt/hirain_data/dnsRestartCnt
+recorded three DNS restart attempts. Factory sysmond has a separate path:
+dnsCheckSwitch=on, APN2, www.baidu.com -> DNS failure -> rild restart -> system
+reboot (daily capped counter). This is independent of enable_no_net_reboot.
+The shared no-network-reboot policy now also binds a prepared sysMonitor.xml
+with only dnsCheckSwitch=off; CPU/process/MCU watchdogs are unchanged. Audited
+X/C reference XML is identical (SHA25623ade5a55afae00e0b7d591563413019f0880d89729c2ceed354d603070cf7aa).
+Original XML backed up once, own runtime overlay verified before replacement
+or restore, sysmond reloaded through the OEM supervisor. Both configurations
+are reapplied by the existing boot path and restored by uninstall. This stops
+the DNS-driven restart action; it does not pretend Internet is working.
