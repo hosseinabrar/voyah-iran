@@ -39,6 +39,20 @@ class PublishTests(unittest.TestCase):
   mac=(ROOT/'voyah-iran-installer-osx/build/publish.py').read_text()
   self.assertLess(mac.index('"build/prepare-tbox.py"'),mac.index('":app:assembleRelease"'))
 
+class ToolBootstrapTests(unittest.TestCase):
+ def test_windows_installs_before_python_build_and_keeps_interpreter(self):
+  win=(ROOT/'voyah-iran-installer/build/Publish-Android.ps1').read_text(encoding='utf-8-sig')
+  self.assertLess(win.index('$PythonExe=Ensure-TBoxTools'),win.index('& $PythonExe $tboxBuilder'))
+  tools=(ROOT/'voyah-iran-installer/build/Ensure-TBoxTools.ps1').read_text()
+  for package in ('Python.Python.3.12','GoLang.Go','LLVM.LLVM'):
+   self.assertIn(package,tools)
+  self.assertIn('if ($LASTEXITCODE -ne 0)',tools)
+  self.assertIn('Update-TBoxToolPath',tools)
+ def test_mac_bootstraps_before_loading_python(self):
+  entry=(ROOT/'voyah-iran-installer-osx/Publish.command').read_text()
+  self.assertIn('ensure-tbox-tools.sh --python build/launch.py',entry)
+  subprocess.run(['/bin/bash','-n',str(ROOT/'voyah-iran-installer/build/ensure-tbox-tools.sh')],check=True)
+
 class PrivateKeyTests(unittest.TestCase):
  def test_posix_rejects_shared_or_symlink_key(self):
   private=module('private_build',ROOT/'remote/TBox/TBox-remote/native/private_build_file.py')

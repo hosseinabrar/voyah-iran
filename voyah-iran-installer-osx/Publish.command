@@ -1,4 +1,4 @@
 #!/bin/bash
 set -euo pipefail
 cd -- "$(dirname -- "$0")"
-exec "${VI_PYTHON:-python3}" build/launch.py "$@"
+exec /bin/bash ../voyah-iran-installer/build/ensure-tbox-tools.sh --python build/launch.py "$@"
