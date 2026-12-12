@@ -3,6 +3,8 @@ import os
 from pathlib import Path
 import hashlib
 import json
+import tempfile
+from radio_signal_patch import patch as patch_radio_signal
 from sms_patch import patch
 
 BOX = Path(__file__).resolve().parents[1]
@@ -21,6 +23,9 @@ def build():
         if hashlib.sha256(data).hexdigest() != expected:
             raise ValueError('Unexpected OFFLINE source: ' + version)
         result = patch(data)
+        if version == "2.2.2":
+            with tempfile.TemporaryDirectory(prefix="radio-signal-") as work:
+                result = patch_radio_signal(result, work)
         name = 'sms-' + version + '.bin'
         (BOX/'telemetry-payload'/name).write_bytes(result)
         profiles[version] = {'file': name, 'target': target,

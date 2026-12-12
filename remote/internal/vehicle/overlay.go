@@ -176,6 +176,18 @@ func prepareSMS() error {
 	}
 	changed := current != h
 	if changed {
+		// Remove our previous bind before replacing its source inode. Stacking a
+		// new bind after renaming prepared-rild can fail with ENOENT on the OEM
+		// kernel, and would also leave the old overlay beneath the new one.
+		if exists(overlayBase + "/mount.json") {
+			if e = restoreSMS(); e != nil {
+				return e
+			}
+			current, e = digest(target)
+			if e != nil {
+				return e
+			}
+		}
 		if !exists(overlayBase + "/" + p.Target + ".old") {
 			if e = copyFile(target, overlayBase+"/"+p.Target+".old", 0700); e != nil {
 				return e
