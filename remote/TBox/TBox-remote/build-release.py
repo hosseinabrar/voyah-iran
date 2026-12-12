@@ -35,6 +35,12 @@ def authority_public(authority):
                                     '--authority', str(authority)], cwd=REMOTE, text=True).strip()
 
 
+def compiler_command(garble, system):
+    # Host installers use standard Go binaries with normal diagnostic metadata.
+    # Obfuscation is reserved for the Linux program deployed on the TBox.
+    return [garble,'-literals','-tiny','build'] if system=='linux' else ['go','build']
+
+
 def preflight(garble):
     """Exercise the actual cross-linker and assembler before preparing payloads."""
     for tool in ('go','git','clang'):
@@ -48,8 +54,8 @@ def preflight(garble):
         run('clang','-target','aarch64-linux-gnu','-c',str(asm),'-o',str(folder/'probe.o'))
         source=folder/'main.go';source.write_bytes(b'package main\nfunc main(){println("build probe")}\n')
         for system,arch in [('linux','arm64'),*TARGETS]:
-            print('Checking protected compiler: '+system+'/'+arch,flush=True)
-            run(garble,'-literals','-tiny','build','-trimpath','-buildvcs=false','-ldflags=-s -w',
+            print('Checking '+('protected' if system=='linux' else 'standard')+' compiler: '+system+'/'+arch,flush=True)
+            run(*compiler_command(garble,system),'-trimpath','-buildvcs=false',*(['-ldflags=-s -w'] if system=='linux' else []),
                 '-o',str(folder/('probe.exe' if system=='windows' else 'probe')),str(source),
                 env={**os.environ,'CGO_ENABLED':'0','GOOS':system,'GOARCH':arch,'GOGARBLE':'command-line-arguments'})
 
@@ -79,8 +85,8 @@ def build(public, storage_root):
         jobs.append((system, arch, 'telemetry-installer', BOX / 'dist' / f'telemetry-install-{system}-{arch}{suffix}'))
     for system, arch, source, output in jobs:
         print(f'Building {source}: {system}/{arch}', flush=True)
-        flags = '-s -w' + (' -X main.installAuthority=' + public if source in ('telemetry-installer','telemetry-setup','telemetry-agent') else '')
-        run(garble, '-literals', '-tiny', 'build', *(['-tags=vi_storage_root'] if source == 'telemetry-agent' else []), '-trimpath', '-buildvcs=false', '-ldflags=' + flags, '-o', str(output),
+        flags = ('-s -w' if system=='linux' else '') + (' -X main.installAuthority=' + public if source in ('telemetry-installer','telemetry-setup','telemetry-agent') else '')
+        run(*compiler_command(garble,system), *(['-tags=vi_storage_root'] if source == 'telemetry-agent' else []), '-trimpath', '-buildvcs=false', '-ldflags=' + flags, '-o', str(output),
             './TBox/TBox-remote/' + source,
             env={**os.environ, 'GOGARBLE': 'voyah/remote', 'CGO_ENABLED': '0', 'GOOS': system, 'GOARCH': arch})
 

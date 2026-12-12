@@ -65,7 +65,11 @@ class CompilerPreflightTests(unittest.TestCase):
    calls=run.call_args_list[1:]
    self.assertEqual([(c.kwargs['env']['GOOS'],c.kwargs['env']['GOARCH']) for c in calls],[('linux','arm64'),*b.TARGETS])
    for call in calls:
-    self.assertIn('-tiny',call.args)
+    if call.kwargs['env']['GOOS']=='linux':
+     self.assertIn('-tiny',call.args);self.assertEqual(call.args[0],'garble')
+    else:
+     self.assertEqual(call.args[:2],('go','build'));self.assertNotIn('-tiny',call.args)
+     self.assertNotIn('-ldflags=-s -w',call.args)
     self.assertEqual(call.kwargs['env']['CGO_ENABLED'],'0')
  def test_broken_linker_stops_preflight(self):
   with tempfile.TemporaryDirectory() as d,patch.object(b,'BOX',Path(d)),patch.object(b.shutil,'which',return_value='tool'),patch.object(b,'run',side_effect=[None,subprocess.CalledProcessError(1,'garble')]):
