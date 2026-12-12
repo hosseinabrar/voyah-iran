@@ -27,3 +27,16 @@ Local patch/reassembly/whole-class comparison passed on available X, C and recon
 ## Package visibility
 
 On Android 11+, provisioning sets and verifies `package_manager_service/package_query_filtering_enabled=false` through DeviceConfig. This is a global user-requested compatibility choice: all applications may discover installed packages, not only microG. It does not grant access to their private data or bypass component permissions. Android 9 has no corresponding package visibility filter and is skipped. The setting is persistent and does not require per-app overrides. This fixed stock YouTube reporting missing GMS on the test vehicle.
+
+## Google Maps account-selection check (2026-12-12)
+
+On the attached Android 11 headunit, Maps 26.43.06.1002020710 displayed only
+Add account although microG 0.3.17.252432 already held one Google account.
+Explicit account visibility for Maps and READ_CONTACTS permission alone did
+not resolve the chooser. Companion was absent. Installing the pinned official
+Companion above and restarting Maps/microG made the existing account available;
+Maps displayed saved places, account history and loaded map tiles without
+removing the account or entering credentials again. These were live device
+changes, not a new APK build. The existing MicrogAutoSetup worker already owns
+Companion provisioning; its execution on this installation was not established.
+No account names, tokens or credentials are recorded here.
