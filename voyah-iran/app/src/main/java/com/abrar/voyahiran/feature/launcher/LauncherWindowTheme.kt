@@ -1,13 +1,13 @@
 package com.abrar.voyahiran.feature.launcher
 
-import android.graphics.Color
+import com.abrar.voyahiran.core.compat.LauncherBackgroundPalette
 import android.graphics.drawable.ColorDrawable
 import android.view.View
 import android.view.Window
 
 /** Window chrome follows the vehicle, independently of the installed-app theme preference. */
 internal object LauncherWindowTheme {
-    fun background(light: Boolean) = if(light) 0xffe5ebf3.toInt() else Color.BLACK
+    fun background(light: Boolean) = LauncherBackgroundPalette.background(light)
 
     @Suppress("DEPRECATION")
     fun apply(window: Window, light: Boolean) {

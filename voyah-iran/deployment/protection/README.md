@@ -118,3 +118,15 @@ Before distributing a protected build, test on the vehicle: cold boot, root
 bridge, subscription, Raha, launcher, navigation, music, accessibility and seat
 memory. Static APK validation does not replace runtime testing on Android 9 and
 newer vehicle firmware.
+
+### Shared launcher background boundary (2026-12-12)
+The Windows selection report selected only 33/2115 first-party classes because
+`LauncherBackdropBridge -> LauncherWindowTheme -> LauncherEntrance ->
+LauncherAppsActivity` pulled the application UI into the app_process dependency
+closure. Root and UI now depend on the data-only `LauncherBackgroundPalette`;
+root must not depend on window/activity helpers just to retrieve a color.
+The original light/dark ARGB values are unchanged. Coverage thresholds and the
+full transitive dependency analysis remain enforced. The rebuilt release selects
+1725 protected classes. Regression coverage checks the shared leaf and the source
+boundary. Local reproduction artifacts are in
+`../work/protection-coverage-20261212` relative to the repository root.

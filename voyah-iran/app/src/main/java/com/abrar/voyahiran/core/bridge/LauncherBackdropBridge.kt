@@ -9,7 +9,7 @@ import android.os.HandlerThread
 import android.provider.Settings
 import com.abrar.voyahiran.core.logging.AppLog
 import com.abrar.voyahiran.feature.launcher.LauncherTheme
-import com.abrar.voyahiran.feature.launcher.LauncherWindowTheme
+import com.abrar.voyahiran.core.compat.LauncherBackgroundPalette
 
 /** Root compositor color layers, NOT windows/tasks. No focus, input, or activity identity. */
 internal object LauncherBackdropBridge {
@@ -76,7 +76,7 @@ internal object LauncherBackdropBridge {
             if (enabled) {
                 val type = Class.forName("android.hardware.display.DisplayManagerGlobal")
                 val manager = type.getMethod("getInstance").invoke(null)
-                val color = LauncherWindowTheme.background(LauncherTheme.isLight())
+                val color = LauncherBackgroundPalette.background(LauncherTheme.isLight())
                 for (id in listOf(0, 1)) {
                     val info = type.getMethod("getDisplayInfo", Int::class.javaPrimitiveType).invoke(manager, id) ?: continue
                     fun field(name: String) = info.javaClass.getField(name).getInt(info)

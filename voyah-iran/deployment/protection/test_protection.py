@@ -121,6 +121,22 @@ class ApplicationProtectionTests(unittest.TestCase):
         targets,_,excluded,_ = self.select()
         self.assertEqual(set(targets), {"Lui;","Lrepo;","Lspeech;","Llambda;"})
         self.assertIn("Ldata;",excluded)
+    def test_backdrop_palette_does_not_pull_window_ui_into_root(self):
+        # Shared palette is a leaf; both root and UI can depend on it safely.
+        self.mapping += "\ncom.abrar.voyahiran.core.compat.LauncherBackgroundPalette -> palette:"
+        self.inventory['Lpalette;']=[];self.graph['Lpalette;']=set()
+        self.graph['Lshared;'].add('Lpalette;');self.graph['Lui;'].add('Lpalette;')
+        targets,_,excluded,_=self.select()
+        self.assertIn('Lui;',targets);self.assertIn('Lpalette;',excluded)
+        from pathlib import Path
+        root=Path(__file__).resolve().parents[2]/'app/src/main/java/com/abrar/voyahiran'
+        backdrop=(root/'core/bridge/LauncherBackdropBridge.kt').read_text()
+        self.assertNotIn('LauncherWindowTheme',backdrop)
+        self.assertIn('LauncherBackgroundPalette.background',backdrop)
+        palette=(root/'core/compat/LauncherBackgroundPalette.kt').read_text()
+        self.assertNotIn('import ',palette)
+        self.assertIn('0xffe5ebf3',palette);self.assertIn('0xff000000',palette)
+
     def test_root_shared_synthetic_is_not_protected(self):
         self.graph['Llib;'].add('Llambda;')
         self.assertNotIn('Llambda;',self.select()[0])
