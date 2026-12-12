@@ -1,0 +1,43 @@
+H97A intermittent launcher startup — 2026-12-12
+
+Report: occasionally no Voyah Iran after reboot/cold start; OEM launcher does
+not expose installed apps. No log from a failed customer boot supplied yet.
+Code findings, not a proven diagnosis of that specific boot:
+1. LauncherStartupBridge permanently added a display to handledDisplays when
+   its visible activity was anything except factory HOME. A boot splash/camera
+   could thus produce success without our HOME ever being visible.
+2. LauncherStartup persisted home_started_boot and suppressed startup in a new
+   app process during that boot. It did not establish current window visibility.
+3. APK startup depended on its boot receiver/START_STICKY service, with no
+   independent bridge supervisor ensuring that background service was started.
+
+Changes:
+- Per-display observation policy: other/unknown surfaces defer, not complete.
+  Factory HOME must be stable for 1 second; retries at least 5 seconds apart.
+  Our HOME must remain visible for 3 seconds. No permanent completed display set.
+  Passenger off is accepted for current observation; wake is reevaluated later.
+- Visible foreign stacks defer startup, including another app/settings/camera
+  represented as an activity. No direct camera dismissal or vehicle operation.
+- Ignore legacy boot-count completion preference without deleting user data.
+  Transient command exceptions retry rather than terminating the startup job.
+- H97A Android 9 only: init-supervised bridge daemon starts SubscriptionService
+  idempotently once per 60 seconds after sys.boot_completed. The daemon starts
+  after bridge socket binding, survives APK process death, and catches tick errors.
+  Every 5 seconds, if live VIP session and launcher-home setting permit, it
+  reconciles HOME using the same display-aware policy. It never force-stops or
+  reboots Android, sends vehicle commands, or bypasses subscription validation.
+- C/X use the shared startup bugfix; no new external watchdog on those models.
+
+Validation:
+Android debug compilation and selected LauncherStartupPolicyTest/LoginBootPolicyTest
+passed. Startup policy covers long camera deferral, transient factory HOME,
+confirmed visibility, per-display independence, passenger wake, launch throttling,
+and restoration after returning to OEM HOME. Hardware cold-start/crash recovery,
+OEM overlay visibility, and root start-foreground-service on the tester's H97A
+still need confirmation. Changes reside in APK + bridge classes; update the bridge
+through the normal installer along with the application, not only a stale bridge.
+No device installed/rebooted or remote customer modified in this work.
+Seven selected unit tests passed (5 startup policy, 2 login policy). Existing
+launcher-startup source contract also passed after updating its stale lock name
+from execution to operationLock (renamed before this change). No APK release or
+installer artifact was built; Gradle compiled sources for unit testing only.

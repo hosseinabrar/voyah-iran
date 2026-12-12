@@ -41,6 +41,7 @@ object BridgeServer {
         val pool = ThreadPoolExecutor(4, 4, 0, TimeUnit.SECONDS, ArrayBlockingQueue<Runnable>(16))
         ServerSocket(BridgePolicy.PORT, 8, InetAddress.getByName("127.0.0.1")).use { server ->
             AppLog.info("BridgeServer", "ready protocol=1 uid=${Process.myUid()} port=${BridgePolicy.PORT}")
+            H97aStartupWatchdog.start()
             while (true) {
                 val socket = server.accept()
                 try { pool.execute { handle(socket, token, runner, execution) } }

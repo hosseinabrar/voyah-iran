@@ -5,8 +5,7 @@ import com.abrar.voyahiran.core.shell.CommandResult
 import com.abrar.voyahiran.core.shell.ProcessCommandRunner
 
 internal object LauncherStartupBridge {
-    private val handledDisplays = mutableSetOf<Int>()
-    private val visibleSince = mutableMapOf<Int, Long>()
+    private val policy=LauncherStartupPolicy()
     @Synchronized fun open(): CommandResult {
         if(!BridgeSubscriptionSession.vipActive)return CommandResult(75,"Waiting for local VIP session")
         val bootComplete=Class.forName("android.os.SystemProperties")
@@ -18,40 +17,32 @@ internal object LauncherStartupBridge {
         val api=owner.getMethod("getService").invoke(null)
         val stacks=type.getMethod("getAllStackInfos").invoke(api) as List<*>
         val reports=mutableListOf<String>()
-        // Each display completes independently. Retrying a late passenger display
-        // must not reopen the central HOME after the user has already left it.
+        var ready=0
         for(display in listOf(0,1)) {
-            if(display in handledDisplays)continue
-            if(display==1 && PassengerDisplayPower.isOff()) {
-                reports.add("display=1 powered off; defer to passenger wake hook")
-                handledDisplays.add(display)
-                continue
-            }
-            val top=stacks.filterNotNull().firstOrNull {
-                it.javaClass.getField("displayId").getInt(it)==display && it.javaClass.getField("visible").getBoolean(it)
-            }?.let {it.javaClass.getField("topActivity").get(it) as? ComponentName}
-            if(top==null) {reports.add("display=$display not ready");continue}
             val activity=if(display==0)"VoyahLauncherActivity" else "PassengerLauncherActivity"
-            if(top.packageName=="com.abrar.voyahiran" && top.className=="com.abrar.voyahiran.feature.launcher.$activity") {
-                val now=android.os.SystemClock.elapsedRealtime()
-                val since=visibleSince.getOrPut(display){now}
-                if(now-since>=3000)handledDisplays.add(display)
-                reports.add("display=$display launcher visible for ${now-since}ms")
-                continue
+            val visible=stacks.filterNotNull().filter {
+                it.javaClass.getField("displayId").getInt(it)==display && it.javaClass.getField("visible").getBoolean(it)
+            }.map {it.javaClass.getField("topActivity").get(it) as? ComponentName}
+            fun ours(c:ComponentName?)=c?.packageName=="com.abrar.voyahiran" && c.className=="com.abrar.voyahiran.feature.launcher.$activity"
+            // A visible camera/other app or an unknown foreground defers startup.
+            // Never turn this temporary observation into permanent completion.
+            val surface=when {
+                display==1 && PassengerDisplayPower.isOff() -> LauncherStartupPolicy.Surface.POWERED_OFF
+                visible.isEmpty() || visible.any {it==null} -> LauncherStartupPolicy.Surface.UNKNOWN
+                visible.any {it?.packageName!="com.qinggan.app.launcher" && !ours(it)} -> LauncherStartupPolicy.Surface.OTHER
+                ours(visible.first()) -> LauncherStartupPolicy.Surface.OUR_HOME
+                else -> LauncherStartupPolicy.Surface.FACTORY_HOME
             }
-            visibleSince.remove(display)
-            // Initial startup must not pull either screen out of another app/settings.
-            if(top.packageName!="com.qinggan.app.launcher") {
-                handledDisplays.add(display)
-                reports.add("display=$display skipped: ${top.flattenToShortString()}")
-                continue
-            }
+            val action=policy.observe(display,surface,android.os.SystemClock.elapsedRealtime())
+            reports.add("display=$display surface=$surface action=$action")
+            if(action==LauncherStartupPolicy.Action.READY)ready++
+            if(action!=LauncherStartupPolicy.Action.START)continue
             val result=ProcessCommandRunner(useBridge=false).run(listOf("/system/bin/am","start","--user","0","--display",display.toString(),
                 "-f",(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP).toString(),
                 "-n","com.abrar.voyahiran/.feature.launcher.$activity"),2)
             // Acceptance by ActivityManager does not prove that the window survived boot.
             reports.add("display=$display ${result.output}")
         }
-        return CommandResult(if(handledDisplays.containsAll(listOf(0,1)))0 else 75,reports.joinToString("\n"))
+        return CommandResult(if(ready==2)0 else 75,reports.joinToString("\n"))
     }
 }
