@@ -2,6 +2,32 @@
 """Offline owner password recovery/generation. Never connects to the server."""
 import argparse,base64,getpass,json,os,re,secrets
 from pathlib import Path
+def ensure_dependencies():
+ """Install libraries before reading any key or prompting for secret input."""
+ import subprocess,sys,venv
+ probe='from cryptography.hazmat.primitives import hashes,serialization; from cryptography.hazmat.primitives.asymmetric import padding,rsa; from argon2.low_level import hash_secret_raw,Type'
+ try:
+  exec(probe,{})
+  return
+ except ImportError:
+  pass
+ folder=Path(__file__).resolve().parents[4]/'work/pairing-password-python'
+ python=folder/('Scripts/python.exe' if os.name=='nt' else 'bin/python')
+ if Path(sys.prefix).resolve()==folder.resolve():
+  raise RuntimeError('Dependency setup did not complete; remove work/pairing-password-python and retry.')
+ print('Preparing isolated password-tool dependencies...',flush=True)
+ if not python.is_file():venv.EnvBuilder(with_pip=True).create(folder)
+ ready=subprocess.run([str(python),'-c',probe],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+ if ready.returncode:
+  subprocess.run([str(python),'-m','pip','install','--disable-pip-version-check','-r',
+                  str(Path(__file__).with_name('requirements.txt'))],check=True)
+  subprocess.run([str(python),'-c',probe],check=True)
+ raise SystemExit(subprocess.call([str(python),str(Path(__file__).resolve()),*sys.argv[1:]]))
+
+if __name__=='__main__':
+ try:ensure_dependencies()
+ except Exception as error:raise SystemExit('Could not prepare password-tool dependencies: '+str(error))
+
 from cryptography.hazmat.primitives import hashes,serialization
 from cryptography.hazmat.primitives.asymmetric import padding,rsa
 
