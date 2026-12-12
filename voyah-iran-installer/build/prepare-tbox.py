@@ -84,7 +84,7 @@ def prepare():
     if storage is None or not storage.is_file() or storage.stat().st_size!=32:
         raise RuntimeError('Configure the EXISTING 32-byte StorageRoot (VI_TBOX_STORAGE_ROOT); retain the deployed key.')
     secure_checkout_keys(authority,storage)
-    for tool in ('go','clang'):
+    for tool in ('go','clang','git'):
         if not shutil.which(tool):raise RuntimeError('TBox build prerequisite missing: '+tool)
     try:__import__('elftools')
     except ImportError:

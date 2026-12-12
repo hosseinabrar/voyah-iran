@@ -35,8 +35,26 @@ def authority_public(authority):
                                     '--authority', str(authority)], cwd=REMOTE, text=True).strip()
 
 
+def preflight(garble):
+    """Exercise the actual cross-linker and assembler before preparing payloads."""
+    for tool in ('go','git','clang'):
+        if not shutil.which(tool):
+            raise RuntimeError('Missing build executable: '+tool+'; run installer Publish to install prerequisites.')
+    root=BOX/'dist/.build-tools'
+    root.mkdir(parents=True,exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='preflight-',dir=root) as folder:
+        folder=Path(folder)
+        asm=folder/'probe.S';asm.write_bytes(b'.text\n.global vi_probe\nvi_probe:\n ret\n')
+        run('clang','-target','aarch64-linux-gnu','-c',str(asm),'-o',str(folder/'probe.o'))
+        source=folder/'main.go';source.write_bytes(b'package main\nfunc main(){println("build probe")}\n')
+        for system,arch in [('linux','arm64'),*TARGETS]:
+            print('Checking protected compiler: '+system+'/'+arch,flush=True)
+            run(garble,'-literals','-tiny','build','-trimpath','-buildvcs=false','-ldflags=-s -w',
+                '-o',str(folder/('probe.exe' if system=='windows' else 'probe')),str(source),
+                env={**os.environ,'CGO_ENABLED':'0','GOOS':system,'GOARCH':arch,'GOGARBLE':'command-line-arguments'})
+
+
 def build(public, storage_root):
-    run(sys.executable, str(BOX / 'native/package-storage-root.py'), '--root', str(storage_root))
     garble = os.environ.get('VI_GARBLE') or shutil.which('garble')
     if not garble:
         tool_dir = BOX / 'dist/.build-tools'
@@ -46,6 +64,8 @@ def build(public, storage_root):
             run('go', 'install', 'mvdan.cc/garble@v0.18.0', env={**os.environ, 'GOBIN': str(tool_dir)})
     if 'v0.18.0' not in subprocess.check_output([garble, 'version'], text=True):
         raise ValueError('Expected pinned garble v0.18.0')
+    preflight(garble)
+    run(sys.executable, str(BOX / 'native/package-storage-root.py'), '--root', str(storage_root))
     for helper in ('package-battery-runtime.py', 'package-sms-prebuilt.py', 'package-radio-prebuilt.py', 'package-presentation-prebuilt.py'):
         run(sys.executable, str(BOX / 'native' / helper))
     run(sys.executable, str(BOX / 'native/package-native-data.py'))

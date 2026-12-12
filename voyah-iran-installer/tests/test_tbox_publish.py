@@ -44,7 +44,7 @@ class ToolBootstrapTests(unittest.TestCase):
   win=(ROOT/'voyah-iran-installer/build/Publish-Android.ps1').read_text(encoding='utf-8-sig')
   self.assertLess(win.index('$PythonExe=Ensure-TBoxTools'),win.index('& $PythonExe $tboxBuilder'))
   tools=(ROOT/'voyah-iran-installer/build/Ensure-TBoxTools.ps1').read_text()
-  for package in ('Python.Python.3.12','GoLang.Go','LLVM.LLVM'):
+  for package in ('Python.Python.3.12','GoLang.Go','LLVM.LLVM','Git.Git'):
    self.assertIn(package,tools)
   self.assertIn('if ($LASTEXITCODE -ne 0)',tools)
   self.assertIn('Update-TBoxToolPath',tools)
@@ -52,6 +52,24 @@ class ToolBootstrapTests(unittest.TestCase):
   entry=(ROOT/'voyah-iran-installer-osx/Publish.command').read_text()
   self.assertIn('ensure-tbox-tools.sh --python build/launch.py',entry)
   subprocess.run(['/bin/bash','-n',str(ROOT/'voyah-iran-installer/build/ensure-tbox-tools.sh')],check=True)
+
+class CompilerPreflightTests(unittest.TestCase):
+ def test_missing_git_fails_before_any_compiler_work(self):
+  with patch.object(b.shutil,'which',side_effect=lambda name:None if name=='git' else name),patch.object(b,'run') as run:
+   with self.assertRaisesRegex(RuntimeError,'git'):b.preflight('garble')
+   run.assert_not_called()
+ def test_preflight_exercises_all_release_targets(self):
+  with tempfile.TemporaryDirectory() as d,patch.object(b,'BOX',Path(d)),patch.object(b.shutil,'which',return_value='tool'),patch.object(b,'run') as run:
+   b.preflight('garble')
+   self.assertEqual(run.call_args_list[0].args[0],'clang')
+   calls=run.call_args_list[1:]
+   self.assertEqual([(c.kwargs['env']['GOOS'],c.kwargs['env']['GOARCH']) for c in calls],[('linux','arm64'),*b.TARGETS])
+   for call in calls:
+    self.assertIn('-tiny',call.args)
+    self.assertEqual(call.kwargs['env']['CGO_ENABLED'],'0')
+ def test_broken_linker_stops_preflight(self):
+  with tempfile.TemporaryDirectory() as d,patch.object(b,'BOX',Path(d)),patch.object(b.shutil,'which',return_value='tool'),patch.object(b,'run',side_effect=[None,subprocess.CalledProcessError(1,'garble')]):
+   with self.assertRaises(subprocess.CalledProcessError):b.preflight('garble')
 
 class NativeTableTests(unittest.TestCase):
  def test_table_packaging_does_not_import_vehicle_runtime(self):
