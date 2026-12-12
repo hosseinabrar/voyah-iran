@@ -1,4 +1,5 @@
-import os,re,shlex,subprocess,time
+import os,re,shlex,subprocess,time,tempfile
+from pathlib import Path
 from .common import ROOT, Stop, require, run
 class Adb:
     def __init__(self,log):
@@ -30,7 +31,16 @@ class Adb:
         if log:self.log.say(text.strip())
         require(match[1]=='0','Remote command failed ('+match[1]+'): '+text[-1500:])
         return text.strip()
-    def push(self,local,remote):self.command(['push',str(local),remote],timeout=300)
+    def push(self,local,remote):
+        # Host Windows newline translation must never reach the Linux shell.
+        local=Path(local)
+        if str(remote).endswith('.sh'):
+            data=local.read_bytes().replace(b'\r\n',b'\n')
+            with tempfile.NamedTemporaryFile(dir=self.log.path,suffix='.sh',delete=False) as f:
+                temporary=Path(f.name);f.write(data)
+            try:self.command(['push',str(temporary),remote],timeout=300)
+            finally:temporary.unlink()
+        else:self.command(['push',str(local),remote],timeout=300)
     def pull(self,remote,local):self.command(['pull',remote,str(local)],timeout=300)
     def wait_new_boot(self,old,timeout=180):
         deadline=time.monotonic()+timeout

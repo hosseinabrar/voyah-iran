@@ -1,0 +1,16 @@
+MPU Windows flash fixes — 2026-12-12
+
+Screenshot of flash.log shows line 2 `set` invalid option, consistent with CRLF
+from Path.write_text() on Windows. The generated job installs its EXIT trap
+only after set and WRITE_STARTED, so early failure produced no job-exit; host
+waited for 1200 seconds despite the child having exited before any flash command.
+Fix: binary UTF-8/LF output for generated job; normalize all uploaded .sh files;
+outer wrapper captures early exit; poll process/status and show changed log tail.
+Tests reproduce CRLF shell failure and check failure status without any device.
+No claim of a completed Windows MPU flash yet.
+
+Bench preparation only: 20261212-144027-mpu-prepare-cleanup-87010.
+No WRITE_STARTED, no mtdimg process, no guard PID/ready and no config bind mount.
+Only six leftover guard files and their empty directory removed after checks.
+Boot bank remained 37; no MPU flash or boot-bank change performed.
+Validation: 58 automated tests passed; both platform ZIPs rebuilt.

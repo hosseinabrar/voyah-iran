@@ -103,6 +103,27 @@ def job_script(plan,active,boot):
     lines+=check()+['rm readback.bin','touch ALL_14_VERIFIED','echo ALL_14_VERIFIED_NO_SLOT_CHANGE']
     return '\n'.join(lines)+'\n'
 
+def launch_job_command():
+    # Outer shell records failures before the job's own EXIT trap is installed
+    # (syntax/line-ending/missing script errors included).
+    wrapper='sh '+D+'/flash-job.sh; r=$?; echo "$r" >'+D+'/job-exit; exit "$r"'
+    return 'nohup setsid sh -c '+shlex.quote(wrapper)+' >'+D+'/flash.log 2>&1 </dev/null & echo $! >'+D+'/job.pid; sleep 1'
+
+def wait_for_job(a,log,boot,timeout=1200):
+    deadline=time.monotonic()+timeout;last=None
+    while time.monotonic()<deadline:
+        time.sleep(3)
+        require(a.shell('cat /proc/sys/kernel/random/boot_id',log=False)==boot,'Reboot during write; original boot slot retained')
+        tail=a.shell('tail -n 12 '+D+'/flash.log',log=False)
+        if tail!=last:
+            if tail:log.say('MPU progress:\n'+tail)
+            last=tail
+        done=a.shell('if test -f '+D+'/job-exit; then cat '+D+'/job-exit; elif kill -0 $(cat '+D+'/job.pid) 2>/dev/null; then echo running; else echo missing; fi',log=False)
+        if done!='running':
+            require(done=='0','Flash/readback failed (status '+done+'); old bank retained. Last device output:\n'+tail)
+            return
+    raise Stop('Flash status timeout; do not retry or remove power while job is active')
+
 def flash(log,manifest,folder):
     a=Adb(log);a.choose();require(a.shell('id -u',log=False)=='0','Root required')
     require(a.shell('uname -m',log=False)=='aarch64','Not an audited TBox')
@@ -210,19 +231,13 @@ def flash(log,manifest,folder):
         require(not errors,'Guard lost during backup')
         log.phase('transfer-images')
         for x in plan:a.push(folder/x['file'],D+'/images/'+x['file'])
-        job=log.path/'flash-job.sh';job.write_text(job_script(plan,active,boot));a.push(job,D+'/flash-job.sh')
+        job=log.path/'flash-job.sh';job.write_bytes(job_script(plan,active,boot).encode('utf-8'));a.push(job,D+'/flash-job.sh')
         require(a.shell('cat /proc/sys/kernel/random/boot_id',log=False)==boot,'Reboot before write')
         a.shell('rm -f '+D+'/job-exit '+D+'/ALL_14_VERIFIED',log=False)
         validate_bcm_backup(original)
         log.phase('writing-inactive-bank');writer=True
-        a.shell('nohup setsid sh '+D+'/flash-job.sh >'+D+'/flash.log 2>&1 </dev/null & sleep 1',log=False)
-        deadline=time.monotonic()+1200
-        while time.monotonic()<deadline:
-            time.sleep(3)
-            require(a.shell('cat /proc/sys/kernel/random/boot_id',log=False)==boot,'Reboot during write; original boot slot retained')
-            done=a.shell('if test -f '+D+'/job-exit; then cat '+D+'/job-exit; else echo running;fi',log=False)
-            if done!='running':require(done=='0','Flash/readback failed; old bank retained');break
-        else:raise Stop('Flash status timeout; do not retry or remove power while job is active')
+        a.shell(launch_job_command(),log=False)
+        wait_for_job(a,log,boot)
         a.pull(D+'/flash.log',log.path/'flash.log')
         a.shell('test -f '+D+'/ALL_14_VERIFIED',log=False)
         validate_bcm_backup(original)
