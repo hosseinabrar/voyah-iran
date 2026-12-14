@@ -98,3 +98,6 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&activeTab==='messages'&&!document.querySelector('dialog[open],#offlineSMS:not([hidden])'))$('messagesBack').click();
 });
 if(history.state?.viMessages)history.replaceState(null,'');
+
+import {setupRoute} from './route.js';
+setupRoute(message=>exchange(paired,paired.key,message));
