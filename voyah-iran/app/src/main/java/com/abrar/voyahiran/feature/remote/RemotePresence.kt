@@ -16,9 +16,10 @@ import java.util.Base64
  * The USB-provisioned encrypted channel pins the first key; there is no LAN rekey.
  * Hardware protection depends on this headunit's Keystore implementation.
  */
-internal class RemotePresence {
+internal class RemotePresence(private val context: android.content.Context) {
+    @Volatile private var versionCode=0
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.IO)
-    fun start() { scope.launch {
+    fun start() { RemoteNavigation.start(scope,context){versionCode>=30}; scope.launch {
         while(isActive) {
             if(!RemoteApi.isProvisioned()){delay(60_000L);continue}
             val success=try { prove();true } catch(e:CancellationException){throw e} catch(e:Exception) {
@@ -55,6 +56,7 @@ internal class RemotePresence {
         val result=JSONObject(RemoteApi.call(JSONObject().put("action","presence-proof")
             .put("challenge",nonce).put("signature",Base64.getUrlEncoder().withoutPadding().encodeToString(signature))))
         check(result.getBoolean("ok"))
+        versionCode=version
         AppLog.changed("RemotePresence","Presence verified")
     }
     companion object {

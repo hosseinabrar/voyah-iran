@@ -26,7 +26,7 @@ class SubscriptionService : Service() {
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(network)
         registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_USER_PRESENT) })
         subscriptions.start()
-        remotePresence=com.abrar.voyahiran.feature.remote.RemotePresence().also {it.start()}
+        remotePresence=com.abrar.voyahiran.feature.remote.RemotePresence(applicationContext).also {it.start()}
         remoteNotice=com.abrar.voyahiran.feature.remote.RemoteOwnerNotice(this) {subscriptions.remoteAllowed}.also {it.start()}
     }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int { subscriptions.start(); return START_STICKY }

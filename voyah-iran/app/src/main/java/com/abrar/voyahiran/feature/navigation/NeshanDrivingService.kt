@@ -54,7 +54,10 @@ class NeshanDrivingService : AccessibilityService() {
         if (!closed) runCatching { inspect() }.onFailure { AppLog.error(TAG, "inspection failed", it) }
     }
     private val preferences get() = NavigationPreferences(this)
-    private val enabled get() = (application as VoyahIranApplication).subscriptions.vipAllowed &&
+    private val phoneRoute get() = NeshanVoiceNavigation.pending?.remote == true &&
+        preferences.navigator == NavigationPreferences.NESHAN &&
+        (application as VoyahIranApplication).subscriptions.remoteAllowed
+    private val enabled get() = phoneRoute || (application as VoyahIranApplication).subscriptions.vipAllowed &&
         (preferences.autoDriving || preferences.voiceNavigationEnabled || com.abrar.voyahiran.feature.launcher.LauncherPreferences.clusterMap(this))
 
     override fun onServiceConnected() {
@@ -117,7 +120,7 @@ class NeshanDrivingService : AccessibilityService() {
                         val ids = if (profile != null) profile.labels("moreScopeIds") + profile.labels("activeIds") + profile.labels("routeIds")
                             else listOf("bottomNavigationViewMain", "closeMaterialCardViewDrivingControl", "address_panel_upcoming_step_frame")
                         route.startup.observe(ids.any { visible(root, it) }, now)
-                    } else if (preferences.voiceNavigationEnabled) enterRoute(root, route, now)
+                    } else if (if (route.remote) phoneRoute else preferences.voiceNavigationEnabled) enterRoute(root, route, now)
                 } else if (rootIsCard && preferences.autoDriving) {
                     maintainCardDriving(root, now)
                 } else if (preferences.autoDriving && (!session.consumed || verifyUntil != 0L)) enterDriving(root, now)

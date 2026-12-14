@@ -49,9 +49,9 @@ class NavigationPreferences(private val context: Context) {
             try { provisionCluster(context) }
             finally { provisionAccessibility(context) }
         }
-        internal suspend fun provisionAccessibility(context: Context) {
+        internal suspend fun provisionAccessibility(context: Context, remote:Boolean=false) {
             val preferences = NavigationPreferences(context)
-            if (!preferences.autoDriving && !preferences.voiceNavigationEnabled) return
+            if (!preferences.autoDriving && !preferences.voiceNavigationEnabled && !remote) return
             val result = withContext(Dispatchers.IO) {
                 ProcessCommandRunner().run(listOf("su", "0", "neshan-access", "enable"), 10)
             }
