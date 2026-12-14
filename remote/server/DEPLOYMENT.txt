@@ -42,3 +42,34 @@ entrypoints, then refresh local verification time.
 Five isolated transaction tests cover delta-only writes, unchanged mtimes,
 corrupt archives, concurrent edits, HTTPS rollback and retained old assets.
 Do not deploy gateway/TBox for UI edits.
+
+Web Push pilot, 2026-12-14
+Independent vi-push.service on loopback 18781 behind /v2/push/ only.
+From remote: GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o server/dist/vi-push ./server/push
+Install binary under /opt/voyah-remote/ and server/push/vi-push.service under
+/etc/systemd/system/. Preserve /var/lib/vi-push (private systemd StateDirectory,
+VAPID identity and one pilot subscription). Do not log endpoints or key material.
+As root on server, from /var/lib/vi-push run:
+runuser -u vi-push -- /opt/voyah-remote/vi-push invite
+This replaces any pending invitation. 12 digits, single use, expires in one hour.
+In paired installed PWA tap Messages heading five times within 3.5 seconds,
+enter invitation and allow notifications. One fixed test is sent after 12 s.
+A new registration replaces the pilot. For a repeat test use the same command
+with test instead of invite. Provider 2xx is acceptance, not proof of display.
+The pair label is untrusted. Never send vehicle data using this registration.
+No vehicle events, access lifecycle synchronization or control paths in pilot.
+
+کانال‌های انتشار وب‌اپ از ۱۴ دسامبر ۲۰۲۶
+از پوشهٔ remote ابتدا python3 tools/stage-channel.py و سپس با محیط دارای paramiko
+دستور python3 server/deploy-static.py اجرا می‌شود. هر دو پیش‌فرض بتا هستند.
+فقط با درخواست صریح انتشار عمومی، مرحلهٔ اول با stable و مرحلهٔ دوم با --stable اجرا شود.
+برای وب‌اپ از deploy.py که سرویس‌های دیگر را هم تغییر می‌دهد استفاده نشود.
+bootstrap فقط برای انتقال اولیهٔ نسخهٔ شناخته‌شده به سوییچ دوکاناله بوده است.
+در همان نصب، ده بار پیاپی روی تب خودرو بزنید و تأیید کنید. فاصلهٔ دو لمس حداکثر
+۱٫۵ ثانیه است. لمس دکمه‌ای دیگر شمارنده را صفر می‌کند. برای برگشت همین کار را تکرار کنید.
+بازیابی با /?stable=1 در همان فضای ذخیره‌سازی وب‌اپ ممکن است. مسیر /beta/ و کش
+vi-beta-static مستقل‌اند. شناسهٔ نصب، پایگاه جفت‌سازی و اشتراک Push در scope اصلی
+مشترک‌اند. این سوییچ مجوز دسترسی نیست. کد بتا به اندازهٔ عمومی مورد اعتماد است.
+تست node client/vi-remote/tests/channels.cjs پس از آماده‌سازی هر دو پوشهٔ dist اجرا شود.
+سرویس vi-push فقط باینری جدید می‌گیرد. کلیدهای VAPID قبلی حفظ شوند. مسیر departure
+نیازمند Bearer اشتراک معتبر است. پاسخ ۲۰۴ پذیرش، ۴۱۰ مقصد منقضی و ۴۰۱ رد احراز است.

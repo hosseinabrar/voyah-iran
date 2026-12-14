@@ -84,6 +84,8 @@ def apply(web, manifest, expected, archive, backup, verify, guard):
 
 def main(q):
     web = Path('/opt/voyah-remote/vi-remote')
+    prefix='beta/' if q.get('beta') else ''
+    if prefix: web=web/'beta'
     def guard():
         configs = ['/etc/voyah-remote/credentials.json', '/etc/nginx/sites-available/voyah-remote',
                    '/etc/nginx/sites-available/voyah-iran']
@@ -91,7 +93,7 @@ def main(q):
     def verify(names):
         for name in sorted(set(names) | {'precache.js', 'sw.js'}):
             data = subprocess.check_output(['curl', '--max-time', '20', '--resolve',
-                'remote.voyah-iran.ir:443:127.0.0.1', '-fsS', 'https://remote.voyah-iran.ir/' + name])
+                'remote.voyah-iran.ir:443:127.0.0.1', '-fsS', 'https://remote.voyah-iran.ir/' + prefix + name])
             if hashlib.sha256(data).hexdigest() != q['manifest'][name]:
                 raise RuntimeError('HTTPS mismatch: ' + name)
     if q['action'] == 'inspect':
