@@ -12,6 +12,9 @@ Bake fixed lighting, shadows, hue/saturation variants, theme tints, and decorati
 
 Keep titles and descriptions focused on what a control does for the end user. Do not expose implementation details, CAN/state values, protocol names, experimental/tester notes, or developer-facing explanations in ordinary UI copy. The project owner provides tester instructions separately. Preserve actionable user guidance and necessary safety warnings, and keep technical details in logs/developer documentation. When asked to audit copy, propose replacements and wait for approval before applying them.
 
+Permanent owner preference for all future consumer-facing copy (2026-12-14)
+Keep feature descriptions and info pop-ups brief, ideally one natural sentence about the benefit. For notifications, describe what the user will be reminded of. Omit internal thresholds, GPS tolerances, algorithms, timing checks, exceptions and lists of when messages will not arrive. Show user-selected values in their controls. Keep necessary safety warnings and actionable error guidance. Apply this across features and check new copy against it before publishing.
+
 ## Release branch preparation
 
 When creating a new release branch, first align Android versionName and installer Version/InformationalVersion with the release number, and increment Android versionCode. Verify macOS bundle metadata and Windows output naming use the matching version sources. Do not build or commit unless requested.

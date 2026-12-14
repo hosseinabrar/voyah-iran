@@ -368,3 +368,8 @@ Tester sample gives5.25924 ->5.3kW. This is not AC mains/charger input power.
 No TBox reinstall needed for this fix; browser logic tests cover these cases.
 
 2026-12-05 — PWA duration display: charging ETA and waiting-for-charge ETA omit zero hour/minute units; under one minute displays «کمتر از ۱ دقیقه». Existing HVAC clock countdown already omits zero hours. Boundary checks (0, fractional minute, 1, 57, 60, 61, 120) and existing battery policy tests passed. PWA-only incremental deployment verified: two files, 13247 uploaded bytes, 5.1 seconds; no TBox/protocol changes.
+
+2026-12-14 — Charge notifications (agent 1.0.26, beta)
+See NOTIFICATIONS.fa.txt for signal sources, RTC, freshness, delivery and field checks.
+The passive observer in internal/departure/charge.go does not change charging settings.
+جزئیات پایش باتری ۱۲ ولت و آستانه‌های نرم‌افزاری در NOTIFICATIONS.fa.txt آمده است.
