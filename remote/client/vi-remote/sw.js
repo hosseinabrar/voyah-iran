@@ -17,7 +17,7 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
  }
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
- for(const key of await caches.keys())if(key.startsWith('vi-remote-')&&key!==self.VI_CACHE)await caches.delete(key);
+ for(const key of await caches.keys())if(key.startsWith(root.pathname==='/beta/'?'vi-beta-':'vi-remote-')&&key!==self.VI_CACHE)await caches.delete(key);
  await self.clients.claim();
 })()));
 self.addEventListener('fetch',event=>{
@@ -33,5 +33,22 @@ self.addEventListener('fetch',event=>{
   const response=await fetch(event.request);
   if(response.ok)await cache.put(key,response.clone());
   return response;
+ })());
+});
+
+self.addEventListener('push',event=>{
+ let data;try{data=event.data?.json()}catch{}
+ const departure=data?.type==='departure'&&typeof data.text==='string';
+ event.waitUntil(self.registration.showNotification('وویا ایران',{
+  body:departure?data.text.slice(0,250):'اعلان آزمایشی با موفقیت به گوشی شما رسید.',dir:'rtl',lang:'fa',
+  icon:'./assets/icon-192.png',tag:departure?'vi-leave-'+data.id:'vi-push-test'
+ }));
+});
+self.addEventListener('notificationclick',event=>{
+ event.notification.close();
+ event.waitUntil((async()=>{
+  const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+  const app=windows.find(w=>['/','/beta/'].includes(new URL(w.url).pathname));
+  return app?app.focus():self.clients.openWindow(root.href);
  })());
 });

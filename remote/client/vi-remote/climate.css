@@ -64,12 +64,12 @@ svg.climate-time-icon{fill:none;stroke:#f3f6fa;stroke-width:1.8;stroke-linecap:r
 .climate-timer:not(.has-countdown) h2{grid-column:2}
 .climate-timer-editor{display:flex;align-items:center;justify-content:center;min-height:calc(196 * var(--card-unit));margin:calc(16 * var(--card-unit)) 0 calc(22 * var(--card-unit))}
 .climate-timer-actions{display:flex;direction:rtl;gap:calc(10 * var(--card-unit))}
-#climateTimerDialog .climate-timer-actions button{flex:1;width:auto;height:calc(42 * var(--card-unit));padding:calc(12 * var(--card-unit)) calc(20 * var(--card-unit))}
-#climateTimerDismiss.climate-action{background:#35435b}
+:is(#climateTimerDialog,#reminderTimerDialog) .climate-timer-actions button{flex:1;width:auto;height:calc(42 * var(--card-unit));padding:calc(12 * var(--card-unit)) calc(20 * var(--card-unit))}
+:is(#climateTimerDismiss,#reminderTimerDismiss).climate-action{background:#35435b}
 
-#climateTimerDialog{padding:calc(24 * var(--card-unit));max-width:360px;width:calc(100% - calc(32 * var(--card-unit)))}
+:is(#climateTimerDialog,#reminderTimerDialog){padding:calc(24 * var(--card-unit));max-width:360px;width:calc(100% - calc(32 * var(--card-unit)))}
 .climate-timer-heading{display:flex;direction:rtl;align-items:center;justify-content:flex-start;gap:calc(9 * var(--card-unit))}
-#climateTimerDialog h2{margin:0;text-align:right;font-size:calc(18 * var(--card-unit));line-height:calc(28 * var(--card-unit))}
+:is(#climateTimerDialog,#reminderTimerDialog) h2{margin:0;text-align:right;font-size:calc(18 * var(--card-unit));line-height:calc(28 * var(--card-unit))}
 .climate-timer-heading svg,.climate-timer-heading img{width:calc(24 * var(--card-unit));height:calc(24 * var(--card-unit));flex:none}
 .climate-timer-heading svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .number-wheel{width:calc(92 * var(--card-unit));height:calc(168 * var(--card-unit));padding:calc(56 * var(--card-unit)) 0;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;direction:ltr;font-family:LauncherClimate,Arial;outline-offset:calc(3 * var(--card-unit));mask-image:linear-gradient(transparent,#000 25%,#000 75%,transparent)}

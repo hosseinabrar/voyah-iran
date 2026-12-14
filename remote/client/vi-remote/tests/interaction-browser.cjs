@@ -6,7 +6,7 @@ const {chromium,webkit}=require('playwright'),fs=require('fs'),path=require('pat
  await p.goto('http://127.0.0.1:18779',{waitUntil:'domcontentloaded'});await p.evaluate(()=>fixture());
  await p.locator('#climatePower').tap();assert(await p.locator('#climateDialog').isVisible());await p.locator('#climateDialogClose').tap();
  assert.equal(await p.locator('#climatePower').evaluate(e=>getComputedStyle(e).outlineStyle),'none');
- for(const tab of ['vehicle','battery','climate','security','messages']){await p.locator(`[data-page=${tab}]`).tap();assert.equal(await p.locator(`[data-page=${tab}]`).evaluate(e=>getComputedStyle(e).outlineStyle),'none')}
+ for(const tab of ['vehicle','battery','climate','security','more']){await p.locator(`[data-page=${tab}]`).tap();assert.equal(await p.locator(`[data-page=${tab}]`).evaluate(e=>getComputedStyle(e).outlineStyle),'none')}
  // Every authored focus target, including controls in currently hidden pages,
  // inherits the same pointer policy when programmatically focused by dialogs.
  const violations=await p.evaluate(()=>{const out=[];for(const e of document.querySelectorAll('button,a[href],input,textarea,select,[tabindex]')){e.focus({preventScroll:true});if(e===document.activeElement&&getComputedStyle(e).outlineStyle!=='none')out.push(e.id||e.tagName)}return out});assert.deepEqual(violations,[]);

@@ -1,6 +1,6 @@
 const root=document.getElementById('vehicle'),frame=document.createElement('div');
 frame.className='page-frame';root.querySelector('header').after(frame);
-const panels=['telemetry','batteryPanel','securityPanel','messagesPanel','controlsPanel','climatePanel'].map(id=>document.getElementById(id));
+const panels=['telemetry','batteryPanel','securityPanel','messagesPanel','controlsPanel','climatePanel','morePanel'].map(id=>document.getElementById(id));
 for(const panel of panels)frame.append(panel);
 let queued=false,fontsReady=false;
 // Align visible Persian glyphs, not unequal heading/status line boxes.
