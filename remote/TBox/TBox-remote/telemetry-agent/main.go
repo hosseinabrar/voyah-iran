@@ -26,6 +26,7 @@ import (
 )
 
 type service struct {
+	route                         routeRequest
 	pairingAuthority              *rsa.PublicKey
 	localChannel                  *localChannel
 	presenceGuard                 bool
@@ -140,6 +141,8 @@ func (s *service) handle(q t.Envelope) (t.Envelope, error) {
 			reply.Status = "headunit_unavailable"
 		} else if !s.remoteAllowed(now) {
 			reply.Status = "owner_notice_required"
+		} else if req.Kind == "navigation" {
+			s.phoneRoute(d.ID, req, &reply, now)
 		} else if req.Kind == "alerts" {
 			s.alertSettings(d, req, &reply)
 		} else if req.Kind == "snapshot" {
@@ -286,6 +289,8 @@ func (s *service) local(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch req.Action {
+	case "navigation-next", "navigation-ack":
+		json.NewEncoder(w).Encode(s.localRoute(req.Action, req.ID, req.Name, time.Now()))
 	case "management-check":
 		json.NewEncoder(w).Encode(map[string]bool{"ok": true})
 	case "edit":

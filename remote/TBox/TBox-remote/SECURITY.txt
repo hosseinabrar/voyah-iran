@@ -2334,3 +2334,27 @@ Original XML backed up once, own runtime overlay verified before replacement
 or restore, sysmond reloaded through the OEM supervisor. Both configurations
 are reapplied by the existing boot path and restored by uninstall. This stops
 the DNS-driven restart action; it does not pretend Internet is working.
+
+2026-12-14 Remote navigation (1.0.29, code 30)
+More > مسیریابی در خودرو is available to remote subscribers. The paired phone
+uses the existing encrypted stream and its own SMS grant. navigation/send only
+takes latitude and longitude. An in-memory job expires unclaimed in 15 seconds.
+The interactive headunit polls over RemoteApi after presence proof on code >=30.
+The agent rechecks subscription, pairing, presence, owner notice and SMS grant
+at dispatch. navigation-next consumes once. navigation-ack confirms acceptance
+by the selected app or dispatcher, never actual turn-by-turn guidance. No stored
+route, URL intent, automatic retry or replay after a reboot. The phone polls
+navigation/result for its own request only. An older agent replies unsupported.
+Install the matching APK and update the TBox via the existing version gate.
+RemoteNavigation calls NeshanVoiceNavigation with a typed destination. The
+remote entitlement applies only to that request. Raha's VIP gate is unchanged.
+Other apps receive a package-scoped navigation intent or geo point.
+Source formats: developers.google.com/maps/documentation/urls/get-started,
+developers.google.com/waze/deeplinks, developer.apple.com/documentation/mapkit/unified-map-urls.
+nshn.ir/rbvHQdQxMjdc redirects to neshan.org/maps/share/... (data-ssr-loc is
+longitude first). balad.ir/p/7116tenbtjb1qU provides JSON-LD coordinates.
+Local parsing precedes allowlisted HTTPS resolution. Shared private posts
+without a map URL or coordinates cannot be resolved. Browser test covers real
+map, drag, simulated search results and simulated phone replies. Go unit tests
+cover isolated jobs, expiry, revocation, parsing and URL restrictions. Verify
+on a physical headunit with the selected navigator, including non-VIP access.
