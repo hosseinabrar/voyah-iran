@@ -140,6 +140,8 @@ func (s *service) handle(q t.Envelope) (t.Envelope, error) {
 			reply.Status = "headunit_unavailable"
 		} else if !s.remoteAllowed(now) {
 			reply.Status = "owner_notice_required"
+		} else if req.Kind == "alerts" {
+			s.alertSettings(d, req, &reply)
 		} else if req.Kind == "snapshot" {
 			reply.Snapshot = s.pageSnapshot(req.Page)
 			if req.Page == "battery" {
@@ -546,6 +548,7 @@ func main() {
 		s.smsSend = smsBus.Send
 		go smsBus.Run(ctx)
 	}
+	go s.runDeparture(ctx)
 	go s.runWatchdog(ctx)
 	go s.runStreams(ctx)
 	mux := http.NewServeMux()

@@ -12,6 +12,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"voyah/remote/internal/departure"
 	"voyah/remote/internal/sms"
 )
 
@@ -32,27 +33,29 @@ type Envelope struct {
 	Data    string `json:"data"`
 }
 type Request struct {
-	Parameters map[string]float64 `json:"parameters,omitempty"`
-	StartAt    int64              `json:"startAt,omitempty"`
-	Command    string             `json:"command,omitempty"`
-	Camera     int                `json:"camera,omitempty"`
-	Job        string             `json:"job,omitempty"`
-	Offset     int                `json:"offset,omitempty"`
-	MessageID  string             `json:"messageId,omitempty"`
-	Recipient  string             `json:"recipient,omitempty"`
-	Body       string             `json:"body,omitempty"`
-	Cursor     string             `json:"cursor,omitempty"`
-	Page       string             `json:"page,omitempty"`
-	Action     string             `json:"action,omitempty"`
-	Percent    *int               `json:"percent,omitempty"`
-	Enabled    *bool              `json:"enabled,omitempty"`
-	Start      string             `json:"start,omitempty"`
-	End        string             `json:"end,omitempty"`
-	ID         string             `json:"id"`
-	Kind       string             `json:"kind"`
-	SentAt     int64              `json:"sentAt"`
+	Alerts     *departure.Settings `json:"alerts,omitempty"`
+	Parameters map[string]float64  `json:"parameters,omitempty"`
+	StartAt    int64               `json:"startAt,omitempty"`
+	Command    string              `json:"command,omitempty"`
+	Camera     int                 `json:"camera,omitempty"`
+	Job        string              `json:"job,omitempty"`
+	Offset     int                 `json:"offset,omitempty"`
+	MessageID  string              `json:"messageId,omitempty"`
+	Recipient  string              `json:"recipient,omitempty"`
+	Body       string              `json:"body,omitempty"`
+	Cursor     string              `json:"cursor,omitempty"`
+	Page       string              `json:"page,omitempty"`
+	Action     string              `json:"action,omitempty"`
+	Percent    *int                `json:"percent,omitempty"`
+	Enabled    *bool               `json:"enabled,omitempty"`
+	Start      string              `json:"start,omitempty"`
+	End        string              `json:"end,omitempty"`
+	ID         string              `json:"id"`
+	Kind       string              `json:"kind"`
+	SentAt     int64               `json:"sentAt"`
 }
 type Reply struct {
+	Alerts          map[string]any `json:"alerts,omitempty"`
 	WakeRemainingMS int64          `json:"wakeRemainingMs"`
 	Control         map[string]any `json:"control,omitempty"`
 	Security        map[string]any `json:"security,omitempty"`

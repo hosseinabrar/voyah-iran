@@ -23,17 +23,20 @@ func (s *service) armControlRTC() error {
 			due = v.Due
 		}
 	}
+	return armNamedRTC("vi-remote-controls", due)
+}
+func armNamedRTC(name string, due int64) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	args := []string{"--address=" + oem.Address(), "--no-pager", "--timeout=2", "call", "gdbus.hcommon.powermanager", "/gdbus/hcommon/powermanager", "gdbus.hcommon.powermanager"}
 	if due == 0 {
-		args = append(args, "cancel_rtc", "s", "vi-remote-controls")
+		args = append(args, "cancel_rtc", "s", name)
 	} else {
 		seconds := (due - 20000 + 999) / 1000
 		if seconds <= time.Now().Unix() {
 			seconds = time.Now().Unix() + 1
 		}
-		args = append(args, "set_rtc", "sii", "vi-remote-controls", strconv.Itoa(os.Getpid()), strconv.FormatInt(seconds, 10))
+		args = append(args, "set_rtc", "sii", name, strconv.Itoa(os.Getpid()), strconv.FormatInt(seconds, 10))
 	}
 	out, err := exec.CommandContext(ctx, "busctl", args...).CombinedOutput()
 	if due == 0 {
@@ -43,7 +46,7 @@ func (s *service) armControlRTC() error {
 		return fmt.Errorf("RTC registration: %w", err)
 	}
 	fields := strings.Fields(string(out))
-	if len(fields) < 3 || fields[0] != "bs" || fields[1] != "true" || strings.Trim(fields[2], "\"") != "vi-remote-controls" {
+	if len(fields) < 3 || fields[0] != "bs" || fields[1] != "true" || strings.Trim(fields[2], "\"") != name {
 		return fmt.Errorf("RTC registration rejected")
 	}
 	return nil

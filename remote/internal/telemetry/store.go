@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+	"voyah/remote/internal/departure"
 )
 
 type Device struct {
@@ -48,6 +49,7 @@ type NoticeHistory struct {
 	Failures int  `json:"failures,omitempty"`
 }
 type State struct {
+	Departure         departure.State
 	NoticeHistory     NoticeHistory    `json:"noticeHistory,omitempty"`
 	VIN               string           `json:"vin,omitempty"`
 	SubscriptionToken string           `json:"subscriptionToken,omitempty"`
@@ -108,6 +110,18 @@ func load(path string, seal cipher.AEAD) (*Store, error) {
 
 // Caller holds Mu. Atomic durable replacement precedes acceptance/revocation.
 func (s *Store) Save() (err error) {
+	for id := range s.State.Departure.Phones {
+		found := false
+		for _, d := range s.State.Devices {
+			if d.ID == id {
+				found = true
+				break
+			}
+		}
+		if !found {
+			delete(s.State.Departure.Phones, id)
+		}
+	}
 	defer func() {
 		if err != nil {
 			if b, e := os.ReadFile(s.Path); e == nil {
