@@ -70,6 +70,7 @@ func send(k keys, r registration) error {
 }
 func handler(k keys, dispatch func(registration)) http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("POST /v2/push/map", mapHandler)
 	mux.HandleFunc("POST /v2/push/departure", departureHandler(k))
 	mux.HandleFunc("GET /v2/push/key", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
