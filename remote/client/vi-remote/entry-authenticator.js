@@ -38,13 +38,14 @@ export async function validateResponse(credential,challenge,type,rpID,origin,rec
  return counter;
 }
 export function createAuthenticator({storage=localStorage,credentials=navigator.credentials,rpID=location.hostname,origin=location.origin}={}){
- const key='vi-entry-credential-v1';
+ const key='vi-entry-opt-in-v2';
  function read(){
   const raw=storage.getItem(key);if(!raw)return null;const r=JSON.parse(raw);
   if(r.version!==1||r.origin!==origin||!r.id||!r.publicKey||!Number.isInteger(r.counter))throw Error('storage');return r;
  }
- async function authenticate(signal){
+ async function authenticate(signal,action){
   let record=read();const challenge=crypto.getRandomValues(new Uint8Array(32));
+  if(action==='enable' ? !!record : !record)throw Error('state');
   if(!record){
    const credential=await credentials.create({signal,publicKey:{
     challenge,rp:{id:rpID,name:'وویا ایران ریموت'},
@@ -65,7 +66,9 @@ export function createAuthenticator({storage=localStorage,credentials=navigator.
    record.counter=await validateResponse(credential,challenge,'webauthn.get',rpID,origin,record);
   }
   if(signal?.aborted)throw Error('cancelled');
-  storage.setItem(key,JSON.stringify(record));return true;
+  if(action==='disable')storage.removeItem(key);
+  else storage.setItem(key,JSON.stringify(record));
+  return true;
  }
  return {read,authenticate};
 }

@@ -28,6 +28,8 @@
 <div id="securityCameras" aria-label="دوربین‌ها" hidden><div class="security-cameras"><button class="home-shortcut" data-camera="1"><img class="security-camera-icon home-shortcut-icon" src="assets/security-camera.png" alt=""><span class="home-shortcut-label">دوربین 1</span></button><button class="home-shortcut" data-camera="2"><img class="security-camera-icon home-shortcut-icon" src="assets/security-camera.png" alt=""><span class="home-shortcut-label">دوربین 2</span></button><button class="home-shortcut" data-camera="3"><img class="security-camera-icon home-shortcut-icon" src="assets/security-camera.png" alt=""><span class="home-shortcut-label">دوربین 3</span></button></div></div></section>
 <dialog id="securityPhotoDialog" aria-labelledby="securityPhotoTitle"><h2 id="securityPhotoTitle"></h2><img id="securityPhoto" alt="عکس دوربین خودرو"><div class="security-photo-actions"><button id="securitySave"><img src="assets/security-download.png" alt="">ذخیره عکس</button><button id="securityPhotoBack">بازگشت</button></div></dialog>
 <section id="morePanel" hidden>
+<button id="entrySetting" role="switch" aria-checked="false" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/></svg><span>ورود امن به نرم‌افزار</span><i aria-hidden="true"></i></button>
+<p id="entryNotice" role="status" hidden></p>
 <div class="alertGroup"><button id="pushSettings" aria-expanded="false" aria-controls="alertOptions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 10a7 7 0 0 1 14 0c0 5 2 5 2 7H3c0-2 2-2 2-7M10 20q2 3 4 0"/></svg><span>اعلان‌ها</span><small id="pushStatus"></small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
 <div id="alertOptions" inert><div><div class="alertItem"><div class="alertRow"><label><input id="departure" type="checkbox" disabled>هشدار درب یا روشن ماندن خودرو</label><button id="alertInfo" aria-label="دربارهٔ هشدار درب یا روشن ماندن خودرو" aria-haspopup="dialog" aria-controls="alertPanel">i</button></div>
 <label id="smsOption" hidden><input type="checkbox" id="departureSMS">همراه با ارسال SMS</label>
@@ -53,6 +55,7 @@
 </div>
 <p id="alertHint" role="status"></p>
 </div></div></div>
+
 </section>
 <section id="messagesPanel" hidden>
 <div id="smsTabs" class="sms-tabs" role="tablist" aria-label="پیام‌ها"><button data-sms-tab="inbox" role="tab" aria-selected="true" class="selected">صندوق ورودی</button><button data-sms-tab="new" role="tab" aria-selected="false">پیام جدید</button></div>
