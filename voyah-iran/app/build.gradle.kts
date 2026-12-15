@@ -52,8 +52,8 @@ android {
         ndk { abiFilters += "arm64-v8a" }
         minSdk = 28
         targetSdk = 32
-        versionCode = 26
-        versionName = "4.0.1"
+        versionCode = 27
+        versionName = "4.0.2"
         buildConfigField("String", "NESHAN_MAP_KEY", neshanKey("neshan.mapKey", "NESHAN_MAP_KEY"))
         buildConfigField("String", "NESHAN_SEARCH_KEY", neshanKey("neshan.searchKey", "NESHAN_SEARCH_KEY"))
         buildConfigField("String", "SUBSCRIPTION_URL", "\"http://voyah-iran.ir/registerOrRenewSubscription\"")
