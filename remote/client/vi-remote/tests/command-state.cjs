@@ -15,6 +15,13 @@ let reads=0;c=createCommandState({send:async m=>m.kind==='snapshot'?(reads++,{sn
 clock=1000;c=createCommandState({send:async m=>m.kind==='snapshot'?{snapshot:{values:commandPatch(cmd),fieldTimes:{}}}:{status:'accepted'},getSnapshot:()=>raw,onChange:()=>{},notify,now:()=>clock,sleep:async()=>{clock+=60000}});await assert.rejects(c.execute(cmd));assert.equal(c.snapshot().values.windowFL,'vent');
 // A matching TBox climate-result failure terminates without replaying the mutation.
 let writes=0;c=createCommandState({send:async m=>{if(m.action==='climate-send'){writes++;return {status:'accepted',id:'abc'}}return {status:'ok',control:{result:{id:'abc',status:'failed'}}}},getSnapshot:()=>raw,onChange:()=>{},notify,now:()=>clock});await assert.rejects(c.execute({...cmd,action:'climate-send',command:'900:1',parameters:{temperature:23}}));assert.equal(writes,1);
+// A terminal result for this climate request completes even without seat telemetry.
+for(const status of ['confirmed','already']){
+ const calls=[];
+ c=createCommandState({send:async m=>{calls.push(m.action);if(m.action==='climate-send')return {status:'accepted',id:'heat'};assert.equal(m.action,'climate-state');return {status:'ok',control:{result:{id:'heat',status}}}},getSnapshot:()=>raw,onChange:()=>{},notify,now:()=>clock});
+ assert.equal((await c.execute({...cmd,action:'climate-send',command:'900:1',parameters:{temperature:28,driverHeat:0}})).status,status);
+ assert.deepEqual(calls,['climate-send','climate-state']);
+}
 // Confirmed battery replies carry authoritative feedback and must not poll again.
 let batteryReads=0,batteryFeedback;
 const batteryCommand={kind:'battery-command',action:'schedule',enabled:true,start:'23:05',end:'07:10'};

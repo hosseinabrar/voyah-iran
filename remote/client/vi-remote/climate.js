@@ -94,11 +94,15 @@ export function setupClimate({getSnapshot,send,isConnected,onExpired=()=>{},onRe
   if(!isConnected()){show('offline');return}if(!fresh(key)&&!(scheduled()&&timers.settings)){show('data_unavailable');return}
   if(!scheduled()&&activationBlocked(key,value))return;
   const p=stage(key,value),seat=seatKeys.includes(key),group=seat?key.startsWith('driver')?'driver':'passenger':key;
-  if(seat&&value>0){const opposite=key.replace(/Heat|Vent$/,key.endsWith('Heat')?'Vent':'Heat');pending.delete(opposite);stage(opposite,0)}
+  if(seat){
+   const opposite=key.replace(/Heat|Vent$/,key.endsWith('Heat')?'Vent':'Heat');
+   if(value>0)stage(opposite,0);
+   else if(!pending.get(opposite)?.sent)pending.delete(opposite);
+  }
   clearTimeout(drafts.get(group));
   render();
   if(scheduled()){clearTimeout(draftTimer);void saveDraft();return}
-  drafts.set(group,setTimeout(()=>{drafts.delete(group);if(seat){const opposite=key.replace(/Heat|Vent$/,key.endsWith('Heat')?'Vent':'Heat');const o=pending.get(opposite);if(o){o.sent=true;o.at=Date.now()}}submit(key,p,key==='hvacTemperature'?{temperature:value}:{})},4000));
+  drafts.set(group,setTimeout(()=>{drafts.delete(group);if(seat&&value>0){const opposite=key.replace(/Heat|Vent$/,key.endsWith('Heat')?'Vent':'Heat');const o=pending.get(opposite);if(o){o.sent=true;o.at=Date.now()}}submit(key,p,key==='hvacTemperature'?{temperature:value}:{})},4000));
  }
  async function oneTouch(heat){
   if(!isConnected()){show('offline');return}
@@ -136,7 +140,7 @@ export function setupClimate({getSnapshot,send,isConnected,onExpired=()=>{},onRe
   const now=Date.now(),climateActive=values().hvacOn||seatKeys.some(k=>values()[k]>0);
   timers={...timers,...(kind==='start'?{startAt:cancel?0:req.startAt,settings:cancel?timers.settings:req.parameters}:cancel?{stopAt:0,waiting:false}:{duration:req.parameters.duration,waiting:!climateActive,stopAt:climateActive?now+req.parameters.duration*60000:0})};
   closeDialog($('climateTimerDialog'));editing=null;render();
-  try{const r=await send(req);onReply();if(r.status==='subscription_expired'){onExpired();return}if(r.status!=='ok'){show(r.status);return}if(version===timerVersion){timers=r.control||timers;if(kind==='start'&&!cancel){clearDrafts();pending.clear()}closeDialog($('climateTimerDialog'));editing=null}}catch{if(version===timerVersion)timers=previousTimers}finally{timerPending--;timerVersion++;render()}
+  try{const r=await send(req);onReply();if(r.status==='subscription_expired'){onExpired();return}if(r.status!=='ok'){if(version===timerVersion)timers=previousTimers;show(r.status);return}if(version===timerVersion){timers=r.control||timers;if(kind==='start'&&!cancel){clearDrafts();pending.clear()}closeDialog($('climateTimerDialog'));editing=null}}catch{if(version===timerVersion)timers=previousTimers}finally{timerPending--;timerVersion++;render()}
  }
  $('climateDurationSet').onclick=()=>openTimer('stop');$('climateScheduleSet').onclick=()=>openTimer('start');
  async function refresh(){if(!active||refreshing||timerPending)return;refreshing=true;const version=timerVersion;try{if(shortcutJob?.status==='running'&&!shortcutBusy){const r=await send({kind:'vehicle-command',action:'status',job:shortcutJob.id});onReply();shortcutReply(r)}const r=await send({kind:'vehicle-command',action:'climate-state'});if(r.status==='subscription_expired'){onExpired();return}onReply();if(r.status==='ok'&&version===timerVersion)timers=r.control||timers}catch{}finally{refreshing=false;render()}}
