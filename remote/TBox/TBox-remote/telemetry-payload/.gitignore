@@ -1,3 +1,11 @@
 native-libs.tar.gz
 
 /vi-setup
+
+# Recreated by build-release.py before packaging.
+/vi-remote-agent
+/vi-remote-collector
+/SHA256SUMS
+/ivi-prebuilt.json
+/sms-prebuilt.json
+/native-libs-source.json
