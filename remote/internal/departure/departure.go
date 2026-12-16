@@ -49,6 +49,7 @@ func Valid(s push.Subscription) bool {
 }
 
 type Event struct {
+	WakeNumbers  []string `json:",omitempty"`
 	SOC          *int
 	Limit        int
 	Subscription push.Subscription
@@ -184,14 +185,19 @@ func (w *Watch) Step(s Sample, now int64) (mask uint16) {
 }
 
 const NewPhone uint16 = 1025
+const WakeNumbersChanged uint16 = 1026
+
+func MandatoryNotice(mask uint16) bool { return mask == NewPhone || mask == WakeNumbersChanged }
 
 type Job struct {
-	SMSOnly    bool  `json:",omitempty"`
-	Expires    int64 `json:",omitempty"`
-	Device, ID string
-	Mask       uint16
-	Next       int64
-	Attempts   int
+	PreviousRecipient string   `json:",omitempty"`
+	WakeNumbers       []string `json:",omitempty"`
+	SMSOnly           bool     `json:",omitempty"`
+	Expires           int64    `json:",omitempty"`
+	Device, ID        string
+	Mask              uint16
+	Next              int64
+	Attempts          int
 }
 type State struct {
 	GuardCheck  int64 // Next parked GPS sample, Unix seconds

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 	"voyah/remote/internal/departure"
@@ -196,6 +197,40 @@ func (s *Store) Pair(id, secret, public string, now time.Time) (Device, error) {
 	return s.PairWithPlatform(id, secret, public, "", now)
 }
 
+func (s *Store) queueSecurityNotices(mask uint16, numbers []string, now time.Time) {
+	for _, prior := range s.State.Devices {
+		if !prior.Active(now) {
+			continue
+		}
+		job := departure.Job{ID: Random(), Device: prior.ID, WakeNumbers: numbers, Mask: mask, Next: now.Unix(), Expires: now.Add(24 * time.Hour).Unix()}
+		s.State.Departure.Jobs = append(s.State.Departure.Jobs, job)
+		if len(prior.WakeNumbers) > 0 {
+			if mask == departure.WakeNumbersChanged {
+				job.PreviousRecipient = prior.WakeNumbers[0]
+			}
+			job.ID, job.SMSOnly = Random(), true
+			s.State.Departure.Jobs = append(s.State.Departure.Jobs, job)
+		}
+	}
+}
+
+// Caller holds Mu and supplies validated, normalized numbers.
+func (s *Store) EditWakeNumbers(index int, name string, numbers []string, now time.Time) error {
+	before := s.State.Devices[index]
+	jobs := s.State.Departure.Jobs
+	if !slices.Equal(before.WakeNumbers, numbers) {
+		s.queueSecurityNotices(departure.WakeNumbersChanged, numbers, now)
+	}
+	s.State.Devices[index].Name = name
+	s.State.Devices[index].WakeNumbers = numbers
+	if err := s.Save(); err != nil {
+		s.State.Devices[index] = before
+		s.State.Departure.Jobs = jobs
+		return err
+	}
+	return nil
+}
+
 // Browser-reported display metadata, never an authentication factor.
 func (s *Store) PairWithPlatform(id, secret, public, platform string, now time.Time, destination ...departure.Settings) (Device, error) {
 	switch platform {
@@ -225,17 +260,7 @@ func (s *Store) PairWithPlatform(id, secret, public, platform string, now time.T
 			}
 			d := Device{ExpiresAt: now.Add(30 * 24 * time.Hour).Unix(), Platform: platform, ID: Random(), Name: i.Name, Key: Encoding.EncodeToString(key), WakeNumbers: i.WakeNumbers, InvitationID: i.ID}
 			// Commit the security notices together with consuming the invitation.
-			for _, prior := range s.State.Devices {
-				if !prior.Active(now) {
-					continue
-				}
-				job := departure.Job{ID: Random(), Device: prior.ID, Mask: departure.NewPhone, Next: now.Unix(), Expires: now.Add(24 * time.Hour).Unix()}
-				s.State.Departure.Jobs = append(s.State.Departure.Jobs, job)
-				if len(prior.WakeNumbers) > 0 {
-					job.ID, job.SMSOnly = Random(), true
-					s.State.Departure.Jobs = append(s.State.Departure.Jobs, job)
-				}
-			}
+			s.queueSecurityNotices(departure.NewPhone, nil, now)
 			if len(destination) == 1 && departure.Valid(destination[0].Subscription) {
 				if s.State.Departure.Phones == nil {
 					s.State.Departure.Phones = map[string]departure.Settings{}

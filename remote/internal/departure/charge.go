@@ -2,6 +2,8 @@ package departure
 
 import (
 	"fmt"
+	"regexp"
+	"strings"
 	"time"
 )
 
@@ -193,6 +195,8 @@ func (c *ChargeWatch) Step(s Sample, now int64) uint16 {
 	return event
 }
 
+var noticeNumber = regexp.MustCompile(`^\+[1-9][0-9]{7,14}$`)
+
 func (e Event) Message() string {
 	var text string
 	switch e.Mask {
@@ -208,6 +212,19 @@ func (e Event) Message() string {
 		return "تهویهٔ خودرو خاموش شد."
 	case ClimateStopped:
 		return "تهویه در پایان مدت کارکرد خودکار خاموش شد."
+	case WakeNumbersChanged:
+		if len(e.WakeNumbers) == 0 {
+			return "همهٔ شماره‌های بیدارباش یک گوشی حذف شدند."
+		}
+		if len(e.WakeNumbers) > 2 {
+			return ""
+		}
+		for _, number := range e.WakeNumbers {
+			if !noticeNumber.MatchString(number) {
+				return ""
+			}
+		}
+		return "شمارهٔ بیدارباش تغییر کرد. شمارهٔ فعلی: " + strings.Join(e.WakeNumbers, "، ")
 	case NewPhone:
 		return "یک گوشی جدید به ریموت خودرو اضافه شد."
 	case TheftAlarm:

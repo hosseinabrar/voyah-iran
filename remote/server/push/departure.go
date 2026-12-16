@@ -73,7 +73,7 @@ func departureHandler(k keys) http.HandlerFunc {
 		mu.Unlock()
 		data, _ := json.Marshal(map[string]string{"type": "departure", "text": v.Message(), "id": v.ID})
 		ttl := 120
-		if v.Mask == a.NewPhone {
+		if a.MandatoryNotice(v.Mask) {
 			ttl = 86400
 		}
 		res, err := push.SendNotificationWithContext(r.Context(), data, &v.Subscription, &push.Options{HTTPClient: client, Subscriber: origin, VAPIDPublicKey: k.Public, VAPIDPrivateKey: k.Private, TTL: ttl, Urgency: push.UrgencyHigh})

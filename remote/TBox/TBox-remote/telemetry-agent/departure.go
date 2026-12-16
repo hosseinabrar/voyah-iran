@@ -27,7 +27,7 @@ func (s *service) alertSettings(d t.Device, q t.Request, r *t.Reply) {
 		st.Phones[d.ID] = v
 		for i := range st.Jobs {
 			j := &st.Jobs[i]
-			if j.Device == d.ID && j.Mask == a.NewPhone && !j.SMSOnly {
+			if j.Device == d.ID && a.MandatoryNotice(j.Mask) && !j.SMSOnly {
 				j.Next = time.Now().Unix()
 			}
 		}
@@ -123,7 +123,7 @@ func enabledFor(v a.Settings, m uint16) bool {
 	if a.IsClimate(m) {
 		return v.Climate
 	}
-	if m == a.NewPhone {
+	if a.MandatoryNotice(m) {
 		return true
 	}
 	if m == a.TheftAlarm {
@@ -141,7 +141,7 @@ func enabledFor(v a.Settings, m uint16) bool {
 	return v.Enabled
 }
 func smsFor(v a.Settings, m uint16) bool {
-	if m == a.NewPhone {
+	if a.MandatoryNotice(m) {
 		return true
 	}
 	if m == a.GuardExit {
@@ -174,7 +174,7 @@ func relevant(st *a.State, m uint16) uint16 {
 	if a.IsClimate(m) {
 		return m
 	}
-	if m == a.NewPhone {
+	if a.MandatoryNotice(m) {
 		return m
 	}
 	if m == a.TheftAlarm {
@@ -229,7 +229,7 @@ func (s *service) departureTick(ctx context.Context, now time.Time) int64 {
 	var wantCharge, wantDoors, wantReminder, wantAux, wantAlarm, wantClimate, wantGuard bool
 	pendingNotice := map[string]bool{}
 	for _, j := range st.Jobs {
-		if j.Mask == a.NewPhone {
+		if a.MandatoryNotice(j.Mask) {
 			pendingNotice[j.Device] = true
 		}
 	}
@@ -400,11 +400,11 @@ func (s *service) departureTick(ctx context.Context, now time.Time) int64 {
 			changed = true
 			continue
 		}
-		if j.Mask == a.NewPhone && ts >= j.Expires {
+		if a.MandatoryNotice(j.Mask) && ts >= j.Expires {
 			changed = true
 			continue
 		}
-		if ts >= j.Next && j.Mask == a.NewPhone {
+		if ts >= j.Next && a.MandatoryNotice(j.Mask) {
 			if j.SMSOnly {
 				smsJobs = append(smsJobs, j)
 			} else if a.Valid(st.Phones[j.Device].Subscription) {
@@ -471,7 +471,7 @@ func (s *service) deliverDeparture(ctx context.Context, j a.Job, sms bool) {
 			}
 		}
 	}
-	if j.Mask == a.NewPhone {
+	if a.MandatoryNotice(j.Mask) {
 		pending := false
 		for _, queued := range st.Departure.Jobs {
 			if queued.ID == j.ID && queued.Expires > now.Unix() {
@@ -485,7 +485,10 @@ func (s *service) deliverDeparture(ctx context.Context, j a.Job, sms bool) {
 		}
 	}
 	mask := relevant(&st.Departure, j.Mask)
-	event := a.Event{Subscription: cfg.Subscription, Mask: mask, ID: j.ID}
+	if j.Mask == a.WakeNumbersChanged && sms {
+		number = j.PreviousRecipient
+	}
+	event := a.Event{WakeNumbers: j.WakeNumbers, Subscription: cfg.Subscription, Mask: mask, ID: j.ID}
 	if mask == a.ChargeReminder && !s.reminderEligible(&st.Departure, cfg, now) {
 		s.store.Mu.Unlock()
 		return
@@ -493,7 +496,7 @@ func (s *service) deliverDeparture(ctx context.Context, j a.Job, sms bool) {
 	if a.IsAux(mask) {
 		soc := st.Departure.Aux.SOC
 		event.SOC = &soc
-	} else if mask >= a.ChargeStart && mask != a.ChargeReminder && mask != a.TheftAlarm && mask != a.NewPhone && !a.IsClimate(mask) && mask != a.GuardExit {
+	} else if mask >= a.ChargeStart && mask != a.ChargeReminder && mask != a.TheftAlarm && !a.MandatoryNotice(mask) && !a.IsClimate(mask) && mask != a.GuardExit {
 		c := st.Departure.Charge
 		if c.HasSOC {
 			event.SOC = &c.SOC
@@ -531,7 +534,7 @@ func (s *service) deliverDeparture(ctx context.Context, j a.Job, sms bool) {
 	if res.StatusCode != 204 && res.StatusCode != 410 {
 		return
 	}
-	if res.StatusCode != 410 || j.Mask != a.NewPhone {
+	if res.StatusCode != 410 || !a.MandatoryNotice(j.Mask) {
 		s.finishNotice(j.ID)
 	}
 }

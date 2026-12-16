@@ -301,8 +301,8 @@ func (s *service) local(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(s.localRoute(req.Action, req.ID, req.Name, time.Now()))
 	case "management-check":
 		json.NewEncoder(w).Encode(map[string]bool{"ok": true})
-	case "edit":
-		if len([]rune(req.Name)) < 1 || len([]rune(req.Name)) > 40 {
+	case "edit", "wake-numbers":
+		if req.Action == "edit" && (len([]rune(req.Name)) < 1 || len([]rune(req.Name)) > 40) {
 			http.Error(w, "invalid name", 400)
 			return
 		}
@@ -315,10 +315,11 @@ func (s *service) local(w http.ResponseWriter, r *http.Request) {
 			if device.ID != req.ID {
 				continue
 			}
-			st.Devices[n].Name = req.Name
-			st.Devices[n].WakeNumbers = numbers
-			if err := s.store.Save(); err != nil {
-				st.Devices[n] = device
+			name := device.Name
+			if req.Action == "edit" {
+				name = req.Name
+			}
+			if err := s.store.EditWakeNumbers(n, name, numbers, time.Now()); err != nil {
 				http.Error(w, "save failed", 500)
 				return
 			}
@@ -401,29 +402,6 @@ func (s *service) local(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]any{"v": 3, "vin": st.VIN, "vehicle": st.Vehicle, "invitation": i.ID, "secret": i.Secret, "public": st.Public, "expires": i.Expires, "validForSeconds": 60, "relay": s.relay})
 	case "cancel-invite":
 		if err := s.store.CancelInvite(req.ID); err != nil {
-			http.Error(w, "save failed", 500)
-			return
-		}
-		json.NewEncoder(w).Encode(map[string]bool{"ok": true})
-	case "wake-numbers":
-		numbers, err := t.WakeNumbers(req.WakeNumbers)
-		if err != nil {
-			http.Error(w, "invalid wake numbers", 400)
-			return
-		}
-		found := false
-		for i, d := range st.Devices {
-			if d.ID == req.ID {
-				st.Devices[i].WakeNumbers = numbers
-				found = true
-				break
-			}
-		}
-		if !found {
-			http.Error(w, "not found", 404)
-			return
-		}
-		if err := s.store.Save(); err != nil {
 			http.Error(w, "save failed", 500)
 			return
 		}

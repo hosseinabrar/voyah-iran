@@ -213,3 +213,32 @@ func TestPairingQueuesNoticesOnlyForPreviousActivePhones(t *testing.T) {
 		}
 	}
 }
+
+func TestWakeEditNotifiesPreviousRecipients(t *testing.T) {
+	s, err := Load(filepath.Join(t.TempDir(), "state"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	old, other, newNumber := "+989121110001", "+989121110002", "+989121110003"
+	s.State.Devices = []Device{{ID: "first", WakeNumbers: []string{old}, ExpiresAt: now.Unix() + 3600}, {ID: "second", WakeNumbers: []string{other}, ExpiresAt: now.Unix() + 3600}, {ID: "expired", ExpiresAt: now.Unix() - 1}}
+	for _, name := range []string{"phone", "renamed"} {
+		if err := s.EditWakeNumbers(0, name, []string{newNumber}, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	saved, err := Load(s.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	jobs := saved.State.Departure.Jobs
+	if len(jobs) != 4 {
+		t.Fatalf("expected four deliveries, got %d", len(jobs))
+	}
+	for i, recipient := range []string{old, other} {
+		push, sms := jobs[i*2], jobs[i*2+1]
+		if push.SMSOnly || !sms.SMSOnly || sms.PreviousRecipient != recipient || push.Device != s.State.Devices[i].ID || sms.Device != push.Device || len(push.WakeNumbers) != 1 || push.WakeNumbers[0] != newNumber {
+			t.Fatal("incorrect wake change notification")
+		}
+	}
+}
