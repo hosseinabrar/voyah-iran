@@ -130,3 +130,5 @@
 /* Optical centering of VI bold Latin digits within the clock button. */
 #reminderTime b{font-variant-numeric:tabular-nums;position:relative;top:2px}
 #morePanel #reminderTime svg{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+
+#morePanel :is(#pushSettings,#openRoute)[aria-disabled="true"]{filter:grayscale(1);opacity:.55}

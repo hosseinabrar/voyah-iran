@@ -1,3 +1,4 @@
+import {showBlockedMessage} from './command-blocked.js';
 import {openDialog,closeDialog} from './motion.js';
 import {loadMap} from './map-loader.js';
 import {neshanMapKey} from './map-config.js';
@@ -5,7 +6,7 @@ import {destination,point} from './destination.js';
 
 const $=id=>document.getElementById(id);
 const hint='مقصد را روی نقشه انتخاب کنید.';
-export function setupRoute(send){
+export function setupRoute(send,online){
  const panel=$('routePanel'),link=$('routeLink'),search=$('routeSearch'),results=$('routeResults'),button=$('routeSend');
  let map,selected,revision=0,timer,busy=false,session=0;
  function status(text){$('routeStatus').textContent=text}
@@ -34,6 +35,7 @@ export function setupRoute(send){
  $('routeClose').onclick=()=>closeDialog(panel);
  panel.addEventListener('close',()=>{session++;busy=false;reset();map?.remove();map=null;link.value=search.value=''});
  $('openRoute').onclick=async()=>{
+  if(!online())return showBlockedMessage('ارتباط با خودرو برقرار نیست.');
   const ticket=++session;openDialog(panel);status('در حال دریافت نقشه…');refresh();
   try{
    await loadMap();if(session!==ticket)return;

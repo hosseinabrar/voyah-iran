@@ -1,3 +1,4 @@
+import {showBlockedMessage} from './command-blocked.js';
 import {setupReminder} from './reminder.js';
 export function setupAlerts(pair,send,online){
  const el=id=>document.getElementById(id);
@@ -82,6 +83,7 @@ export function setupAlerts(pair,send,online){
  }
  aux.onchange=auxSMS.onchange=main.onchange=sms.onchange=charge.onchange=chargeSMS.onchange=()=>change();
  toggle.onclick=()=>{
+  if(!online())return showBlockedMessage('ارتباط با خودرو برقرار نیست.');
   const opening=toggle.getAttribute('aria-expanded')!=='true';
   toggle.setAttribute('aria-expanded',String(opening));
   options.inert=!opening;
