@@ -52,7 +52,7 @@ android {
         ndk { abiFilters += "arm64-v8a" }
         minSdk = 28
         targetSdk = 32
-        versionCode = 26
+        versionCode = 28
         versionName = "4.1.0"
         buildConfigField("String", "NESHAN_MAP_KEY", neshanKey("neshan.mapKey", "NESHAN_MAP_KEY"))
         buildConfigField("String", "NESHAN_SEARCH_KEY", neshanKey("neshan.searchKey", "NESHAN_SEARCH_KEY"))
