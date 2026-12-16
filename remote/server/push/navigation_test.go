@@ -18,14 +18,3 @@ func TestMapLinks(t *testing.T) {
 		}
 	}
 }
-
-func TestSearchEndpoint(t *testing.T) {
-	raw, err := searchURL("میدان آزادی", 35.699, 51.338)
-	if err != nil {
-		t.Fatal(err)
-	}
-	u, err := url.Parse(raw)
-	if err != nil || u.Host != "api.neshan.org" || u.Path != "/v3/search" || u.Query().Get("q") != `{"center":{"latitude":35.699,"longitude":51.338},"term":"میدان آزادی"}` {
-		t.Fatal(raw)
-	}
-}

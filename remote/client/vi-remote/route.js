@@ -7,22 +7,22 @@ import {destination,point} from './destination.js';
 const $=id=>document.getElementById(id);
 const hint='مقصد را روی نقشه انتخاب کنید.';
 export function setupRoute(send,online){
- const panel=$('routePanel'),link=$('routeLink'),search=$('routeSearch'),results=$('routeResults'),button=$('routeSend');
+ const panel=$('routePanel'),link=$('routeLink'),button=$('routeSend');
  let map,selected,revision=0,timer,busy=false,session=0;
  function status(text){$('routeStatus').textContent=text}
  function refresh(){
   button.disabled=busy||!selected||!map;
   $('routePin').hidden=!selected;
-  link.disabled=search.disabled=busy;
+  link.disabled=busy;
   $('routeMap').inert=busy;
  }
  function reset(){
-  clearTimeout(timer);revision++;results.hidden=true;results.replaceChildren();selected=null;refresh();
+  clearTimeout(timer);revision++;selected=null;refresh();
  }
- function choose(pos,title){
+ function choose(pos){
   reset();selected=pos;
   map?.setView([pos.lat,pos.lon],16,{animate:false});
-  status(title||'مقصد انتخاب شد.');refresh();
+  status('مقصد انتخاب شد.');refresh();
  }
  async function api(body){
   const c=new AbortController(),timeout=setTimeout(()=>c.abort(),8000);
@@ -33,7 +33,7 @@ export function setupRoute(send,online){
   }finally{clearTimeout(timeout)}
  }
  $('routeClose').onclick=()=>closeDialog(panel);
- panel.addEventListener('close',()=>{session++;busy=false;reset();map?.remove();map=null;link.value=search.value=''});
+ panel.addEventListener('close',()=>{session++;busy=false;reset();map?.remove();map=null;link.value=''});
  $('openRoute').onclick=async()=>{
   if(!online())return showBlockedMessage('ارتباط با خودرو برقرار نیست.');
   const ticket=++session;openDialog(panel);status('در حال دریافت نقشه…');refresh();
@@ -41,16 +41,16 @@ export function setupRoute(send,online){
    await loadMap();if(session!==ticket)return;
    map=new L.Map('routeMap',{key:neshanMapKey,maptype:'dreamy',center:[35.7,51.4],zoom:11,zoomControl:false,zoomAnimation:false});
    map.on('zoomend',()=>{if(selected&&!busy)map.panTo([selected.lat,selected.lon],{animate:false})});
-   map.on('click',e=>{if(!busy){link.value=search.value='';choose(point(e.latlng.lat,e.latlng.lng))}});
-   map.on('dragstart',()=>{if(!busy){reset();link.value=search.value='';$('routePin').hidden=false;status(hint)}});
+   map.on('click',e=>{if(!busy){link.value='';choose(point(e.latlng.lat,e.latlng.lng))}});
+   map.on('dragstart',()=>{if(!busy){reset();link.value='';$('routePin').hidden=false;status(hint)}});
    map.on('dragend',()=>{if(!busy){const c=map.getCenter();selected=point(c.lat,c.lng);refresh();status('مقصد انتخاب شد.')}});
    map.invalidateSize();
-   if(selected)choose(selected);else if(!link.value&&!search.value)status(hint);
+   if(selected)choose(selected);else if(!link.value)status(hint);
    refresh();
   }catch{status('نقشه بارگیری نشد. دوباره تلاش کنید.')}
  };
  link.oninput=()=>{
-  search.value='';reset();const rev=revision;
+  reset();const rev=revision;
   if(!link.value.trim()){status(hint);return}
   status('در حال یافتن مقصد…');
   timer=setTimeout(async()=>{
@@ -65,30 +65,6 @@ export function setupRoute(send,online){
    }catch{if(rev===revision)status('لینک باز نشد. مقصد را روی نقشه انتخاب کنید.')}
   },280);
  };
- function lookup(delay){
-  if(busy)return;
-  link.value='';reset();const rev=revision,term=search.value.trim();
-  if(term.length<2){status(hint);return}
-  status('در حال جست‌وجو…');
-  timer=setTimeout(async()=>{
-   const center=map?.getCenter();
-   try{
-    const rows=await api({term,lat:center?.lat??35.7,lon:center?.lng??51.4});
-    if(rev!==revision)return;
-    for(const v of rows){
-     const pos=point(v.lat,v.lon);if(!pos)continue;
-     const b=document.createElement('button'),sub=document.createElement('small');
-     b.textContent=v.title;sub.textContent=v.address;b.append(sub);
-     b.onclick=()=>{search.value=v.title;choose(pos,v.title)};
-     results.append(b);
-    }
-    results.hidden=!results.childElementCount;
-    status(results.hidden?'مکانی پیدا نشد.':'مقصد را انتخاب کنید.');
-   }catch{if(rev===revision)status('جست‌وجو در دسترس نیست. مقصد را روی نقشه انتخاب کنید.')}
-  },delay);
- }
- search.oninput=()=>lookup(550);
- $('routeForm').onsubmit=e=>{e.preventDefault();lookup(0)};
  button.onclick=async()=>{
   if(!selected||busy||!map)return;
   const ticket=session;

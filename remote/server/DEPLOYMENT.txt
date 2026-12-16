@@ -74,13 +74,4 @@ vi-beta-static مستقل‌اند. شناسهٔ نصب، پایگاه جفت‌
 سرویس vi-push فقط باینری جدید می‌گیرد. کلیدهای VAPID قبلی حفظ شوند. مسیر departure
 نیازمند Bearer اشتراک معتبر است. پاسخ ۲۰۴ پذیرش، ۴۱۰ مقصد منقضی و ۴۰۱ رد احراز است.
 
-Remote navigation uses POST /v2/push/map on vi-push. Supply NESHAN_SEARCH_KEY
-to that service only via a private systemd EnvironmentFile. The web SDK key
-returned 483 on /v1/search. Do not copy the search credential into the PWA.
-The resolver sends public map links to allowlisted providers. Search sends
-the term and map center to Neshan. Do not record bodies or query text.
-Search now uses https://api.neshan.org/v3/search with q encoded as JSON
-(term and center.latitude/longitude). See https://platform.neshan.org/docs/api/search-category/search
-for provider activation. Service-key error 485 requires checking the Search
-entitlement with Neshan support. The vi-push systemd drop-in reads the private
-/etc/vi-neshan.env file. Retest POST /v2/push/map after activation.
+Remote navigation resolves shared map links through POST /v2/push/map on vi-push. Only allowlisted providers are contacted.
