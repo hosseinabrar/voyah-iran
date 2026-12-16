@@ -26,10 +26,11 @@
 <section id="controlsPanel" hidden><div id="controlsGrid"></div><div class="controls-paging"><button id="controlsPrevious">قبلی</button><span id="controlsPage" dir="ltr">—</span><button id="controlsNext">بعدی</button></div><button id="controlsCancelSchedule" type="button">لغو زمان‌بندی</button></section>
 <section id="securityPanel" hidden>
 <article class="security-card"><h2>موقعیت خودرو</h2><div class="security-map-wrap"><div id="securityMap" aria-label="موقعیت خودرو روی نقشه"></div><span id="securityMapStatus">در انتظار موقعیت خودرو</span><button id="securityRecenter" aria-label="نمایش خودرو در مرکز نقشه" disabled><img src="assets/security-center.png" alt=""></button></div><div class="security-map-footer"><button id="securityNavigate" disabled><span>مسیریابی</span><img src="assets/security-navigation.png" alt=""></button><span class="security-update"><span>بروزرسانی:</span><time id="securityFixTime">—</time></span></div></article>
-<article class="security-card" id="guardCard" hidden>
-<div class="guard-heading"><label><input id="guardEnabled" type="checkbox"> حالت نگهبان</label><button class="info-button" id="guardInfo" aria-controls="guardDialog" aria-label="دربارهٔ حالت نگهبان" aria-haspopup="dialog">i</button></div>
+<article class="security-card" id="guardCard">
+<div class="guard-heading"><label><input id="guardEnabled" disabled type="checkbox"> حالت نگهبان</label><button class="info-button" id="guardInfo" aria-controls="guardDialog" aria-label="دربارهٔ حالت نگهبان" aria-haspopup="dialog">i</button></div>
 <label class="guard-radius" for="guardRadius">شعاع مجاز <output id="guardMeters" for="guardRadius">۱۰۰ متر</output></label>
-<input id="guardRadius" type="range" min="100" max="1000" step="100" value="100">
+<input id="guardRadius" disabled type="range" min="100" max="1000" step="100" value="100">
+<p id="guardAvailability" role="status">در حال دریافت وضعیت نگهبان…</p>
 <p id="guardStatus" role="status" hidden></p></article>
 <dialog id="guardDialog" class="shortcut-dialog" aria-labelledby="guardTitle"><h2 id="guardTitle">حالت نگهبان</h2><p>موقعیت فعلی خودرو به‌عنوان مرکز محدوده ثبت می‌شود. اگر خودرو از محدوده خارج شود، اعلان و پیامک دریافت می‌کنید.</p><button id="guardClose" type="button">فهمیدم</button></dialog>
 <div id="securityCameras" aria-label="دوربین‌ها" hidden><div class="security-cameras"><button class="home-shortcut" data-camera="1"><img class="security-camera-icon home-shortcut-icon" src="assets/security-camera.png" alt=""><span class="home-shortcut-label">دوربین 1</span></button><button class="home-shortcut" data-camera="2"><img class="security-camera-icon home-shortcut-icon" src="assets/security-camera.png" alt=""><span class="home-shortcut-label">دوربین 2</span></button><button class="home-shortcut" data-camera="3"><img class="security-camera-icon home-shortcut-icon" src="assets/security-camera.png" alt=""><span class="home-shortcut-label">دوربین 3</span></button></div></div></section>
