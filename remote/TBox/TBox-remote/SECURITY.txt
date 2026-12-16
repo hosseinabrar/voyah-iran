@@ -2358,3 +2358,10 @@ without a map URL or coordinates cannot be resolved. Browser test covers real
 map, drag, simulated search results and simulated phone replies. Go unit tests
 cover isolated jobs, expiry, revocation, parsing and URL restrictions. Verify
 on a physical headunit with the selected navigator, including non-VIP access.
+
+2026-12-16 — Live climate and seat intent (X/C)
+climateControl validates the existing full plan from deployed PWAs but strips
+seat levels before enqueueing manual 900:1/900:4. Scheduled plans keep their
+explicit seat levels. The PWA no longer overlays seat levels for manual HVAC.
+Native recipe tests cover mode-only heating; downstream OEM automatic seat
+behavior and the reported physical level change need an in-car check.

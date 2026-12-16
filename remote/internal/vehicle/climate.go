@@ -216,12 +216,18 @@ func xClimate(p *Profile, id string, code int, params map[string]any) *Command {
 			names = append([]string{"cool_stop", "heat_stop"}, names...)
 		}
 	case 1:
-		if len(params) != 5 {
+		if _, ok := params["heat"]; !ok {
 			return nil
 		}
-		for _, k := range []string{"heat", "driverHeat", "driverVent", "passengerHeat", "passengerVent"} {
-			if _, ok := params[k]; !ok {
+		modeOnly := len(params) == 1
+		if !modeOnly {
+			if len(params) != 5 {
 				return nil
+			}
+			for _, k := range []string{"driverHeat", "driverVent", "passengerHeat", "passengerVent"} {
+				if _, ok := params[k]; !ok {
+					return nil
+				}
 			}
 		}
 		if (n("heat") != 0 && n("heat") != 1) || n("driverVent") != 0 || n("passengerVent") != 0 {
@@ -232,6 +238,9 @@ func xClimate(p *Profile, id string, code int, params map[string]any) *Command {
 			mode, stop = "heat", "cool_stop"
 		}
 		names = []string{"x_climate_power_on", stop, "x_climate_" + mode + "_start"}
+		if modeOnly {
+			break
+		}
 		for _, v := range [][2]string{{"Dr", "driverHeat"}, {"Pass", "passengerHeat"}} {
 			level := n(v[1])
 			if level < 0 || level > 3 || level != float64(int(level)) {

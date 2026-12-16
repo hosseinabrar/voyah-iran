@@ -155,6 +155,16 @@ func (s *service) climateControl(owner string, req t.Request) (string, map[strin
 	if len(c.climateQueue) >= 8 {
 		return "busy", nil
 	}
+	// Only scheduled plans and explicit seat commands should actuate seats.
+	if req.Action == "climate-send" && (req.Command == "900:1" || req.Command == "900:4") {
+		settings := make(map[string]float64)
+		for _, k := range []string{"heat", "temperature", "defrost"} {
+			if v, ok := req.Parameters[k]; ok {
+				settings[k] = v
+			}
+		}
+		req.Parameters = settings
+	}
 	s.enqueueClimate(owner, req, now)
 	return "accepted", timers()
 }

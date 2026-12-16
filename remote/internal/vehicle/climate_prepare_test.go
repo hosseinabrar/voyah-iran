@@ -88,3 +88,30 @@ func TestXBundleSkipsAlreadyOffModes(t *testing.T) {
 		}
 	}
 }
+
+func TestManualHeatingDoesNotCommandSeats(t *testing.T) {
+	for _, tc := range []struct {
+		profile string
+		params  map[string]any
+		want    []string
+	}{
+		{"Original-X", map[string]any{"heat": float64(1)}, []string{"x_climate_power_on", "cool_stop", "x_climate_heat_start"}},
+		{"Official-C-2.2.2", map[string]any{"temperature": float64(28)}, []string{"powerstate_check", "cool_stop", "power_on", "power_on", "heat_start"}},
+	} {
+		p := &Profile{Name: tc.profile, Atoms: map[string]Atom{}}
+		for _, name := range tc.want {
+			p.Atoms[name] = Atom{}
+		}
+		c := Climate(p, "900:1", tc.params)
+		if c == nil {
+			t.Fatalf("%s rejected mode-only heating", tc.profile)
+		}
+		var got []string
+		for _, step := range c.Steps {
+			got = append(got, step.Name)
+		}
+		if !reflect.DeepEqual(got, tc.want) {
+			t.Fatalf("%s: %v", tc.profile, got)
+		}
+	}
+}
