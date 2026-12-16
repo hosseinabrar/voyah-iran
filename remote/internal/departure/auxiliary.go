@@ -8,13 +8,18 @@ const (
 	AuxSerious
 	AuxCritical
 	AuxDrop
-	AuxPeriod int64 = 12 * 3600
+	// Temporary notification test settings. Production: 12h, 60/40/20, rearm at 65.
+	AuxPeriod           int64 = 3600
+	auxParkedDropWindow       = 12 * 3600
 )
 
 func IsAux(m uint16) bool { return m >= AuxLow && m <= AuxDrop }
 
 type AuxWatch struct {
 	Next, LastSeen, PeakAt int64
+	LastAlertAt            int64
+	ReadyActive            bool
+	ReadySince             int64
 	SOC, Peak              int
 	Level, Last            uint16
 	DropReported           bool
@@ -35,6 +40,18 @@ func (w *AuxWatch) Step(s Sample, now int64) (event uint16, probe bool) {
 		w.PeakAt = 0
 		w.DropReported = false
 	}
+	if ready, ok := s.Raw["vcu_ready"]; ok {
+		switch ready {
+		case 0:
+			w.ReadyActive = false
+			w.ReadySince = 0
+		case 1:
+			if !w.ReadyActive {
+				w.ReadyActive = true
+				w.ReadySince = now
+			}
+		}
+	}
 	soc, ok := s.Values["auxSOC"].(float64)
 	stamp := s.FieldTimes["auxSOC"] / 1000
 	if ok && soc >= 0 && soc <= 100 && math.Trunc(soc) == soc && s.fresh("auxSOC", now) && stamp > w.LastSeen {
@@ -42,26 +59,29 @@ func (w *AuxWatch) Step(s Sample, now int64) (event uint16, probe bool) {
 		w.LastSeen = stamp
 		var level uint16
 		switch {
-		case soc <= 20:
+		case soc <= 85:
 			level = AuxCritical
-		case soc <= 40:
+		case soc <= 90:
 			level = AuxSerious
-		case soc <= 60:
+		case soc <= 95:
 			level = AuxLow
 		}
-		if level > w.Level {
-			w.Level = level
+		onStart := w.ReadySince != 0 && stamp >= w.ReadySince
+		if onStart {
+			w.ReadySince = 0
+			w.Next = stamp + AuxPeriod
+		}
+		if level != 0 && (onStart || level > w.Level || w.LastAlertAt == 0 || stamp-w.LastAlertAt >= AuxPeriod || stamp < w.LastAlertAt) {
 			event = level
+			w.LastAlertAt = stamp
 		}
-		if soc >= 65 {
-			w.Level = 0
-		}
+		w.Level = level
 		if w.Last != AuxDrop && level < w.Last {
 			w.Last = 0
 		}
 		if known && gear == 0 {
 			// Keep the parked peak, replacing it after one monitoring interval.
-			if w.PeakAt == 0 || stamp-w.PeakAt > AuxPeriod+30 || w.SOC >= w.Peak {
+			if w.PeakAt == 0 || stamp-w.PeakAt > auxParkedDropWindow+30 || w.SOC >= w.Peak {
 				w.PeakAt = stamp
 				w.Peak = w.SOC
 				w.DropReported = false

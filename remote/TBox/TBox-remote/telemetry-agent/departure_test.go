@@ -155,7 +155,7 @@ func TestSharedAuxProbeAfterRestart(test *testing.T) {
 		test.Fatal("deadline lost")
 	}
 	restarted := service{store: saved, wake: func() { wake <- true }}
-	restarted.departureTick(context.Background(), now.Add(time.Hour))
+	restarted.departureTick(context.Background(), now.Add(time.Duration(a.AuxPeriod)*time.Second-time.Second))
 	select {
 	case <-wake:
 		test.Fatal("duplicate probe")
