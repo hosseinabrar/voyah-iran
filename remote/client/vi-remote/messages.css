@@ -87,8 +87,8 @@
 #pushSettings[aria-expanded=true]+#alertOptions{grid-template-rows:1fr;visibility:visible}
 #alertOptions label{justify-content:flex-start;min-height:54px;font-size:16px;flex:1}
 #alertOptions input{width:21px;height:21px;accent-color:#159eff;margin:0}
-#morePanel .alertRow button{display:grid;place-items:center;padding:0;width:44px;height:44px;margin-left:-8px;color:#60bdff;font:bold 17px Georgia;background:radial-gradient(circle,transparent 10px,#60bdff 10px 11px,transparent 12px)}
-#alertOptions :is(#smsOption,#chargeSMSOption,#auxSMSOption){margin-right:32px;font-size:15px;min-height:44px;padding-bottom:8px}
+:is(#morePanel,#guardCard) .info-button{display:grid;place-items:center;padding:0;width:44px;height:44px;margin-left:-8px;color:#60bdff;font:bold 17px Georgia;background:radial-gradient(circle,transparent 10px,#60bdff 10px 11px,transparent 12px)}
+#alertOptions :is(#smsOption,#chargeSMSOption,#auxSMSOption,#alarmSMSOption,#hvacSMSOption){margin-right:32px;font-size:15px;min-height:44px;padding-bottom:8px}
 .alertItem+.alertItem{border-top:1px solid #ffffff24}
 #alertHint{margin:0 32px 12px 0;font-size:13px}
 #alertHint:empty{margin:0}

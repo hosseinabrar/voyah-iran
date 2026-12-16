@@ -33,6 +33,7 @@ type Envelope struct {
 	Data    string `json:"data"`
 }
 type Request struct {
+	Radius     int                 `json:"radius,omitempty"`
 	Alerts     *departure.Settings `json:"alerts,omitempty"`
 	Parameters map[string]float64  `json:"parameters,omitempty"`
 	StartAt    int64               `json:"startAt,omitempty"`

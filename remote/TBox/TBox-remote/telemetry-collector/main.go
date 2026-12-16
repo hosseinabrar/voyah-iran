@@ -89,6 +89,7 @@ var mappings = map[string]mapping{
 	"bms_SOH":                       {"batteryHealth", 0, 100, 1, false},
 	"bms_maxChargeSOC":              {"chargeLimit", 50, 100, 1, false},
 	"bcm_ebs_U_BATT":                {"auxVoltage", 0, 25, 1, false},
+	"bcm_antiTheftSts":              {"antiTheftState", 0, 3, 1, false},
 	"bcm_12VBatterySOC":             {"auxSOC", 0, 100, 1, false},
 
 	"bms_SOC": {"battery", 0, 100, 1, false}, "ac_ambientTemp": {"outside", -40, 80, 1, false}, "ac_cabinTemp": {"cabin", -40, 85, 1, false},

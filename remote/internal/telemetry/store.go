@@ -197,7 +197,7 @@ func (s *Store) Pair(id, secret, public string, now time.Time) (Device, error) {
 }
 
 // Browser-reported display metadata, never an authentication factor.
-func (s *Store) PairWithPlatform(id, secret, public, platform string, now time.Time) (Device, error) {
+func (s *Store) PairWithPlatform(id, secret, public, platform string, now time.Time, destination ...departure.Settings) (Device, error) {
 	switch platform {
 	case "iOS", "Android", "Windows", "macOS", "Linux":
 	default:
@@ -224,6 +224,24 @@ func (s *Store) PairWithPlatform(id, secret, public, platform string, now time.T
 				return Device{}, e
 			}
 			d := Device{ExpiresAt: now.Add(30 * 24 * time.Hour).Unix(), Platform: platform, ID: Random(), Name: i.Name, Key: Encoding.EncodeToString(key), WakeNumbers: i.WakeNumbers, InvitationID: i.ID}
+			// Commit the security notices together with consuming the invitation.
+			for _, prior := range s.State.Devices {
+				if !prior.Active(now) {
+					continue
+				}
+				job := departure.Job{ID: Random(), Device: prior.ID, Mask: departure.NewPhone, Next: now.Unix(), Expires: now.Add(24 * time.Hour).Unix()}
+				s.State.Departure.Jobs = append(s.State.Departure.Jobs, job)
+				if len(prior.WakeNumbers) > 0 {
+					job.ID, job.SMSOnly = Random(), true
+					s.State.Departure.Jobs = append(s.State.Departure.Jobs, job)
+				}
+			}
+			if len(destination) == 1 && departure.Valid(destination[0].Subscription) {
+				if s.State.Departure.Phones == nil {
+					s.State.Departure.Phones = map[string]departure.Settings{}
+				}
+				s.State.Departure.Phones[d.ID] = departure.Settings{Subscription: destination[0].Subscription}
+			}
 			s.State.Devices = append(s.State.Devices, d)
 			s.State.Invitations = append(s.State.Invitations[:n], s.State.Invitations[n+1:]...)
 			return d, s.Save()

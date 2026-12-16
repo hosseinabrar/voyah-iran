@@ -15,13 +15,37 @@ func (s *service) alertSettings(d t.Device, q t.Request, r *t.Reply) {
 	st := &s.store.State.Departure
 	v := st.Phones[d.ID]
 	switch q.Action {
-	case "set", "set-v2", "set-v3", "set-v4":
+	case "register-push":
+		if q.Alerts == nil || !a.Valid(q.Alerts.Subscription) {
+			r.Status = "invalid"
+			return
+		}
+		v.Subscription = q.Alerts.Subscription
+		if st.Phones == nil {
+			st.Phones = map[string]a.Settings{}
+		}
+		st.Phones[d.ID] = v
+		for i := range st.Jobs {
+			j := &st.Jobs[i]
+			if j.Device == d.ID && j.Mask == a.NewPhone && !j.SMSOnly {
+				j.Next = time.Now().Unix()
+			}
+		}
+		if s.store.Save() != nil {
+			r.Status = "storage_error"
+			return
+		}
+	case "set", "set-v2", "set-v3", "set-v4", "set-v5", "set-v6":
 		if q.Alerts == nil {
 			r.Status = "invalid"
 			return
 		}
 		old := v
 		v = *q.Alerts
+		v.Guard = old.Guard
+		if v.Guard.Enabled && !a.Valid(v.Subscription) {
+			v.Subscription = old.Subscription
+		}
 		if q.Action == "set" {
 			v.Charge = old.Charge
 			v.ChargeSMS = old.ChargeSMS
@@ -30,7 +54,7 @@ func (s *service) alertSettings(d t.Device, q t.Request, r *t.Reply) {
 			}
 		}
 		v.LastReminder = old.LastReminder
-		if q.Action != "set-v3" && q.Action != "set-v4" {
+		if q.Action != "set-v3" && q.Action != "set-v4" && q.Action != "set-v5" && q.Action != "set-v6" {
 			v.Reminder = old.Reminder
 			if !v.Enabled && !v.Charge && v.Reminder.Enabled {
 				v.Subscription = old.Subscription
@@ -39,19 +63,33 @@ func (s *service) alertSettings(d t.Device, q t.Request, r *t.Reply) {
 			r.Status = "invalid"
 			return
 		}
-		if q.Action != "set-v4" {
+		if q.Action != "set-v4" && q.Action != "set-v5" && q.Action != "set-v6" {
 			v.Aux = old.Aux
 			v.AuxSMS = old.AuxSMS
 			if !v.Enabled && !v.Charge && !v.Reminder.Enabled && v.Aux {
 				v.Subscription = old.Subscription
 			}
 		}
-		if (v.Enabled || v.Charge || v.Reminder.Enabled || v.Aux) && !a.Valid(v.Subscription) {
+		if q.Action != "set-v5" && q.Action != "set-v6" {
+			v.Alarm, v.AlarmSMS = old.Alarm, old.AlarmSMS
+			if !v.Enabled && !v.Charge && !v.Reminder.Enabled && !v.Aux && v.Alarm {
+				v.Subscription = old.Subscription
+			}
+		}
+		if q.Action != "set-v6" {
+			v.Climate, v.ClimateSMS = old.Climate, old.ClimateSMS
+			if !v.Enabled && !v.Charge && !v.Reminder.Enabled && !v.Aux && !v.Alarm && v.Climate {
+				v.Subscription = old.Subscription
+			}
+		}
+		if (v.Enabled || v.Charge || v.Reminder.Enabled || v.Aux || v.Alarm || v.Climate) && !a.Valid(v.Subscription) {
 			r.Status = "invalid"
 			return
 		}
-		if !v.Enabled && !v.Charge && !v.Reminder.Enabled && !v.Aux {
-			v.Subscription = a.Settings{}.Subscription
+		if !v.Enabled && !v.Charge && !v.Reminder.Enabled && !v.Aux && !v.Alarm && !v.Climate {
+			if !a.Valid(v.Subscription) {
+				v.Subscription = old.Subscription
+			}
 		}
 		if st.Phones == nil {
 			st.Phones = map[string]a.Settings{}
@@ -76,9 +114,21 @@ func (s *service) alertSettings(d t.Device, q t.Request, r *t.Reply) {
 	if v.Reminder.Threshold == 0 {
 		v.Reminder = a.Reminder{Threshold: 40, Time: "21:00", Places: []a.Place{}}
 	}
-	r.Alerts = map[string]any{"aux": v.Aux, "auxSMS": v.AuxSMS, "reminder": v.Reminder, "charge": v.Charge, "chargeSMS": v.ChargeSMS, "enabled": v.Enabled, "sms": v.SMS, "canSMS": len(d.WakeNumbers) > 0, "endpoint": v.Subscription.Endpoint}
+	r.Alerts = map[string]any{"climate": v.Climate, "climateSMS": v.ClimateSMS, "pairingNotice": true, "alarm": v.Alarm, "alarmSMS": v.AlarmSMS, "aux": v.Aux, "auxSMS": v.AuxSMS, "reminder": v.Reminder, "charge": v.Charge, "chargeSMS": v.ChargeSMS, "enabled": v.Enabled, "sms": v.SMS, "canSMS": len(d.WakeNumbers) > 0, "endpoint": v.Subscription.Endpoint}
 }
 func enabledFor(v a.Settings, m uint16) bool {
+	if m == a.GuardExit {
+		return v.Guard.Enabled
+	}
+	if a.IsClimate(m) {
+		return v.Climate
+	}
+	if m == a.NewPhone {
+		return true
+	}
+	if m == a.TheftAlarm {
+		return v.Alarm
+	}
 	if a.IsAux(m) {
 		return v.Aux
 	}
@@ -91,6 +141,18 @@ func enabledFor(v a.Settings, m uint16) bool {
 	return v.Enabled
 }
 func smsFor(v a.Settings, m uint16) bool {
+	if m == a.NewPhone {
+		return true
+	}
+	if m == a.GuardExit {
+		return v.Guard.Enabled
+	}
+	if a.IsClimate(m) {
+		return v.ClimateSMS
+	}
+	if m == a.TheftAlarm {
+		return v.AlarmSMS
+	}
 	if a.IsAux(m) {
 		return v.AuxSMS
 	}
@@ -103,6 +165,21 @@ func smsFor(v a.Settings, m uint16) bool {
 	return v.SMS
 }
 func relevant(st *a.State, m uint16) uint16 {
+	if m == a.GuardExit {
+		return m
+	}
+	if m == a.LegacyClimateStopped {
+		return 0
+	}
+	if a.IsClimate(m) {
+		return m
+	}
+	if m == a.NewPhone {
+		return m
+	}
+	if m == a.TheftAlarm {
+		return m
+	}
 	if a.IsAux(m) {
 		if st.Aux.Last == m {
 			return m
@@ -149,10 +226,19 @@ func (s *service) departureTick(ctx context.Context, now time.Time) int64 {
 	defer s.store.Mu.Unlock()
 	st := &s.store.State.Departure
 	active := map[string]t.Device{}
-	var wantCharge, wantDoors, wantReminder, wantAux bool
+	var wantCharge, wantDoors, wantReminder, wantAux, wantAlarm, wantClimate, wantGuard bool
+	pendingNotice := map[string]bool{}
+	for _, j := range st.Jobs {
+		if j.Mask == a.NewPhone {
+			pendingNotice[j.Device] = true
+		}
+	}
 	for _, d := range s.store.State.Devices {
 		cfg := st.Phones[d.ID]
-		if d.Active(now) && (cfg.Enabled || cfg.Charge || cfg.Reminder.Enabled || cfg.Aux) {
+		if d.Active(now) && (cfg.Enabled || cfg.Charge || cfg.Reminder.Enabled || cfg.Aux || cfg.Alarm || cfg.Climate || cfg.Guard.Enabled || pendingNotice[d.ID]) {
+			wantGuard = wantGuard || cfg.Guard.Enabled
+			wantClimate = wantClimate || cfg.Climate
+			wantAlarm = wantAlarm || cfg.Alarm
 			wantAux = wantAux || cfg.Aux
 			wantReminder = wantReminder || cfg.Reminder.Enabled
 			wantDoors = wantDoors || cfg.Enabled
@@ -161,7 +247,10 @@ func (s *service) departureTick(ctx context.Context, now time.Time) int64 {
 		}
 	}
 	if len(active) == 0 {
-		if st.Aux != (a.AuxWatch{}) || st.Readings != (a.ReminderReadings{}) || st.Watch != (a.Watch{}) || len(st.Jobs) > 0 || st.Charge != (a.ChargeWatch{}) {
+		if st.GuardCheck != 0 || st.GuardProbe != 0 || len(st.Climate.Attempts) > 0 || st.AlarmActive || st.Aux != (a.AuxWatch{}) || st.Readings != (a.ReminderReadings{}) || st.Watch != (a.Watch{}) || len(st.Jobs) > 0 || st.Charge != (a.ChargeWatch{}) {
+			st.Climate = a.ClimateWatch{}
+			st.GuardCheck, st.GuardProbe = 0, 0
+			st.AlarmActive = false
 			st.Aux = a.AuxWatch{}
 			st.Readings = a.ReminderReadings{}
 			st.Charge = a.ChargeWatch{}
@@ -205,7 +294,14 @@ func (s *service) departureTick(ctx context.Context, now time.Time) int64 {
 	if persisted.PeakAt-prior.PeakAt < 1800 && prior.PeakAt != 0 && persisted.PeakAt != 0 {
 		persisted.PeakAt = prior.PeakAt
 	}
-	changed := before != st.Watch || previous != st.Charge || persisted != prior
+	priorAlarm := st.AlarmActive
+	var alarm uint16
+	if wantAlarm {
+		st.AlarmActive, alarm = a.ObserveAlarm(priorAlarm, sample, now.UnixMilli())
+	} else {
+		st.AlarmActive = false
+	}
+	changed := priorAlarm != st.AlarmActive || before != st.Watch || previous != st.Charge || persisted != prior
 	if st.Watch.At != before.At && st.Watch.At != 0 {
 		keep := st.Jobs[:0]
 		for _, j := range st.Jobs {
@@ -216,7 +312,16 @@ func (s *service) departureTick(ctx context.Context, now time.Time) int64 {
 		st.Jobs = keep
 	}
 	var smsJobs, pushJobs []a.Job
-	for _, stage := range []uint16{mask & a.Ready, mask &^ a.Ready, charge, aux} {
+	stages := []uint16{mask & a.Ready, mask &^ a.Ready, charge, aux, alarm}
+	if wantClimate {
+		events, updated := st.Climate.Step(sample, now.UnixMilli())
+		changed = changed || updated
+		stages = append(stages, events...)
+	} else if len(st.Climate.Attempts) > 0 {
+		st.Climate = a.ClimateWatch{}
+		changed = true
+	}
+	for _, stage := range stages {
 		if stage == 0 {
 			continue
 		}
@@ -233,10 +338,26 @@ func (s *service) departureTick(ctx context.Context, now time.Time) int64 {
 		}
 	}
 	due := st.Watch.Due()
+	for _, p := range st.Climate.Attempts {
+		deadline := (p.Deadline + 999) / 1000
+		if due == 0 || deadline < due {
+			due = deadline
+		}
+	}
 	if d := st.Aux.Next; d != 0 && (due == 0 || d < due) {
 		due = d
 	}
 	if d := st.Charge.Due(); d != 0 && (due == 0 || d < due) {
+		due = d
+	}
+	fix := s.guardSample(wantGuard, sample, now)
+	priorCheck, priorProbe := st.GuardCheck, st.GuardProbe
+	parkedFix, guardWake := s.parkedGuard(st, wantGuard, now)
+	if parkedFix != nil {
+		fix = parkedFix
+	}
+	changed = changed || priorCheck != st.GuardCheck || priorProbe != st.GuardProbe
+	if d := st.GuardCheck; d > 0 && (due == 0 || d < due) {
 		due = d
 	}
 	beforeReadings := st.Readings
@@ -248,6 +369,14 @@ func (s *service) departureTick(ctx context.Context, now time.Time) int64 {
 	changed = changed || beforeReadings != st.Readings
 	for id := range active {
 		cfg := st.Phones[id]
+		if fix != nil && cfg.Guard.AlertDue(fix.Latitude, fix.Longitude, ts) {
+			j := a.Job{Device: id, Mask: a.GuardExit, ID: t.Random(), Next: ts}
+			st.Jobs = append(st.Jobs, j)
+			smsJobs = append(smsJobs, j)
+			cfg.Guard.LastAlert = ts
+			st.Phones[id] = cfg
+			changed = true
+		}
 		next, check := cfg.Reminder.Due(ts, cfg.LastReminder)
 		if check {
 			if s.reminderEligible(st, cfg, now) {
@@ -271,7 +400,20 @@ func (s *service) departureTick(ctx context.Context, now time.Time) int64 {
 			changed = true
 			continue
 		}
-		if ts >= j.Next {
+		if j.Mask == a.NewPhone && ts >= j.Expires {
+			changed = true
+			continue
+		}
+		if ts >= j.Next && j.Mask == a.NewPhone {
+			if j.SMSOnly {
+				smsJobs = append(smsJobs, j)
+			} else if a.Valid(st.Phones[j.Device].Subscription) {
+				pushJobs = append(pushJobs, j)
+			}
+			j.Next = ts + min(int64(3600), int64(20)<<min(j.Attempts, 8))
+			j.Attempts++
+			changed = true
+		} else if ts >= j.Next {
 			changed = true
 			if j.Attempts >= 4 || ts-j.Next > 300 {
 				continue
@@ -289,12 +431,16 @@ func (s *service) departureTick(ctx context.Context, now time.Time) int64 {
 	if changed && s.store.Save() != nil {
 		return before.Due()
 	}
-	if probe && ctx.Err() == nil && s.remoteAllowed(now) {
+	if (probe || guardWake) && ctx.Err() == nil && s.remoteAllowed(now) {
 		// One finite OEM lease, without opening a phone session or renewing it.
 		if s.wake != nil {
 			go s.wake()
 		} else {
-			go activeWake.renewFor(time.Now(), 15)
+			seconds := 15
+			if guardWake {
+				seconds = wakeLeaseSeconds
+			}
+			go activeWake.renewFor(time.Now(), seconds)
 		}
 	}
 	for _, j := range smsJobs {
@@ -325,6 +471,19 @@ func (s *service) deliverDeparture(ctx context.Context, j a.Job, sms bool) {
 			}
 		}
 	}
+	if j.Mask == a.NewPhone {
+		pending := false
+		for _, queued := range st.Departure.Jobs {
+			if queued.ID == j.ID && queued.Expires > now.Unix() {
+				pending = true
+				break
+			}
+		}
+		if !pending {
+			s.store.Mu.Unlock()
+			return
+		}
+	}
 	mask := relevant(&st.Departure, j.Mask)
 	event := a.Event{Subscription: cfg.Subscription, Mask: mask, ID: j.ID}
 	if mask == a.ChargeReminder && !s.reminderEligible(&st.Departure, cfg, now) {
@@ -334,7 +493,7 @@ func (s *service) deliverDeparture(ctx context.Context, j a.Job, sms bool) {
 	if a.IsAux(mask) {
 		soc := st.Departure.Aux.SOC
 		event.SOC = &soc
-	} else if mask >= a.ChargeStart && mask != a.ChargeReminder {
+	} else if mask >= a.ChargeStart && mask != a.ChargeReminder && mask != a.TheftAlarm && mask != a.NewPhone && !a.IsClimate(mask) && mask != a.GuardExit {
 		c := st.Departure.Charge
 		if c.HasSOC {
 			event.SOC = &c.SOC
@@ -350,7 +509,9 @@ func (s *service) deliverDeparture(ctx context.Context, j a.Job, sms bool) {
 	defer cancel()
 	if sms {
 		if smsFor(cfg, mask) && number != "" && s.smsSend != nil {
-			_ = s.smsSend(send, number, event.Message())
+			if err := s.smsSend(send, number, event.Message()); err == nil && j.SMSOnly {
+				s.finishNotice(j.ID)
+			}
 		}
 		return
 	}
@@ -370,11 +531,16 @@ func (s *service) deliverDeparture(ctx context.Context, j a.Job, sms bool) {
 	if res.StatusCode != 204 && res.StatusCode != 410 {
 		return
 	}
+	if res.StatusCode != 410 || j.Mask != a.NewPhone {
+		s.finishNotice(j.ID)
+	}
+}
+func (s *service) finishNotice(id string) {
 	s.store.Mu.Lock()
 	defer s.store.Mu.Unlock()
 	jobs := s.store.State.Departure.Jobs
 	for i, v := range jobs {
-		if v.ID == j.ID {
+		if v.ID == id {
 			s.store.State.Departure.Jobs = append(jobs[:i], jobs[i+1:]...)
 			s.store.Save()
 			break

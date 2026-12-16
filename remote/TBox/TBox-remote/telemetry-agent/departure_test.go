@@ -162,3 +162,108 @@ func TestSharedAuxProbeAfterRestart(test *testing.T) {
 	case <-time.After(50 * time.Millisecond):
 	}
 }
+
+func TestAlarmPreferencesAndSMS(test *testing.T) {
+	store, err := t.Load(filepath.Join(test.TempDir(), "state"))
+	if err != nil {
+		test.Fatal(err)
+	}
+	st := &store.State
+	st.RemoteAccess = true
+	st.Expires = time.Now().Unix() + 300
+	d := t.Device{ID: "first", ExpiresAt: st.Expires, WakeNumbers: []string{"09121234567"}}
+	st.Devices = []t.Device{d}
+	var sent []string
+	svc := service{store: store, smsSend: func(_ context.Context, to, body string) error { sent = append(sent, to+body); return nil }}
+	v := a.Settings{Alarm: true, Reminder: a.Reminder{Threshold: 40, Time: "21:00"}}
+	v.Subscription.Endpoint = "https://web.push.apple.com/demo"
+	v.Subscription.Keys.Auth = t.Encoding.EncodeToString(make([]byte, 16))
+	v.Subscription.Keys.P256dh = st.Public
+	var r t.Reply
+	set := func(action string, settings a.Settings) {
+		r = t.Reply{}
+		svc.alertSettings(d, t.Request{Action: action, Alerts: &settings}, &r)
+		if r.Alerts["alarm"] != true {
+			test.Fatal(r)
+		}
+	}
+	job := a.Job{Device: d.ID, Mask: a.TheftAlarm}
+	set("set-v5", v)
+	svc.deliverDeparture(context.Background(), job, true)
+	if len(sent) != 0 {
+		test.Fatal("SMS disabled")
+	}
+	v.AlarmSMS = true
+	set("set-v5", v)
+	set("set-v4", a.Settings{Reminder: v.Reminder})
+	if r.Alerts["alarmSMS"] != true || r.Alerts["endpoint"] != v.Subscription.Endpoint {
+		test.Fatal(r)
+	}
+	svc.deliverDeparture(context.Background(), job, true)
+	if len(sent) != 1 || sent[0] != d.WakeNumbers[0]+"دزدگیر خودرو فعال شد." {
+		test.Fatal("alarm SMS")
+	}
+}
+
+func TestNewPhoneNoticeIndependentOfOptionalAlerts(test *testing.T) {
+	store, err := t.Load(filepath.Join(test.TempDir(), "state"))
+	if err != nil {
+		test.Fatal(err)
+	}
+	st := &store.State
+	st.RemoteAccess = true
+	st.Expires = time.Now().Unix() + 300
+	d := t.Device{ID: "previous", ExpiresAt: st.Expires, WakeNumbers: []string{"09121234567"}}
+	st.Devices = []t.Device{d}
+	var sent int
+	svc := service{store: store, smsSend: func(_ context.Context, to, body string) error {
+		if to != d.WakeNumbers[0] || body != "یک گوشی جدید به ریموت خودرو اضافه شد." {
+			test.Fatal("unexpected message")
+		}
+		sent++
+		return nil
+	}}
+	cfg := a.Settings{}
+	cfg.Subscription.Endpoint = "https://web.push.apple.com/demo"
+	cfg.Subscription.Keys.Auth = t.Encoding.EncodeToString(make([]byte, 16))
+	cfg.Subscription.Keys.P256dh = st.Public
+	var r t.Reply
+	svc.alertSettings(d, t.Request{Action: "register-push", Alerts: &cfg}, &r)
+	svc.alertSettings(d, t.Request{Action: "set", Alerts: &a.Settings{}}, &r)
+	if r.Alerts["endpoint"] != cfg.Subscription.Endpoint || r.Alerts["pairingNotice"] != true {
+		test.Fatal("security push destination lost")
+	}
+	sms := a.Job{Device: d.ID, ID: t.Random(), Mask: a.NewPhone, Expires: st.Expires, SMSOnly: true}
+	push := a.Job{Device: d.ID, ID: t.Random(), Mask: a.NewPhone, Expires: st.Expires}
+	st.Departure.Jobs = []a.Job{sms, push}
+	svc.deliverDeparture(context.Background(), sms, true)
+	svc.deliverDeparture(context.Background(), sms, true)
+	if sent != 1 || len(st.Departure.Jobs) != 1 || st.Departure.Jobs[0].ID != push.ID {
+		test.Fatal("channels not independent")
+	}
+}
+
+func TestClimateNoticeLegacyWriteAndRecipients(test *testing.T) {
+	store, err := t.Load(filepath.Join(test.TempDir(), "state"))
+	if err != nil {
+		test.Fatal(err)
+	}
+	d := t.Device{ID: "owner", ExpiresAt: time.Now().Add(time.Hour).Unix()}
+	store.State.Devices = []t.Device{d}
+	svc := service{store: store}
+	prefs := a.Settings{Climate: true, ClimateSMS: true, Reminder: a.Reminder{Time: "21:00", Threshold: 40}}
+	prefs.Subscription.Endpoint = "https://web.push.apple.com/demo"
+	prefs.Subscription.Keys.Auth = t.Encoding.EncodeToString(make([]byte, 16))
+	prefs.Subscription.Keys.P256dh = store.State.Public
+	var reply t.Reply
+	svc.alertSettings(d, t.Request{Action: "set-v6", Alerts: &prefs}, &reply)
+	svc.alertSettings(d, t.Request{Action: "set-v5", Alerts: &a.Settings{Reminder: prefs.Reminder}}, &reply)
+	if reply.Alerts["climate"] != true || reply.Alerts["climateSMS"] != true || reply.Alerts["endpoint"] != prefs.Subscription.Endpoint {
+		test.Fatal("legacy client changed climate settings")
+	}
+	for _, m := range []uint16{a.ClimateStarted, a.ClimateMissed, a.ClimateUnknown, a.ClimateStopped} {
+		if !enabledFor(prefs, m) || !smsFor(prefs, m) || enabledFor(a.Settings{Charge: true}, m) || smsFor(a.Settings{AlarmSMS: true}, m) || relevant(&store.State.Departure, m) != m || (a.Event{Mask: m}).Message() == "" {
+			test.Fatalf("incorrect routing for %d", m)
+		}
+	}
+}

@@ -183,6 +183,31 @@ loop:
 			break loop
 		}
 	}
+	if cleanup && req.Command == "900:9" {
+		s.store.Mu.Lock()
+		if s.store.State.Departure.Climate.FinishStop(req.ID, status == "accepted" || status == "confirmed") {
+			if err := s.store.Save(); err != nil {
+				log.Printf("Climate stop notice result: %v", err)
+			}
+		}
+		s.store.Mu.Unlock()
+	}
+	// The battery guard rejects activation before HVAC starts. A matching
+	// scheduled attempt can report this even if CAN goes back to sleep.
+	if req.Command == "900:1" && status == "state_blocked" && reason == "battery_low" {
+		s.store.Mu.Lock()
+		for i := range s.store.State.Departure.Climate.Attempts {
+			attempt := &s.store.State.Departure.Climate.Attempts[i]
+			if attempt.ID == req.ID {
+				attempt.Missed = true
+				if err := s.store.Save(); err != nil {
+					log.Printf("Climate notice result: %v", err)
+				}
+				break
+			}
+		}
+		s.store.Mu.Unlock()
+	}
 	s.controls.mu.Lock()
 	defer s.controls.mu.Unlock()
 	status = s.completeControlSchedule(owner, req, status)

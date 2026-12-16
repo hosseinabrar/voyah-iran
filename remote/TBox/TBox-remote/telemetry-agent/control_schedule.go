@@ -133,6 +133,34 @@ func (s *service) initControlSchedule() {
 	s.controls.mu.Unlock()
 	go s.runControlSchedule()
 }
+
+// Caller holds store.Mu. Persist observation intent before consuming the schedule.
+func (s *service) watchClimateSchedule(item scheduledControl, at int64, missed bool) {
+	isStop := item.Request.Command == "900:9" && item.safeCleanup() && !missed
+	if item.Request.Command != "900:1" && !isStop {
+		return
+	}
+	for _, d := range s.store.State.Devices {
+		st := &s.store.State.Departure
+		if d.Active(time.UnixMilli(at)) && st.Phones[d.ID].Climate {
+			p := item.Request.Parameters
+			if isStop {
+				snap := s.snapshot()
+				if snap == nil {
+					return
+				}
+				on, _ := snap.Values["hvacOn"].(bool)
+				st.Climate.ExpectStop(item.Request.ID, at, on, snap.FieldTimes["hvacOn"])
+			} else {
+				st.Climate.Expect(item.Request.ID, at, p["heat"] == 1 || p["temperature"] > 24, missed)
+			}
+			if err := s.store.Save(); err != nil {
+				log.Printf("Climate notice persistence: %v", err)
+			}
+			return
+		}
+	}
+}
 func (s *service) runControlSchedule() {
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
@@ -192,6 +220,8 @@ func (s *service) runControlSchedule() {
 				s.controls.scheduled = append(s.controls.scheduled[:i], s.controls.scheduled[i+1:]...)
 				if s.saveSchedules() != nil {
 					s.controls.scheduled = old
+				} else if !item.Claimed {
+					s.watchClimateSchedule(item, now, true)
 				}
 				_ = s.armControlRTC()
 				break
@@ -207,6 +237,7 @@ func (s *service) runControlSchedule() {
 				break
 			}
 			s.controls.job = &controlJob{ID: item.Request.ID, Command: item.Request.Command, Status: "running", UpdatedAt: now, owner: item.Owner}
+			s.watchClimateSchedule(item, now, false)
 			// runControl releases commandMu and records completion. A claimed durable
 			// item remains until completion so crashes are reported, never retried.
 			go s.runControl(item.Owner, item.Request, cleanup)

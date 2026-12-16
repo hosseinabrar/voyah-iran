@@ -18,6 +18,7 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	"voyah/remote/internal/departure"
 	"voyah/remote/internal/hardening"
 	"voyah/remote/internal/pairing"
 	"voyah/remote/internal/release"
@@ -26,6 +27,7 @@ import (
 )
 
 type service struct {
+	guardNext                     time.Time // protected by store.Mu
 	route                         routeRequest
 	pairingAuthority              *rsa.PublicKey
 	localChannel                  *localChannel
@@ -80,11 +82,12 @@ func (s *service) handle(q t.Envelope) (t.Envelope, error) {
 		if i.ID == q.Device && i.Expires > now.Unix() {
 			key, _ := t.Encoding.DecodeString(i.Secret)
 			var req struct {
-				ID       string `json:"id"`
-				Public   string `json:"public"`
-				Grant    string `json:"grant"`
-				Platform string `json:"platform"`
-				SentAt   int64  `json:"sentAt"`
+				ID       string             `json:"id"`
+				Public   string             `json:"public"`
+				Grant    string             `json:"grant"`
+				Push     departure.Settings `json:"push"`
+				Platform string             `json:"platform"`
+				SentAt   int64              `json:"sentAt"`
 			}
 			if e := t.Open(key, q, "request", &req); e != nil {
 				return q, e
@@ -95,7 +98,7 @@ func (s *service) handle(q t.Envelope) (t.Envelope, error) {
 			if e := pairing.Verify(s.pairAuthority(), req.Grant, "VI-PAIR-GRANT1", pairing.Claims{VIN: st.VIN, Vehicle: st.Vehicle, Invitation: i.ID, TBoxPublic: st.Public, PhonePublic: req.Public, Expires: i.Expires}, now); e != nil {
 				return t.Seal(key, q, "reply", map[string]string{"status": "pairing_authorization_required", "id": q.ID})
 			}
-			d, e := s.store.PairWithPlatform(i.ID, i.Secret, req.Public, req.Platform, now)
+			d, e := s.store.PairWithPlatform(i.ID, i.Secret, req.Public, req.Platform, now, req.Push)
 			if e != nil {
 				return t.Seal(key, q, "reply", map[string]string{"status": e.Error(), "id": q.ID})
 			}
@@ -153,12 +156,17 @@ func (s *service) handle(q t.Envelope) (t.Envelope, error) {
 			if reply.Snapshot == nil {
 				reply.Status = "data_unavailable"
 			}
+		} else if req.Kind == "security" && req.Action == "set-guard" {
+			reply.Status, reply.Security = s.setGuard(d, req, now)
 		} else if req.Kind == "security" {
 			if req.Action == "state" {
 				s.keepAwake()
 			}
 
 			reply.Status, reply.Security = s.security.execute(d.ID, req)
+			if req.Action == "state" && reply.Security != nil {
+				reply.Security["guard"] = guardView(st.Departure.Phones[d.ID].Guard)
+			}
 		} else if req.Kind == "sms" {
 			reply.Status, reply.SMS = s.executeSMS(req)
 		} else if req.Kind == "vehicle-command" {

@@ -10,6 +10,11 @@ import (
 )
 
 type Settings struct {
+	Guard        Guard             `json:"guard"`
+	Climate      bool              `json:"climate"`
+	ClimateSMS   bool              `json:"climateSMS"`
+	Alarm        bool              `json:"alarm"`
+	AlarmSMS     bool              `json:"alarmSMS"`
 	Aux          bool              `json:"aux"`
 	AuxSMS       bool              `json:"auxSMS"`
 	Reminder     Reminder          `json:"reminder"`
@@ -178,19 +183,27 @@ func (w *Watch) Step(s Sample, now int64) (mask uint16) {
 	return
 }
 
+const NewPhone uint16 = 1025
+
 type Job struct {
+	SMSOnly    bool  `json:",omitempty"`
+	Expires    int64 `json:",omitempty"`
 	Device, ID string
 	Mask       uint16
 	Next       int64
 	Attempts   int
 }
 type State struct {
-	Aux      AuxWatch
-	Readings ReminderReadings
-	Charge   ChargeWatch
-	Watch    Watch
-	Phones   map[string]Settings
-	Jobs     []Job
+	GuardCheck  int64 // Next parked GPS sample, Unix seconds
+	GuardProbe  int64 // Start of pending acquisition, Unix milliseconds
+	Climate     ClimateWatch
+	AlarmActive bool
+	Aux         AuxWatch
+	Readings    ReminderReadings
+	Charge      ChargeWatch
+	Watch       Watch
+	Phones      map[string]Settings
+	Jobs        []Job
 }
 
 func (w Watch) Parked() bool { return w.Flags&park != 0 }

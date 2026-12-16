@@ -7,3 +7,11 @@
 
 
 .security-update{display:flex;direction:rtl;align-items:center;gap:4px;font-size:12px;line-height:20px}.security-update #securityFixTime{font-size:12px;line-height:20px}
+
+#guardCard{flex:none;padding:10px 12px;gap:6px}
+.guard-heading,.guard-radius{display:flex;align-items:center;justify-content:space-between}
+.guard-heading label{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:700}
+.guard-heading input,#guardRadius{accent-color:#258dff}
+.guard-radius,#guardStatus{font-size:14px}
+#guardRadius{width:100%;margin:0;height:24px;direction:ltr}
+#guardStatus{margin:0;color:#ffba81}

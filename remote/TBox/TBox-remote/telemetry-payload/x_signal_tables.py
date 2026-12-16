@@ -56,6 +56,7 @@ PUBLIC_SIGNALS = {'AC_OneTouchHeatSts': ('AC_OneTouchHeatSts_0x2F1_1',1,'hvacHea
  'ac_ambientTemp': ('ac_ambientTemp_0x396_1', 1, 'outside', 0.5, -40.0, 8),
  'ac_cabinTemp': ('ac_cabinTemp_0x396_1', 1, 'cabin', 0.5, -40.0, 8),
  'ac_systemOnOffSts': ('ac_systemOnOffSts_0x3B6_1', 1, 'hvacOn', 1.0, 0.0, 1),
+ 'bcm_antiTheftSts': ('bcm_antiTheftSts_0x2A1_1', 3, 'antiTheftState', 1.0, 0.0, 3),
  'bcm_12VBatterySOC': ('bcm_12VBatterySOC_0x2C1_1', 3, 'auxSOC', 1.0, 0.0, 8),
  'bcm_chrgCapSts': ('bcm_chrgCapSts_0x2A1_1', 3, 'chargeFlap', 1.0, 0.0, 1),
  'bcm_doorFLSts': ('bcm_doorFLSts_0x2A1_1', 3, 'doorFL', 1.0, 0.0, 1),
@@ -125,5 +126,5 @@ MARKERS={0:('gw_vin_frame_0x4FA_1',),3:('vcu_111_RollingCounter_0x111_1',),
 PUBLIC_BOUNDS = {'batteryVoltage':(0,800),'batteryCurrent':(-600,1000),
  'batteryTemperature':(-40,150),'batteryHealth':(0,100),'chargeLimit':(50,100),
  'chargeCurrentLimit':(5,68),'chargeBmsState':(0,9),'chargeAcState':(0,7),
- 'chargeDcState':(0,7),'auxVoltage':(0,25),'auxSOC':(0,100),'chargeForm':(0,3)}
+ 'chargeDcState':(0,7),'auxVoltage':(0,25),'auxSOC':(0,100),'antiTheftState':(0,3),'chargeForm':(0,3)}
 

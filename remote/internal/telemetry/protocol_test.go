@@ -166,3 +166,50 @@ func TestDeviceLeaseAndRenewal(t *testing.T) {
 		t.Fatal("missing phone renewed")
 	}
 }
+
+func TestPairingQueuesNoticesOnlyForPreviousActivePhones(t *testing.T) {
+	s, err := Load(filepath.Join(t.TempDir(), "state"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	s.State.RemoteAccess = true
+	s.State.Expires = now.Add(time.Hour).Unix()
+	add := func(number string) Device {
+		inv, err := s.InviteWithNumbers("phone", []string{number}, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		key, _ := GenerateKey()
+		public := Encoding.EncodeToString(key.PublicKey().Bytes())
+		d, err := s.Pair(inv.ID, inv.Secret, public, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = s.Pair(inv.ID, inv.Secret, public, now); err == nil {
+			t.Fatal("invitation replay accepted")
+		}
+		return d
+	}
+	first := add("09121110001")
+	if len(s.State.Departure.Jobs) != 0 {
+		t.Fatal("unexpected recipient on first pairing")
+	}
+	second := add("09121110002")
+	s.State.Devices[0].ExpiresAt = now.Unix() - 1
+	add("09121110003")
+	saved, err := Load(s.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	jobs := saved.State.Departure.Jobs
+	if len(jobs) != 4 {
+		t.Fatalf("expected four channel deliveries, got %d", len(jobs))
+	}
+	for i, id := range []string{first.ID, second.ID} {
+		push, sms := jobs[i*2], jobs[i*2+1]
+		if push.Device != id || sms.Device != id || push.SMSOnly || !sms.SMSOnly || push.ID == sms.ID {
+			t.Fatal("wrong recipients or channel")
+		}
+	}
+}
