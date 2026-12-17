@@ -73,3 +73,5 @@ body{padding-top:var(--safe-top);padding-bottom:0}
 
 #commandBlockedTitle{display:flex;direction:rtl;align-items:center;justify-content:center;gap:8px}
 #commandBlockedTitle img{width:24px;height:24px;object-fit:contain;flex:none;transform:translateY(-3px)}
+
+.command-confirmation h2 svg.guard-shield{stroke:#62b7ff;fill:none}

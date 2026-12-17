@@ -200,7 +200,7 @@ func TestAlarmPreferencesAndSMS(test *testing.T) {
 		test.Fatal(r)
 	}
 	svc.deliverDeparture(context.Background(), job, true)
-	if len(sent) != 1 || sent[0] != d.WakeNumbers[0]+"دزدگیر خودرو فعال شد." {
+	if len(sent) != 1 || sent[0] != d.WakeNumbers[0]+"دزدگیر خودرو فعال شده است!" {
 		test.Fatal("alarm SMS")
 	}
 }

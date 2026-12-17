@@ -94,7 +94,7 @@
 #alertHint:empty{margin:0}
 @media(prefers-reduced-motion:reduce){#alertOptions,#pushSettings svg:last-child{transition:none}}
 #alertPanel{max-height:82vh;max-height:82dvh;overflow-y:auto;overscroll-behavior:contain}
-#alertPanel header{position:sticky;top:-4px;background:#25334f;z-index:1}
+#alertPanel header{position:sticky;top:-4px;background:transparent;z-index:1}
 #alertPanel strong{color:#fff;font-size:15px}
 #morePanel{max-height:100%;overflow-y:auto;overscroll-behavior:contain}
 #reminderSettings{margin:0 32px 12px 0}

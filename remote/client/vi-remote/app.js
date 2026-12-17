@@ -1,3 +1,4 @@
+import {commandConfirmation} from './command-confirmation.js';
 import {authorizePairing} from './pairing-password.js';
 import {entryUnlocked} from './entry-state.js';
 import {pairingPlatform} from './pairing-platform.js';
@@ -29,7 +30,8 @@ const batteryUI=setupBattery({getSnapshot:()=>commands.snapshot(),send:m=>comman
 let smsUpdated=0,securityUpdated=0,controlsUpdated=0;
 const climateUI=setupClimate({getSnapshot:()=>commands.snapshot(),send:m=>commands.execute(m),isConnected:()=>socket.ws?.readyState===1,onExpired:()=>{page('expired');socket.stop()},onReply:()=>{lastCarReply=Date.now();connection()}});
 const controlsUI=setupControls({send:m=>commands.execute(m),onExpired:()=>{page("expired");socket.stop()},onReply:()=>{lastCarReply=Date.now();controlsUpdated=lastCarReply;connection()}});
-const securityUI=setupSecurity({pushSubscription:()=>alerts.securitySubscription(),send:m=>commands.execute(m),onExpired:()=>{page("expired");socket.stop()},onReply:at=>{lastCarReply=Date.now();securityUpdated=at||Date.now();connection();if(activeTab==="security")text("updated",updatedTime(securityUpdated))}});
+const guardConfirmation=commandConfirmation();
+const securityUI=setupSecurity({confirmGuard:()=>guardConfirmation.ask('guard-on'),pushSubscription:()=>alerts.securitySubscription(),send:m=>commands.execute(m),onExpired:()=>{page("expired");socket.stop()},onReply:at=>{lastCarReply=Date.now();securityUpdated=at||Date.now();connection();if(activeTab==="security")text("updated",updatedTime(securityUpdated))}});
 const messagesUI=setupMessages({send:m=>commands.execute(m),onExpired:()=>{page("expired");socket.stop()},onReply:at=>{lastCarReply=Date.now();smsUpdated=at||Date.now();connection();if(activeTab==="messages")text("updated",updatedTime(smsUpdated))}});
 let wakeDeadline=0,wakeReplySentAt=0;
 let paired,cache,dataBusy=0,refreshQueued=false,stream,scanFrame,lastCarReply=0;

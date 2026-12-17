@@ -1403,12 +1403,11 @@ Implemented and locally checked:
 - internal/installbundle: authenticated flat payload manifest, Ed25519 domain
   separation, bounded file inventory, no symlink entries, exact size/SHA256;
   reported firmware selects 2.0.7 or 2.2.2 (not original-file hash matching).
-- USB installer verifies a signed expiring operator credential before any ADB
-  action and verifies the release manifest before transferring its allowlist.
-  Fabricated seed+public-key tuples rejected. Private keys never enter ZIP/APK.
-  Same Go core cross-compiles for macOS arm64/amd64 and Windows amd64.
-  This is a private-key credential, NOT hardware binding. A copied credential,
-  modified installer, root/ADB access or rolled-back host clock remain limitations.
+- USB installer does not require a separate operator credential. It verifies the
+  release Ed25519 manifest before transferring the package allowlist. The
+  installer authority public key is embedded in the binary; private signing keys
+  never enter ZIP/APK. Same Go core cross-compiles for macOS arm64/amd64 and
+  Windows amd64. Modified installer, root/ADB access remain limitations.
 - tools/install-sign is the offline authority/permit/signing tool. Private local
   state lives in parent work/tbox-install-authority/ (authority.key and owner
   credential), not Git or APK. Initial owner permit lasts 30 days. No shared

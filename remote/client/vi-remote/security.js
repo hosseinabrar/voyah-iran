@@ -5,7 +5,7 @@ import {setText} from './motion.js';
 import {neshanMapKey} from './map-config.js';
 const $=id=>document.getElementById(id),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const validFix=p=>p&&Number.isFinite(p.latitude)&&Math.abs(p.latitude)<=90&&Number.isFinite(p.longitude)&&Math.abs(p.longitude)<=180&&Number.isFinite(p.at)&&p.at>0&&p.at<=Date.now()+5000;
-export function setupSecurity({send,onExpired,onReply,pushSubscription}){
+export function setupSecurity({send,onExpired,onReply,pushSubscription,confirmGuard}){
  let active=false,revision=0,refreshing=false,busy=false,map,marker,fix,mapLoading,objectURL,file,job;
  // Leaflet must refresh its tile viewport after capability or screen-size changes.
  new ResizeObserver(()=>{if(active&&map)map.invalidateSize({pan:false})}).observe($('securityMap'));
@@ -31,7 +31,7 @@ export function setupSecurity({send,onExpired,onReply,pushSubscription}){
  async function saveGuard(){
   if(!guard||savingGuard)return;
   const turningOn=enabled.checked&&!guard.enabled;
-  if(turningOn&&!window.confirm('استفاده از حالت نگهبان مصرف باتری ۱۲ ولت خودرو را افزایش می‌دهد. فقط در موارد خاص امنیتی از آن استفاده کنید. حالت نگهبان فعال شود؟')){renderGuard();return}
+  if(turningOn&&!(await confirmGuard())){renderGuard();return}
   const args={action:'set-guard',enabled:enabled.checked,radius:Number(radius.value)};
   savingGuard=true;guardVersion++;sliding=false;
   enabled.disabled=radius.disabled=true;
@@ -51,8 +51,7 @@ export function setupSecurity({send,onExpired,onReply,pushSubscription}){
  enabled.onchange=radius.onchange=saveGuard;
  radius.oninput=()=>{sliding=true;radiusLabel()};
  radius.onblur=()=>{if(sliding){sliding=false;renderGuard()}};
- $('guardInfo').onclick=()=>openDialog($('guardDialog'));
- $('guardClose').onclick=()=>closeDialog($('guardDialog'));
+ $('guardInfo').onclick=()=>{const panel=$('alertPanel');$('alertHeading').textContent='حالت نگهبان';for(const id of ['doorDetails','chargeDetails','hvacDetails','alarmDetails','auxDetails','reminderDetails','guardDetails'])$(id).hidden=id!=='guardDetails';panel.showModal();panel.scrollTop=0};
  async function refresh(){if(!active||refreshing)return;refreshing=true;const rev=revision,gv=guardVersion;try{const r=await request({action:'state'});if(!active||revision!==rev)return;if(!savingGuard&&gv===guardVersion){guard=r.guard;const availability=$('guardAvailability');availability.hidden=!!guard;if(!guard)availability.textContent='برای استفاده از حالت نگهبان، تی‌باکس را به‌روز کنید.';renderGuard()}updateFix(r.location);$('securityCameras').hidden=r.dvr!==true;await initMap(neshanMapKey)}catch{if(active&&revision===rev&&!savingGuard&&gv===guardVersion){guard=null;const availability=$('guardAvailability');availability.hidden=false;availability.textContent='وضعیت نگهبان از خودرو دریافت نشد.';renderGuard()}}finally{refreshing=false}}
  async function capture(camera){if(busy||!active)return;busy=camera;controls();const feedbackToken=commandFeedback.begin();let token;try{const started=await request({action:'capture',camera});token=started.job;job=token;if(!token)throw Error('job');const deadline=Date.now()+45000,transferDeadline=Date.now()+85000;let result;while(Date.now()<deadline){result=await request({action:'result',job:token});if(result.state==='ready')break;if(result.state==='failed')throw Error('capture');await sleep(800)}if(result?.state!=='ready'||!Number.isInteger(result.size)||result.size<4||result.size>1500000||!/^[a-f0-9]{64}$/.test(result.sha256))throw Error('photo');const parts=[];let length=0;while(length<result.size){if(Date.now()>transferDeadline)throw Error('timeout');const c=await request({action:'chunk',job:token,offset:length});const data=Uint8Array.from(atob(c.data||''),v=>v.charCodeAt(0));if(!data.length||data.length>8192||length+data.length>result.size)throw Error('chunk');parts.push(data);length+=data.length}const blob=new Blob(parts,{type:'image/jpeg'});const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer()))].map(x=>x.toString(16).padStart(2,'0')).join('');if(hash!==result.sha256)throw Error('integrity');clearPhoto();file=new File([blob],`VI-Remote-camera-${camera}.jpg`,{type:blob.type});objectURL=URL.createObjectURL(blob);$('securityPhoto').src=objectURL;await $('securityPhoto').decode();setText($('securityPhotoTitle'),`تصویر دوربین ${camera}`);if(active)openDialog($('securityPhotoDialog'));commandFeedback.finish(feedbackToken,true)}catch(e){clearPhoto();commandFeedback.finish(feedbackToken,false)}finally{if(token)request({action:'release',job:token}).catch(()=>{});if(job===token)job=null;busy=false;controls()}}
  for(const b of document.querySelectorAll('[data-camera]'))b.onclick=()=>capture(Number(b.dataset.camera));
@@ -62,5 +61,5 @@ export function setupSecurity({send,onExpired,onReply,pushSubscription}){
  $('securityNavigate').onclick=()=>{if(!fix)return;const {latitude:lat,longitude:lon}=fix,p=encodeURIComponent(`${lat},${lon}`);const links={google:`https://www.google.com/maps/dir/?api=1&destination=${p}&travelmode=driving`,waze:`https://waze.com/ul?ll=${p}&navigate=yes`,neshan:`https://neshan.org/maps/share/${lat},${lon}`,balad:`https://balad.ir/location?latitude=${lat}&longitude=${lon}&zoom=16`};for(const a of document.querySelectorAll('[data-navigate]'))a.href=links[a.dataset.navigate];openDialog($('navigationDialog'))};
  $('navigationCancel').onclick=()=>closeDialog($('navigationDialog'));
  for(const a of document.querySelectorAll('[data-navigate]'))a.onclick=()=>closeDialog($('navigationDialog'));
- return{refresh,enter(){active=true;map?.invalidateSize();refresh();if(file&&!busy&&!$('securityPhotoDialog').open)openDialog($('securityPhotoDialog'))},leave(){if($('guardDialog').open)closeDialog($('guardDialog'));if($('navigationDialog').open)closeDialog($('navigationDialog'));active=false;revision++;if(!busy&&$('securityPhotoDialog').open)closePhoto()}};
+ return{refresh,enter(){active=true;map?.invalidateSize();refresh();if(file&&!busy&&!$('securityPhotoDialog').open)openDialog($('securityPhotoDialog'))},leave(){if($('navigationDialog').open)closeDialog($('navigationDialog'));active=false;revision++;if(!busy&&$('securityPhotoDialog').open)closePhoto()}};
 }

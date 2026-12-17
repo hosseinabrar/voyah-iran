@@ -8,8 +8,8 @@ const (
 	AuxSerious
 	AuxCritical
 	AuxDrop
-	// Temporary notification test settings. Production: 12h, 60/40/20, rearm at 65.
-	AuxPeriod           int64 = 3600
+	// Check periodically while parked and on every READY transition.
+	AuxPeriod           int64 = 12 * 3600
 	auxParkedDropWindow       = 12 * 3600
 )
 
@@ -59,11 +59,11 @@ func (w *AuxWatch) Step(s Sample, now int64) (event uint16, probe bool) {
 		w.LastSeen = stamp
 		var level uint16
 		switch {
-		case soc <= 85:
+		case soc <= 50:
 			level = AuxCritical
-		case soc <= 90:
+		case soc <= 60:
 			level = AuxSerious
-		case soc <= 95:
+		case soc <= 70:
 			level = AuxLow
 		}
 		onStart := w.ReadySince != 0 && stamp >= w.ReadySince

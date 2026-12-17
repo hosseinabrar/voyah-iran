@@ -201,13 +201,13 @@ func (e Event) Message() string {
 	var text string
 	switch e.Mask {
 	case GuardExit:
-		return "خودرو از شعاع مجاز حالت نگهبان خارج شده است."
+		return "خودرو از شعاع مجاز حالت نگهبان خارج شده است!"
 	case ClimateStarted:
 		return "تهویهٔ زمان‌بندی‌شده روشن شد."
 	case ClimateMissed:
-		return "تهویهٔ زمان‌بندی‌شده روشن نشد."
+		return "تهویهٔ زمان‌بندی‌شده روشن نشد!"
 	case ClimateUnknown:
-		return "روشن‌شدن تهویهٔ زمان‌بندی‌شده تأیید نشد."
+		return "روشن‌شدن تهویهٔ زمان‌بندی‌شده تأیید نشد!"
 	case LegacyClimateStopped:
 		return "تهویهٔ خودرو خاموش شد."
 	case ClimateStopped:
@@ -228,7 +228,7 @@ func (e Event) Message() string {
 	case NewPhone:
 		return "یک گوشی جدید به ریموت خودرو اضافه شد."
 	case TheftAlarm:
-		return "دزدگیر خودرو فعال شد."
+		return "دزدگیر خودرو فعال شده است!"
 	case AuxLow, AuxSerious, AuxCritical, AuxDrop:
 		switch e.Mask {
 		case AuxLow:

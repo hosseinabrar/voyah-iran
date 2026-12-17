@@ -14,7 +14,7 @@ func TestAuxLevels(t *testing.T) {
 		v    float64
 		want uint16
 	}{
-		{96, 0}, {95, AuxLow}, {94, 0}, {96, 0}, {95, AuxLow}, {90, AuxSerious}, {85, AuxCritical}, {84, 0}, {100, 0}, {85, AuxCritical}, {255, 0}} {
+		{71, 0}, {70, AuxLow}, {69, 0}, {71, 0}, {70, AuxLow}, {60, AuxSerious}, {50, AuxCritical}, {49, 0}, {100, 0}, {50, AuxCritical}, {255, 0}} {
 		now := int64(100000 + i)
 		event, wake := w.Step(auxSample(now, test.v), now)
 		if wake || event != test.want {
@@ -31,8 +31,8 @@ func TestAuxLevels(t *testing.T) {
 func TestAuxProbe(t *testing.T) {
 	const now int64 = 100000
 	var w AuxWatch
-	w.Step(auxSample(now, 95), now)
-	w.Step(auxSample(now+300, 95), now+300)
+	w.Step(auxSample(now, 70), now)
+	w.Step(auxSample(now+300, 70), now+300)
 	if _, probe := w.Step(Sample{}, now+AuxPeriod); probe || w.Next != now+300+AuxPeriod {
 		t.Fatal("natural update ignored")
 	}
@@ -43,31 +43,33 @@ func TestAuxProbe(t *testing.T) {
 	if _, probe := w.Step(Sample{}, ts+1); probe {
 		t.Fatal("repeated wake")
 	}
-	if e, probe := w.Step(auxSample(ts+5, 74), ts+5); probe || e != AuxCritical || !w.DropReported {
+	if e, probe := w.Step(auxSample(ts+5, 49), ts+5); probe || e != AuxCritical || !w.DropReported {
 		t.Fatal(e, probe)
 	}
-	if e, _ := w.Step(auxSample(ts+6, 73), ts+6); e != 0 {
+	if e, _ := w.Step(auxSample(ts+6, 48), ts+6); e != 0 {
 		t.Fatal(e)
 	}
 }
 func TestAuxDriving(t *testing.T) {
 	var w AuxWatch
-	w.Step(auxSample(100000, 95), 100000)
-	moving := auxSample(100010, 90)
+	w.Step(auxSample(100000, 70), 100000)
+	moving := auxSample(100010, 50)
 	moving.Raw["vcu_gear"] = 1
-	w.Step(moving, 100010)
-	if e, _ := w.Step(auxSample(100020, 65), 100020); e != AuxCritical || w.DropReported {
+	if e, _ := w.Step(moving, 100010); e != AuxCritical || w.DropReported {
+		t.Fatal(e)
+	}
+	if e, _ := w.Step(auxSample(100020, 45), 100020); e != 0 {
 		t.Fatal(e)
 	}
 }
 
-func TestAuxRepeatsAtHourlyCheck(t *testing.T) {
+func TestAuxRepeatsAtTwelveHourCheck(t *testing.T) {
 	var watch AuxWatch
 	const start int64 = 100000
 	for _, offset := range []int64{0, AuxPeriod, 2 * AuxPeriod} {
 		now := start + offset
-		if event, _ := watch.Step(auxSample(now, 94), now); event != AuxLow {
-			t.Fatalf("hourly reading at %d: event %d", now, event)
+		if event, _ := watch.Step(auxSample(now, 69), now); event != AuxLow {
+			t.Fatalf("12-hour reading at %d: event %d", now, event)
 		}
 	}
 }

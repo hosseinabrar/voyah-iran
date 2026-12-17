@@ -69,18 +69,18 @@ const (
 
 func Text(mask uint16) string {
 	if mask == Ready {
-		return "خودرو هنوز در حالت READY است."
+		return "خودرو هنوز در حالت READY است!"
 	}
 	if mask == 0 || mask&^(Unlocked|Doors|Trunk|Hood|Windows|Roof) != 0 {
 		return ""
 	}
 	var parts []string
-	for i, s := range []string{"درها قفل نشده‌اند", "درِ خودرو باز است", "صندوق عقب باز است", "کاپوت باز است", "شیشه باز است", "سانروف باز است"} {
+	for i, s := range []string{"درها قفل نشده‌اند!", "درِ خودرو باز است!", "صندوق عقب باز است!", "کاپوت باز است!", "شیشه باز است!", "سانروف باز است!"} {
 		if mask&(Unlocked<<i) != 0 {
 			parts = append(parts, s)
 		}
 	}
-	return strings.Join(parts, "، ") + "."
+	return strings.Join(parts, "، ")
 }
 
 type Sample struct {

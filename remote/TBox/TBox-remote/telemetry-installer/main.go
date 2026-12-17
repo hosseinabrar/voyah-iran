@@ -16,7 +16,6 @@ import (
 )
 
 func main() {
-	credential := flag.String("credential", os.Getenv("VI_TBOX_USB_CREDENTIAL"), "private signed installer credential (never package it)")
 	resetPresence := flag.Bool("reset-presence", false, "trusted USB recovery; revoke phones and re-enroll headunit")
 	uninstall := flag.Bool("uninstall", false, "disable remote and retain user data")
 	channelKey := flag.String("channel-key", "", "private per-vehicle credential file for trusted USB provisioning")
@@ -24,9 +23,9 @@ func main() {
 	huSerial := flag.String("serial", "", "headunit ADB serial for provisioning")
 	root := flag.String("root", ".", "package root")
 	flag.Parse()
-	public, authErr := authorizeInstaller(*credential)
+	public, authErr := installerAuthority()
 	if authErr != nil {
-		fmt.Println("ERROR: I101")
+		fmt.Println("ERROR: I102")
 		os.Exit(1)
 	}
 	manifest, packageErr := verifyInstallerPayload(*root, public)
