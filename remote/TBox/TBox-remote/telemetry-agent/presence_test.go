@@ -114,27 +114,30 @@ func TestPresenceSleepLeaseRestartAndExpiry(tt *testing.T) {
 		tt.Fatal("lease did not expire")
 	}
 }
-func TestPresenceWakeDeadlineSurvivesSleepAndRestart(tt *testing.T) {
+func TestPresenceGenericPowerDoesNotSuspendBeforeThreeFailedReadySessions(tt *testing.T) {
 	s, key, now := presenceFixture(tt)
 	provePresence(tt, s, key, now)
-	presencePower(tt, s, now.Add(time.Second), "on")
-	if !s.presenceAllowed(now.Add(100 * time.Second)) {
-		tt.Fatal("boot grace missing")
+	// Parked RTC wakeups may briefly report generic power-on. They are not READY
+	// sessions and must not consume the owner-notice three-failure allowance.
+	for _, tc := range []struct {
+		at    time.Time
+		power string
+	}{
+		{now.Add(time.Second), "on"}, {now.Add(3 * time.Minute), "sleep"},
+		{now.Add(6 * time.Minute), "on"}, {now.Add(9 * time.Minute), "sleep"},
+	} {
+		presencePower(tt, s, tc.at, tc.power)
+		if !s.presenceAllowed(tc.at) {
+			tt.Fatalf("generic %s power telemetry suspended parked presence", tc.power)
+		}
 	}
-	presencePower(tt, s, now.Add(101*time.Second), "sleep")
-	restored, e := t.Load(s.store.Path)
-	if e != nil {
-		tt.Fatal(e)
+	restored, err := t.Load(s.store.Path)
+	if err != nil {
+		tt.Fatal(err)
 	}
 	reboot := &service{store: restored, presenceGuard: true}
-	if reboot.presenceAllowed(now.Add(122 * time.Second)) {
-		tt.Fatal("restart/sleep reset obligation")
-	}
-	// A new signed response, not a restart or entitlement, restores service.
-	reboot.localChannel = &localChannel{boot: strings.Repeat("d", 64)}
-	provePresence(tt, reboot, key, now.Add(123*time.Second))
-	if !reboot.presenceAllowed(now.Add(123 * time.Second)) {
-		tt.Fatal("proof did not recover")
+	if !reboot.presenceAllowed(now.Add(10 * time.Minute)) {
+		tt.Fatal("agent restart converted parked telemetry into a failed READY notice")
 	}
 }
 func TestPresencePeriodicProofAndSleep(tt *testing.T) {
@@ -145,13 +148,12 @@ func TestPresencePeriodicProofAndSleep(tt *testing.T) {
 	if !s.presenceAllowed(now.Add(179 * time.Second)) {
 		tt.Fatal("fresh periodic proof denied")
 	}
-	if s.presenceAllowed(now.Add(180 * time.Second)) {
-		tt.Fatal("missing heartbeat allowed")
+	if !s.presenceAllowed(now.Add(180 * time.Second)) {
+		tt.Fatal("generic READY telemetry bypassed the three-failed-notice policy")
 	}
-	provePresence(tt, s, key, now.Add(181*time.Second))
 	presencePower(tt, s, now.Add(182*time.Second), "sleep")
 	if !s.presenceAllowed(now.Add(24 * time.Hour)) {
-		tt.Fatal("sleep required running headunit")
+		tt.Fatal("sleep should keep the parked lease valid")
 	}
 }
 func TestPresenceRollbackAndStorageFailure(tt *testing.T) {

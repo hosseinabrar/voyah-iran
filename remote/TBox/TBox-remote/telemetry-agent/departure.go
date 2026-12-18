@@ -210,6 +210,7 @@ func (s *service) runDeparture(ctx context.Context) {
 			return
 		case now := <-ticker.C:
 			due := s.departureTick(ctx, now)
+			s.departureProgress.Add(1)
 			if due != armed && now.Unix() >= retry {
 				if armNamedRTC("vi-departure", due*1000) == nil {
 					armed = due

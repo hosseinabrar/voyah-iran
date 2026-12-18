@@ -14,8 +14,10 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 	"voyah/remote/internal/departure"
@@ -27,7 +29,8 @@ import (
 )
 
 type service struct {
-	guardNext                     time.Time // protected by store.Mu
+	departureProgress             atomic.Int64 // count of completed notification scheduler ticks
+	guardNext                     time.Time    // protected by store.Mu
 	route                         routeRequest
 	pairingAuthority              *rsa.PublicKey
 	localChannel                  *localChannel
@@ -497,6 +500,12 @@ func main() {
 		return
 	}
 	enableDiagnosticLog(*state)
+	defer func() {
+		if value := recover(); value != nil {
+			log.Printf("FATAL main panic value=%v\n%s", value, debug.Stack())
+			os.Exit(70)
+		}
+	}()
 	s := &service{store: st, snapshotPath: *snapshot, relay: strings.TrimRight(*relay, "/"), headunit: *headunit, client: &http.Client{Timeout: 7 * time.Second}}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -509,6 +518,7 @@ func main() {
 	s.integrityGuard = true
 	s.smsSessionGuard = true
 	s.ctx = ctx
+	s.departureProgress.Store(1)
 	go func() {
 		ticker := time.NewTicker(250 * time.Millisecond)
 		defer ticker.Stop()
@@ -545,8 +555,8 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/local", s.authenticatedLocal)
 	mux.HandleFunc("/local/challenge", s.localChallenge)
-	log.Print("VI Remote telemetry started")
-	server := &http.Server{Addr: *listen, Handler: mux, ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 8 * time.Second}
+	log.Printf("VI Remote telemetry started pid=%d version=%s", os.Getpid(), release.Current.Name)
+	server := &http.Server{Addr: *listen, Handler: restartOnHandlerPanic(mux), ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 8 * time.Second}
 	go func() {
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 6*time.Second)

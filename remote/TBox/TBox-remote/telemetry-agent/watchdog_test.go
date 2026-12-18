@@ -41,3 +41,18 @@ func TestWatchdogStopsForBlockedState(tst *testing.T) {
 		tst.Fatal("false healthy heartbeat while state locked")
 	}
 }
+
+func TestSchedulerProgressWatchdog(tst *testing.T) {
+	now := time.Now()
+	last := int64(4)
+	lastAt := now
+	if schedulerProgressStalled(4, &last, &lastAt, now.Add(29*time.Second), 30*time.Second) {
+		tst.Fatal("scheduler reported stalled too early")
+	}
+	if !schedulerProgressStalled(4, &last, &lastAt, now.Add(31*time.Second), 30*time.Second) {
+		tst.Fatal("stalled scheduler continued to look healthy")
+	}
+	if schedulerProgressStalled(5, &last, &lastAt, now.Add(32*time.Second), 30*time.Second) {
+		tst.Fatal("scheduler progress did not restore heartbeat eligibility")
+	}
+}

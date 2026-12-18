@@ -235,6 +235,10 @@ func noticeReceiptAllowed(s *service, now time.Time) bool {
 
 func TestThreeFailedReadySessionsAndRecovery(tt *testing.T) {
 	s, now := noticeFixture(tt)
+	s.presenceGuard = true
+	s.store.State.Presence.PublicKey = "pinned-headunit-key"
+	s.store.State.Presence.LastVerified = now.Unix()
+	s.store.State.Presence.LastClock = now.Unix()
 	for i := 1; i <= 3; i++ {
 		writePower(tt, s, now, "ready")
 		if !s.remoteAllowed(now) {

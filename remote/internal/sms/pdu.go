@@ -43,8 +43,12 @@ func (b *Bus) pduSessionCommand(ctx context.Context, command func(context.Contex
 	}
 	defer func() {
 		b.mu.Lock()
+		wasReady := b.pduReady
 		b.pduReady = false
 		b.mu.Unlock()
+		if wasReady && ctx.Err() == nil {
+			log.Print("SMS receiver lost source=PDU")
+		}
 		cancel()
 		stdout.Close()
 		cmd.Wait()
@@ -97,12 +101,18 @@ func (b *Bus) pduSessionCommand(ctx context.Context, command func(context.Contex
 			now := time.Now()
 			last.Store(&now)
 			b.mu.Lock()
+			wasReady := b.pduReady
 			b.pduReady = true
 			b.mu.Unlock()
+			if !wasReady {
+				log.Print("SMS receiver connected source=PDU")
+			}
 			continue
 		}
 		if event.Sender != "" {
-			_ = b.store.Receive(event.Sender, event.Body, event.Stamp)
+			if err := b.store.Receive(event.Sender, event.Body, event.Stamp); err != nil {
+				log.Print("SMS receive persistence failed source=PDU")
+			}
 		}
 	}
 }

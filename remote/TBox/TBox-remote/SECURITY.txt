@@ -1359,15 +1359,13 @@ Validation completed locally for hardening:
   No hardware attestation/Verified Boot claim. A rooted OS may invoke/hook the key
   or modify TBox checks; this is not a defense against arbitrary root firmware.
 - TBox uses independently collected power: C normalize.go and X x_state.py derive
-  power from bcm_pepsPowerMode and vcu_ready, with field timestamps. Fresh on/ready
-  starts a persisted 120-second obligation; fresh sleep ends periodic awake
-  checking but cannot erase an outstanding obligation or suspended state. Unknown
-  power after awake does not pretend sleep. Actual X/C boot/sleep timing pending.
-- Active headunit requires proof within 120 seconds. Parking permits a maximum
-  30-day lease from last successful proof. Initial unverified installs are denied.
-  Agent-only restart preserves valid parked lease and any existing deadline or
-  suspension. A new signed proof restores presence, independently of phone lease,
-  subscription and owner-notice receipt checks. Phone renewal never renews presence.
+  power from bcm_pepsPowerMode and vcu_ready, with field timestamps. Generic on,
+  sleep and RTC wake telemetry do not create a headunit-failure obligation. Failed
+  owner-notice display is counted only across actual READY sessions; three failed
+  sessions suspend remote access. The independent presence lease remains bounded
+  to 30 days from the last signed proof. Initial unverified installs are denied.
+  Agent-only restart preserves the lease. A new signed proof restores presence,
+  independently of phone lease and subscription. Phone renewal never renews presence.
 - Persisted/runtime clock high-water detects backward jumps; every minute and every
   proof persists clock floor. Sub-minute rollback across crash is not eliminated;
   arbitrary root rollback of storage/clock is outside this software guarantee.

@@ -6,13 +6,12 @@ import (
 	"crypto/sha256"
 	"crypto/x509"
 	"errors"
-	"time"
 	"strconv"
+	"time"
 	"voyah/remote/internal/release"
 	t "voyah/remote/internal/telemetry"
 )
 
-const presenceGrace = 120 * time.Second
 const presenceLease = 30 * 24 * time.Hour
 
 // All access is under store.Mu. Challenge freshness uses monotonic time in the
@@ -54,13 +53,15 @@ func (s *service) presenceChallenge(public string, now time.Time) (map[string]st
 	s.presence.nonce = nonce
 	s.presence.public = public
 	s.presence.issued = now
-	return map[string]string{"challenge": nonce, "vehicle": s.store.State.Vehicle, "boot": s.localChannel.boot, "versionCode":strconv.Itoa(release.Current.Code),"versionName":release.Current.Name}, nil
+	return map[string]string{"challenge": nonce, "vehicle": s.store.State.Vehicle, "boot": s.localChannel.boot, "versionCode": strconv.Itoa(release.Current.Code), "versionName": release.Current.Name}, nil
 }
 func presenceMessage(vehicle, boot, nonce string) []byte {
-	return []byte("VI-PRESENCE2|" + vehicle + "|" + boot + "|" + nonce+"|"+strconv.Itoa(release.Current.Code))
+	return []byte("VI-PRESENCE2|" + vehicle + "|" + boot + "|" + nonce + "|" + strconv.Itoa(release.Current.Code))
 }
 func (s *service) presenceProof(nonce, signature string, now time.Time) error {
-	if s.store.State.Presence.MinimumVersion>release.Current.Code { return errors.New("update required") }
+	if s.store.State.Presence.MinimumVersion > release.Current.Code {
+		return errors.New("update required")
+	}
 	r := &s.presence
 	if s.localChannel == nil || nonce == "" || nonce != r.nonce || now.Sub(r.issued) < 0 || now.Sub(r.issued) > 30*time.Second {
 		return errors.New("stale challenge")
@@ -112,23 +113,21 @@ func (s *service) updatePresence(now time.Time) {
 	if now.Unix() >= p.LastClock+60 {
 		p.LastClock = now.Unix()
 	}
-	snap := s.snapshot()
-	if snap != nil {
-		at := snap.FieldTimes["power"]
-		if at > 0 && now.UnixMilli() >= at && now.UnixMilli()-at < 5000 {
-			switch snap.Values["power"] {
-			case "on", "ready":
-				if !p.Awake {
-					p.Awake = true
-					p.CheckSince = now.Unix()
-				}
-			case "sleep":
-				p.Awake = false // An outstanding verification obligation is NOT cleared.
-			}
-		}
+	// Do not infer a failed headunit verification from generic "on" telemetry.
+	// Periodic RTC/telemetry wakes can produce that state while parked, without
+	// READY ever being entered or the owner notice having a chance to appear.
+	// Failed READY notice sessions are counted independently by updateNotice.
+	if p.CheckSince != 0 || p.Awake {
+		p.CheckSince = 0
+		p.Awake = false
 	}
-	if rollback || p.LastVerified > now.Unix()+5 || (p.CheckSince > 0 && now.Unix() >= p.CheckSince+int64(presenceGrace/time.Second)) || (p.Awake && p.CheckSince == 0 && now.Unix() >= p.LastVerified+int64(presenceGrace/time.Second)) {
+	if rollback || p.LastVerified > now.Unix()+5 {
 		p.Suspended = true
+	} else if p.Suspended {
+		// Older releases also suspended presence after a generic 120s power-on
+		// timeout. That is superseded by the durable three-failed-READY rule.
+		// Clock rollback remains independently enforced by the high-water mark.
+		p.Suspended = false
 	}
 	if *p != previous {
 		if err := s.store.Save(); err != nil {
@@ -138,11 +137,14 @@ func (s *service) updatePresence(now time.Time) {
 	}
 }
 func (s *service) presenceAllowed(now time.Time) bool {
-	if s.store.State.Presence.MinimumVersion>release.Current.Code { return false }
+	if s.store.State.Presence.MinimumVersion > release.Current.Code {
+		return false
+	}
 	if !s.presenceGuard {
 		return true
 	} // Unit-test instances only; production always enables.
 	s.updatePresence(now)
 	p := s.store.State.Presence
-	return !s.presence.storageFailed && !p.Suspended && p.PublicKey != "" && p.LastVerified > 0 && now.Unix() >= p.LastVerified && now.Unix()-p.LastVerified < int64(presenceLease/time.Second)
+	clockValid := now.Unix()+5 >= p.LastClock && now.Unix()+5 >= s.presence.clockFloor
+	return !s.presence.storageFailed && clockValid && p.PublicKey != "" && p.LastVerified > 0 && now.Unix() >= p.LastVerified && now.Unix()-p.LastVerified < int64(presenceLease/time.Second)
 }

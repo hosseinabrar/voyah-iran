@@ -196,6 +196,7 @@ func (b *Bus) session(ctx context.Context) error {
 	b.mu.Lock()
 	b.conn = c
 	b.mu.Unlock()
+	log.Print("SMS receiver connected source=DBus")
 	defer func() { b.mu.Lock(); b.conn = nil; b.mu.Unlock() }()
 	for {
 		select {
@@ -251,8 +252,8 @@ func (b *Bus) Run(ctx context.Context) {
 		}
 	}()
 	for ctx.Err() == nil {
-		if b.session(ctx) != nil && ctx.Err() == nil {
-			log.Print("SMS interface reconnecting")
+		if err := b.session(ctx); err != nil && ctx.Err() == nil {
+			log.Print("SMS receiver disconnected source=DBus; reconnecting")
 		}
 		select {
 		case <-ctx.Done():
