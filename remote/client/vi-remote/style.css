@@ -108,6 +108,14 @@
 .tire-critical:after{background-image:url(assets/marker-red.png)}
 #lockIcon.locked-sleep{filter:brightness(0) saturate(100%) invert(68%) sepia(83%) saturate(1472%) hue-rotate(80deg) brightness(97%) contrast(91%)}
 
+/* Keep the headlight glow as a single smooth bitmap layer.  The old combination
+   of CSS mask + blur + large transform produced a compositor seam through the
+   beam (and clipped its upper half while the telemetry surface was stale). */
+#car-stage,#beams{overflow:visible}
+#beams img{-webkit-mask-image:none;mask-image:none;filter:none;backface-visibility:hidden;transform-origin:50% 94%;}
+#beams .beam-left{transform:translate3d(0,-10px,0) scale(1.8)}
+#beams .beam-right{transform:translate3d(0,-10px,0) scale(-1.8,1.8)}
+
 /* Balanced temperature groups with compact icons and aligned number baselines. */
 .temperatures{display:grid;grid-template-columns:1fr 1fr;align-items:center;padding:12px 8px}
 .temperatures>span{justify-content:center;gap:5px;line-height:24px;white-space:nowrap}
