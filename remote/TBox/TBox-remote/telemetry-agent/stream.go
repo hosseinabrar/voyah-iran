@@ -33,10 +33,12 @@ func (s *service) runStreams(ctx context.Context) {
 		if err == nil {
 			s.serveStream(sessionCtx, c)
 		} else {
-			log.Print("Remote stream unavailable")
+			log.Printf("Remote stream unavailable: %v", err)
 		}
 		cancel()
-		timer := time.NewTimer(2 * time.Second)
+		// Keep retrying inside the original SMS lease. A failed socket must not
+		// require another SMS while the three-minute authorization is alive.
+		timer := time.NewTimer(500 * time.Millisecond)
 		select {
 		case <-ctx.Done():
 			timer.Stop()
@@ -50,6 +52,29 @@ func (s *service) serveStream(ctx context.Context, c *websocket.Conn) {
 	done := make(chan struct{})
 	var responding atomic.Bool
 	defer close(done)
+	// The relay is intentionally quiet when no phone request is pending. Send
+	// protocol-level pings so a short carrier/NAT interruption is detected
+	// promptly, and extend the read deadline when the peer answers.
+	c.SetPongHandler(func(string) error {
+		return c.SetReadDeadline(time.Now().Add(20 * time.Second))
+	})
+	go func() {
+		ticker := time.NewTicker(5 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-done:
+				return
+			case <-ticker.C:
+				if err := c.WriteControl(websocket.PingMessage, nil, time.Now().Add(2*time.Second)); err != nil {
+					c.Close()
+					return
+				}
+			}
+		}
+	}()
 	// The hard deadline must not wait for the state mutex held by an OEM command.
 	go func() {
 		select {
