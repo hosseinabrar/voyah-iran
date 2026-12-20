@@ -99,6 +99,22 @@ public sealed class InstallEngine(IAdbClient adb, PayloadBundle bundle, SessionL
         if (await Command(15, "shell", "id", "-u") != "0") await PrepareWritableSystem();
         log.Write("اتصال همان خودرو پس از آماده‌سازی پچ تأیید شد؛ بررسی فایل سیستم و ادامهٔ نصب.");
     }
+    private async Task VerifyPostBootAdb()
+    {
+        // wait-for-device can return on the old shell transport while adbd restarts.
+        for (var attempt = 1; attempt <= 3; attempt++)
+        {
+            var response = await Command(20, "root");
+            await Command(45, "wait-for-device");
+            var uid = await Root(15, "id", "-u");
+            log.Write($"Post-boot ADB verification attempt={attempt}; uid={uid}; response={response}");
+            if (uid == "0") return;
+            if (uid != "2000" || response.Contains("cannot run as root", StringComparison.OrdinalIgnoreCase)) break;
+            if (attempt < 3) await Task.Delay(1500);
+        }
+        throw new IOException("دسترسی روت پس از راه‌اندازی مجدد تأیید نشد. بررسی نهایی نصب کامل نشده است.");
+    }
+
     private async Task PrepareWritableSystem()
     {
         for (var attempt = 0; attempt < 2; attempt++)
@@ -311,11 +327,7 @@ public sealed class InstallEngine(IAdbClient adb, PayloadBundle bundle, SessionL
             if (!rebooted) throw new TimeoutException("خودرو در مهلت پنج دقیقه دوباره آماده نشد. اتصال را بررسی کنید و گزارش را نگه دارید.");
             Done();
             Begin(InstallPhase.Verify);
-            // Reboot resets adbd's UID on some firmwares. Never depend on su being in PATH.
-            await Command(20, "root");
-            await Command(45, "wait-for-device");
-            if (await Command(15, "shell", "id", "-u") != "0")
-                throw new IOException("دسترسی روت پس از راه‌اندازی مجدد تأیید نشد.");
+            await VerifyPostBootAdb();
             await PassengerImeCompatibility.VerifyAndFinish(adb, serial, log.Write);
             await VerifyHash("/system/framework/services.jar", patch.PatchedHash);
             await VerifyHash("/data/local/tmp/voyahiran-bridge/bridge.apk", bundle.Manifest.Files["app.apk"]);

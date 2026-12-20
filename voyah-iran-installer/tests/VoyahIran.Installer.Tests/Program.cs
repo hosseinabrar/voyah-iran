@@ -331,6 +331,18 @@ using (var log = new SessionLog(Path.Combine(root, "success-logs")))
         operations.IndexOf("wait-for-device") < operations.IndexOf("remount") &&
         operations.IndexOf("remount") < operations.IndexOf("install"), "Root and reconnect and remount precede APK installation");
 }
+foreach (var mode in new[] { "postboot-shell-once", "postboot-shell-always" })
+{
+    using var log = new SessionLog(Path.Combine(root, mode));
+    var fake = new FakeAdb(mode, bundle);
+    var failed = false;
+    try { await new InstallEngine(fake, bundle, log, Path.Combine(root, mode+"-backup"), new FakePatcher("none")).RunAsync("CAR"); }
+    catch (IOException e) when (e.Message.Contains("دسترسی روت پس")) { failed = true; }
+    Check(failed == (mode == "postboot-shell-always"), "Postboot UID verification: " + mode);
+    Check(fake.Calls.Count(c => c[0] == "root") == (failed ? 4 : 3), "Bounded ADB attempts: " + mode);
+    Check(fake.Calls.Count(c => c[0] == "reboot") == 1 && fake.Calls.Count(c => c[0] == "install") == 1, "Never repeat install or reboot: " + mode);
+    Check(fake.Calls.Any(c => c.Contains("com.abrar.voyahiran/.core.bridge.BridgeProvisionReceiver")) == !failed, "Provision only after confirmed UID: " + mode);
+}
 using (var log = new SessionLog(Path.Combine(root, "stale-disabled-logs")))
 {
     var fake = new FakeAdb("stale-disabled", bundle);
@@ -553,7 +565,11 @@ sealed class FakeAdb(string failure, PayloadBundle bundle) : IAdbClient
             if (failure == "remount-recover-nonzero" && remounts == 1) exit = 1;
             if (failure == "remount") { exit = 1; text = "remount failed"; }
         }
-        else if (args.Contains("id")) text = failure == "root" ? "2000" : "0";
+        else if (args.Contains("id")) {
+            var shellAfterBoot = Calls.Any(c => c[0] == "reboot") &&
+                (failure == "postboot-shell-always" || (failure == "postboot-shell-once" && Calls.Count(c => c[0] == "root") == 2));
+            text = failure == "root" || shellAfterBoot ? "2000" : "0";
+        }
         else if (args.Any(a=>a.Contains("app_process /system/bin MicrogProvision"))) text = "MICROG_ABSENT";
         else if (args.Contains("sha256sum") && args.Last().EndsWith("voyah-microg-provision.dex")) text = bundle.Manifest.Files["patch/microg/provision.dex"] + "  " + args.Last();
         else if (args.Contains("sha256sum"))
