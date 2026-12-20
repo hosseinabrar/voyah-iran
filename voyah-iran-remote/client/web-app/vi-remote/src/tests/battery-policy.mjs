@@ -22,7 +22,7 @@ assert.equal(batteryArtworkState(undefined,false).known,false);
 console.log('PASS battery PNG cell thresholds and charging priority');
 
 assert.equal(chargingPresentation({chargeConnected:false,chargeScheduled:true}).label,'شارژر وصل نیست');
-assert.equal(chargingPresentation({chargeConnected:true,chargeScheduled:true,chargeNextStartAt:180000},60000).eta,'2 دقیقه تا شروع شارژ');
+assert.equal(chargingPresentation({chargeConnected:true,chargeScheduled:true,chargeNextStartAt:180000},60000).eta,'2 دقیقه تا شروع');
 assert.equal(chargingPresentation({chargeConnected:true,charging:true}).charging,true);
 assert.equal(chargingPresentation({chargeConnected:true,chargeComplete:true}).charging,false);
 assert.equal(chargingPresentation({chargeConnected:true,chargeComplete:true}).color,'green');
@@ -71,4 +71,11 @@ console.log('PASS pack charge power, tester sample, stale/missing data and regen
 for(const [minutes,expected] of [[0,'کمتر از ۱ دقیقه'],[0.5,'کمتر از ۱ دقیقه'],[1,'1 دقیقه'],[57,'57 دقیقه'],[60,'1 ساعت'],[61,'1 ساعت و 1 دقیقه'],[120,'2 ساعت']]){
  assert.equal(chargingPresentation({chargeConnected:true,charging:true,chargeRemainingMinutes:minutes}).eta,expected+' تا تکمیل');
 }
-assert.equal(chargingPresentation({chargeConnected:true,chargeScheduled:true,chargeNextStartAt:90000},60000).eta,'کمتر از ۱ دقیقه تا شروع شارژ');
+const scheduledCharge={chargeConnected:true,chargeScheduled:true,chargeStart:'22:00'};
+const at=time=>Date.parse('2026-12-15T'+time+'+03:30');
+assert.equal(chargingPresentation(scheduledCharge,at('20:40:00')).eta,'1 ساعت و 20 دقیقه تا شروع');
+assert.equal(chargingPresentation(scheduledCharge,at('21:59:30')).eta,'کمتر از ۱ دقیقه تا شروع');
+assert.equal(chargingPresentation(scheduledCharge,at('22:00:10')).eta,'زمان شروع رسیده');
+assert.equal(chargingPresentation({...scheduledCharge,chargeStart:'00:10'},at('23:50:00')).eta,'20 دقیقه تا شروع');
+assert.equal(chargingPresentation({...scheduledCharge,charging:true,chargeRemainingMinutes:66}).eta,'1 ساعت و 6 دقیقه تا تکمیل');
+assert.equal(chargingPresentation({chargeConnected:true,chargeScheduled:true,chargeNextStartAt:90000},60000).eta,'کمتر از ۱ دقیقه تا شروع');

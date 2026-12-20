@@ -47,8 +47,15 @@ export function chargingPresentation(v,now=Date.now()){
  let eta='';
  if(charging&&Number.isFinite(v.chargeRemainingMinutes))eta=duration(v.chargeRemainingMinutes,'تا تکمیل');
  if(waiting){
-  if(Number.isFinite(v.chargeNextStartAt)&&v.chargeNextStartAt>now)eta=duration((v.chargeNextStartAt-now)/60000,'تا شروع شارژ');
-  else if(validTime(v.chargeStart))eta=`شروع شارژ ساعت ${v.chargeStart}`;
+  if(Number.isFinite(v.chargeNextStartAt)){
+   eta=v.chargeNextStartAt>now?duration((v.chargeNextStartAt-now)/60000,'تا شروع'):'زمان شروع رسیده';
+  }else if(validTime(v.chargeStart)){
+   // The car stores a daily Iran wall-clock time, independent of the phone's zone.
+   const [hour,minute]=v.chargeStart.split(':').map(Number);
+   const iranMinutes=(now+210*60000)%86400000/60000;
+   const left=hour*60+minute-iranMinutes;
+   eta=left<=0&&left>-1?'زمان شروع رسیده':duration(left<0?left+1440:left,'تا شروع');
+  }
  }
  return {charging,complete,waiting,color:charging||complete?'green':waiting?'yellow':'',
  label:disconnected?'شارژر وصل نیست':charging?'در حال شارژ':complete?'شارژ کامل شد':waiting?'در انتظار شروع شارژ':v.chargeConnected===true?'شارژر متصل است':'وضعیت شارژ نامشخص',eta};
