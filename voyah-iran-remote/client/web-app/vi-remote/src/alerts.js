@@ -136,11 +136,11 @@ export function setupAlerts(pair,send,online){
   options.inert=!opening;
   if(opening)sync(true);
  };
- const help={hvacInfo:"hvacDetails",alarmInfo:'alarmDetails',alertInfo:'doorDetails',chargeInfo:'chargeDetails',reminderInfo:'reminderDetails',auxInfo:'auxDetails'};
+ const help={guardInfo:'guardDetails',hvacInfo:"hvacDetails",alarmInfo:'alarmDetails',alertInfo:'doorDetails',chargeInfo:'chargeDetails',reminderInfo:'reminderDetails',auxInfo:'auxDetails'};
  for(const [button,body] of Object.entries(help)){
   el(button).onclick=()=>{
-   el('alertHeading').textContent=el(button).closest('.alertRow').querySelector('label').textContent;
-   for(const id of Object.values(help))el(id).hidden=id!==body;
+   el('alertHeading').textContent=el(button).closest('.alertRow, .guard-heading').querySelector('label').textContent;
+   for(const section of panel.querySelectorAll(':scope > div'))section.hidden=section.id!==body;
    panel.showModal();panel.scrollTop=0;
   };
  }
