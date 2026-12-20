@@ -37,7 +37,7 @@ and applies the selected APK protection. Failure aborts publish; no old ZIP fall
 The shared helper excludes concurrent TBox builds in the same checkout.
 
 Owner decision, 2026-12-12: the existing authority/storage keys and the exact
-31 required source inputs are tracked under remote/TBox/TBox-remote/build-inputs
+31 required source inputs are tracked under voyah-iran-remote/TBox/remote/TBox-remote/build-inputs
 in this private repository. A fresh clone/pull needs no local path configuration.
 No device backup, pairing record, VIN secret or customer calibration is included.
 Never initialize/rotate the keys merely to publish on another laptop.

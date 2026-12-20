@@ -1,7 +1,7 @@
 from pathlib import Path
 from PIL import Image,ImageDraw
 import shutil
-root=Path(__file__).resolve().parents[2]/'remote/client/vi-remote/assets/feedback'
+root=Path(__file__).resolve().parents[2]/'voyah-iran-remote/client/web-app/vi-remote/src/assets/feedback'
 root.mkdir(parents=True,exist_ok=True)
 # Reuse the actual map-card artwork, preserving its gradient and geometry.
 shutil.copyfile(Path(__file__).resolve().parents[2]/'voyah-iran/app/src/main/assets/passenger/baked/loading-dark.png',root/'pending.png')

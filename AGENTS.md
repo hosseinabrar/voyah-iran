@@ -1,3 +1,11 @@
+# Mandatory publication policy (all projects and channels)
+
+Keep each project and its publisher scripts together in a dedicated parent directory. Write all publisher scripts and platform wrappers entirely in English, including menus, prompts, errors, comments and help. Accept localized decimal digits via Unicode-aware parsing without embedding non-English text. Check the scripts and their output after changes.
+
+Name each adjacent publisher `publish-<exact-project-directory-name>` including all prefixes and matching case. Use the project folder, not its parent. For example, `vi-remote/` has sibling files `publish-vi-remote.command`, `publish-vi-remote.cmd` and `publish-vi-remote.py`.
+
+Always publish through the project's user-facing publisher, using the same release option the owner uses. This applies to production, beta, hotfixes and repeat releases. Never publish by calling an internal helper directly, manually uploading files or running deployment commands on the server. If the publisher is missing or fails, create or fix it and retry through the publisher. If blocked, report the blocker instead of bypassing it. Verify the live result using read-only checks and distinguish an unchanged release from a new deployment.
+
 # Feature subscription policy
 
 ## Neshan version compatibility
@@ -62,7 +70,10 @@ executed on a rooted device are impossible to extract.
 Keep all project-related artifacts, backups, source inputs and working files inside the parent Voyah folder containing this repository. Never leave durable project files in Downloads, Desktop or temporary directories. Keep large/private device dumps outside Git but inside that parent folder. Document host paths relative to the repository or an explicitly named archive root; scripts must resolve resources from their own location, never hardcode a username or host home directory. Preserve absolute on-device paths and original raw log evidence where required. When relocating artifacts, update references and manifests and verify preservation.
 
 ## VI Remote architecture and continuity
-Before remote-control work, read `remote/ARCHITECTURE.fa.txt` and the feature runbook (`remote/TBox/TBox-remote/SECURITY.txt`, `SMS.txt`, or `remote/README-battery.txt`). Runtime vehicle operations belong on the TBox through audited OEM APIs and OEM sequencing, independent of the Voyah Iran headunit app being awake. Keep headunit entitlement/pairing distinct from operation execution. Never infer all remote commands fail from BCM authentication failures, or equate native receipt/browser tests with physical actuation/media delivery. Update the feature runbook with exact source evidence, tested scope and unresolved links before handing off.
+Keep first-party code private to each project. When multiple projects need the same data contract, maintain separate local definitions and verify wire compatibility. Do not introduce a shared application library or import another project's implementation.
+Organize remote projects by independent executability. Give each independently runnable application its own project directory and adjacent publisher with build-only and build-and-publish options (publish only when no build is needed). Keep embedded modules such as Remote Gateway push inside their parent, without a separate publisher, binary or dist directory. Clean up obsolete local build outputs after merges.
+
+Before remote-control work, read `voyah-iran-remote/TBox/remote/TBox-remote/docs/ARCHITECTURE.fa.txt` and the feature runbook (`voyah-iran-remote/TBox/remote/TBox-remote/SECURITY.txt`, `SMS.txt`, or `voyah-iran-remote/TBox/remote/TBox-remote/docs/README-battery.txt`). Runtime vehicle operations belong on the TBox through audited OEM APIs and OEM sequencing, independent of the Voyah Iran headunit app being awake. Keep headunit entitlement/pairing distinct from operation execution. Never infer all remote commands fail from BCM authentication failures, or equate native receipt/browser tests with physical actuation/media delivery. Update the feature runbook with exact source evidence, tested scope and unresolved links before handing off.
 
 ## UI architecture and concept fidelity (permanent owner requirement)
 Treat the approved concept and subsequent explicit changes as the visual contract.
@@ -79,7 +90,7 @@ intentional owner-requested adaptations, and unverified physical functionality.
 Record accepted changes in the feature runbook; do not rely on chat memory alone.
 
 ## Remote render presentation (owner requirement, 2026-11-24)
-Always present app renders inside the owner's supplied iPhone mockup on a pure white exterior background. The preserved frame is at ../work/render-frames/iphone-user-frame.png. Use remote/tools/render-phone-mockup.cjs with actual browser screenshots; do not regenerate app UI with image generation. Keep safe areas visible; status bar/home indicator are mock presentation chrome, not app UI. Current UI validation remains393x852 (iPhone15Pro); supplied frame filename is15ProMax, so do not claim native ProMax layout validation from composition alone.
+Always present app renders inside the owner's supplied iPhone mockup on a pure white exterior background. The preserved frame is at ../work/render-frames/iphone-user-frame.png. Use voyah-iran-remote/client/web-app/vi-remote/design-tools/render-phone-mockup.cjs with actual browser screenshots; do not regenerate app UI with image generation. Keep safe areas visible; status bar/home indicator are mock presentation chrome, not app UI. Current UI validation remains393x852 (iPhone15Pro); supplied frame filename is15ProMax, so do not claim native ProMax layout validation from composition alone.
 
 ## Approved concepts are a pixel-level contract (owner correction, 2026-11-26)
 When implementing an approved concept, do not substitute a similar composition.

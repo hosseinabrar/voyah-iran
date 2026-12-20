@@ -6,7 +6,7 @@ from io import BytesIO
 import json, urllib.request, math
 from PIL import Image, ImageDraw
 root=Path(__file__).resolve().parents[2]
-out=root/'remote/client/vi-remote/assets/install'
+out=root/'voyah-iran-remote/client/web-app/vi-remote/src/assets/install'
 sources=json.loads(Path(__file__).with_name('install-icon-sources.json').read_text())
 def white_symbol(image, background=None):
     # Bake the owner's monochrome treatment into pixels, not runtime CSS filters.

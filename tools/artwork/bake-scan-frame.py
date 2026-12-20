@@ -16,6 +16,6 @@ for x,y,flipx,flipy in [(67,26,1,1),(380,26,-1,1),(67,304,1,-1),(380,304,-1,-1)]
  if flipy==-1:corner=corner.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
  # Crop gives the L from a single rounded rectangle.
  im.alpha_composite(corner,((x if flipx==1 else x-44)*s,(y if flipy==1 else y-44)*s))
-im.resize((880,664),Image.Resampling.LANCZOS).save(root/"remote/client/vi-remote/assets/scan-corners.png",optimize=True)
+im.resize((880,664),Image.Resampling.LANCZOS).save(root/"voyah-iran-remote/client/web-app/vi-remote/src/assets/scan-corners.png",optimize=True)
 surface.alpha_composite(im)
-surface.resize((880,664),Image.Resampling.LANCZOS).save(root/'remote/client/vi-remote/assets/scan-frame.png',optimize=True)
+surface.resize((880,664),Image.Resampling.LANCZOS).save(root/'voyah-iran-remote/client/web-app/vi-remote/src/assets/scan-frame.png',optimize=True)

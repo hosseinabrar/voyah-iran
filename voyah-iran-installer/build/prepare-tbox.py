@@ -4,7 +4,7 @@ from pathlib import Path
 import json,os,shutil,subprocess,sys,zipfile,venv,hashlib,time
 from contextlib import contextmanager
 REPO=Path(__file__).resolve().parents[2]
-BOX=REPO/'remote/TBox/TBox-remote'
+BOX=REPO/'voyah-iran-remote/TBox/remote/TBox-remote'
 CONFIG=Path(__file__).with_name('TBoxBuild.local.json')
 
 def configuration():
@@ -85,7 +85,7 @@ def file_digest(path):
 def input_fingerprint(authority,storage,inputs):
     # Include source changes, deletions and new non-ignored files; no timestamps.
     raw=subprocess.check_output(['git','ls-files','-z','--cached','--others','--exclude-standard',
-        '--','remote','voyah-iran-installer/build'],cwd=REPO)
+        '--','voyah-iran-remote','voyah-iran-installer/build'],cwd=REPO)
     paths={REPO/os.fsdecode(name) for name in raw.split(b'\0') if name}
     paths.update((authority,storage,Path(__file__).resolve()))
     paths.update(p for p in inputs.rglob('*') if p.is_file())
@@ -128,7 +128,7 @@ def prepare():
         python=runtime/('Scripts/python.exe' if os.name=='nt' else 'bin/python')
         if not python.is_file():venv.EnvBuilder(with_pip=True).create(runtime)
         subprocess.run([str(python),'-m','pip','install','pyelftools==0.32'],check=True)
-        subprocess.run([str(python),str(Path(__file__).resolve())],
+        subprocess.run([str(python),str(Path(__file__).resolve()),*sys.argv[1:]],
                        env={**os.environ,'VI_TBOX_PYTHON_READY':'1'},check=True)
         return
     sources=['tbox-x-remote-runtime-20261117/manifest.json',
@@ -140,6 +140,9 @@ def prepare():
     env=dict(os.environ,VI_TBOX_SIGNING_KEY=str(authority),VI_TBOX_STORAGE_ROOT=str(storage),VI_TBOX_INPUT_ROOT=str(inputs))
     # No cached payload fallback: any child failure aborts publish before Gradle.
     with build_lock():
+        if '--build-only' in sys.argv[1:]:
+            subprocess.run([sys.executable,str(BOX/'build-release.py'),'--build-only'],cwd=REPO,env=env,check=True)
+            return
         receipt=BOX/'dist/.publish-reuse.json'
         outputs=[BOX/'dist/headunit-payload.zip',BOX/'dist/TBox-remote.zip']
         fingerprint=input_fingerprint(authority,storage,inputs)

@@ -1,6 +1,6 @@
 MCU Windows erase failure and shared recovery — 2026-12-12
 
-Private evidence: remote/TBox/TBox-flash/<VIN>/logs; original backup retained
+Private evidence: voyah-iran-remote/tools/TBox-flash/<VIN>/logs; original backup retained
 under <VIN>/backup/mcu-session (gitignored). VIN ending 900454.
 Windows V10.12: EndDownload returned -5 after erase began, at range
 10020000–1003ffff. No programming stage was reached. Six backup hashes verified.

@@ -1,0 +1,16 @@
+**/pairing.local.json
+**/credentials.local.json
+.local/
+**/dist/
+**/__pycache__/
+**/*-key.local.pem
+
+**/*.o
+**/*.log
+
+TBox/remote/TBox-remote/telemetry-runtime/carrier_generated.go
+TBox/remote/TBox-remote/telemetry-payload/r7
+
+TBox/remote/TBox-remote/internal/vehicle/data_generated.go
+
+TBox/remote/TBox-remote/internal/telemetry/storage_root_generated.go

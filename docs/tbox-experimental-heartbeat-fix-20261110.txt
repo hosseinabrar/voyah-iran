@@ -34,7 +34,7 @@ Live intervention:
   of the watchdog/check itself was necessary.
 
 Deployment:
-remote/TBox/TBox-remote/diagnostics/experimental-heartbeat/
+voyah-iran-remote/TBox/remote/TBox-remote/diagnostics/experimental-heartbeat/
 Contains isolated helper, service, bootstrap, limitations/removal instructions.
 Installed under/usr/local/lib/TBox-experimental-heartbeat; explicit enable marker
 names the current experimental package hash. Hash guards cover installed native

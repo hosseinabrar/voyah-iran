@@ -4,7 +4,11 @@ voyah-iran/raha-runtime/src/main/assets/raha-intent/model.base.onnx filter=lfs d
 voyah-iran/raha-runtime/src/main/assets/raha-intent/model.delta filter=lfs diff=lfs merge=lfs -text
 
 # Preserve exact payload bytes across Windows/macOS checkouts (SHA256SUMS).
-remote/TBox/TBox-antenna/payload/** -text
+voyah-iran-remote/client/web-app/*.command text eol=lf
+voyah-iran-remote/client/web-app/*.cmd text eol=crlf
+voyah-iran-remote/TBox/**/*.command text eol=lf
+voyah-iran-remote/TBox/**/*.cmd text eol=crlf
+voyah-iran-remote/TBox/antenna/TBox-antenna/payload/** -text
 
 # Owner-approved private build inputs: preserve exact firmware/key bytes.
-remote/TBox/TBox-remote/build-inputs/** -text
+voyah-iran-remote/TBox/remote/TBox-remote/build-inputs/** -text

@@ -5,7 +5,7 @@ plugins { id("com.android.application") }
 val tboxProtection = providers.gradleProperty("voyah.protection").orElse("false").map {
     it.toBooleanStrictOrNull() ?: error("voyah.protection must be true or false")
 }
-val tboxBundle = rootProject.file("../remote/TBox/TBox-remote/dist/headunit-payload.zip")
+val tboxBundle = rootProject.file("../voyah-iran-remote/TBox/remote/TBox-remote/dist/headunit-payload.zip")
 val tboxAssets = layout.buildDirectory.dir("generated/tbox/assets")
 val tboxJava = layout.buildDirectory.dir("generated/tbox/java")
 val prepareTBoxPayload = tasks.register<Exec>("prepareTBoxPayload") {

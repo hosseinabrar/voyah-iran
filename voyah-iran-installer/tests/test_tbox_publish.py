@@ -5,8 +5,14 @@ ROOT=Path(__file__).resolve().parents[2]
 def module(name,path):
  spec=importlib.util.spec_from_file_location(name,path);m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return m
 p=module('prepare',ROOT/'voyah-iran-installer/build/prepare-tbox.py')
-b=module('release',ROOT/'remote/TBox/TBox-remote/build-release.py')
+b=module('release',ROOT/'voyah-iran-remote/TBox/remote/TBox-remote/build-release.py')
 class PublishTests(unittest.TestCase):
+ def test_android_and_installer_use_same_release_bundle(self):
+  self.assertEqual(p.BOX,b.BOX)
+  bundle='../'+(p.BOX/'dist/headunit-payload.zip').relative_to(ROOT).as_posix()
+  for script in ('voyah-iran/app/build.gradle.kts','voyah-iran-installer/build/Payload-Reuse.ps1'):
+   with self.subTest(script=script):
+    self.assertIn(bundle,(ROOT/script).read_text(encoding='utf-8-sig'))
  def test_no_key_no_build_or_old_bundle_fallback(self):
   with patch.object(p,'configuration',return_value=(None,None,Path('.'))),patch.object(p.subprocess,'run') as run:
    with self.assertRaisesRegex(RuntimeError,'EXISTING'):p.prepare()
@@ -75,9 +81,9 @@ class ReuseTests(unittest.TestCase):
    b.unlink();self.assertFalse(p.reusable_build(receipt,'inputs',outputs))
  def test_fingerprint_detects_content_change_even_with_same_size(self):
   with tempfile.TemporaryDirectory() as d:
-   root=Path(d);source=root/'remote/main.go';source.parent.mkdir();source.write_bytes(b'one')
+   root=Path(d);source=root/'voyah-iran-remote/main.go';source.parent.mkdir();source.write_bytes(b'one')
    inputs=root/'inputs';inputs.mkdir();key=root/'key';key.write_bytes(b'key')
-   def output(args,**kw):return b'remote/main.go\0' if args[1]=='ls-files' else b'version'
+   def output(args,**kw):return b'voyah-iran-remote/main.go\0' if args[1]=='ls-files' else b'version'
    with patch.object(p,'REPO',root),patch.object(p.subprocess,'check_output',side_effect=output):
     before=p.input_fingerprint(key,key,inputs);source.write_bytes(b'two')
     self.assertNotEqual(before,p.input_fingerprint(key,key,inputs))
@@ -107,7 +113,7 @@ class CompilerPreflightTests(unittest.TestCase):
 class NativeTableTests(unittest.TestCase):
  def test_table_packaging_does_not_import_vehicle_runtime(self):
   # Simulate Windows lacking fcntl, and forbid importing the runtime at all.
-  script=ROOT/'remote/TBox/TBox-remote/native/package-native-data.py'
+  script=ROOT/'voyah-iran-remote/TBox/remote/TBox-remote/native/package-native-data.py'
   code="""import builtins,runpy,sys
 original=builtins.__import__
 def guarded(name,*args,**kwargs):
@@ -120,7 +126,7 @@ runpy.run_path(sys.argv[1])
   subprocess.run([sys.executable,'-c',code,str(script)],check=True)
  def test_runtime_and_packager_share_tables(self):
   import runpy,sys
-  payload=ROOT/'remote/TBox/TBox-remote/telemetry-payload'
+  payload=ROOT/'voyah-iran-remote/TBox/remote/TBox-remote/telemetry-payload'
   tables=runpy.run_path(str(payload/'x_signal_tables.py'))
   with patch.dict('sys.modules',{'control_engine':type('Engine',(),{'Failure':RuntimeError})}),patch.object(sys,'path',[str(payload),*sys.path]):
    runtime=runpy.run_path(str(payload/'x_state.py'))
@@ -129,7 +135,7 @@ runpy.run_path(sys.argv[1])
 
 class PrivateKeyTests(unittest.TestCase):
  def test_posix_rejects_shared_or_symlink_key(self):
-  private=module('private_build',ROOT/'remote/TBox/TBox-remote/native/private_build_file.py')
+  private=module('private_build',ROOT/'voyah-iran-remote/TBox/remote/TBox-remote/native/private_build_file.py')
   with tempfile.TemporaryDirectory() as d:
    key=Path(d)/'key';key.write_bytes(b'k'*32);key.chmod(0o600)
    private.require_private(key)
@@ -149,7 +155,7 @@ class PrivateKeyTests(unittest.TestCase):
    self.assertIn('AreAccessRulesProtected',script)
  @unittest.skipUnless(os.name=='nt','Windows ACL integration requires Windows')
  def test_windows_acl_repeated_setup_preserves_bytes_and_privacy(self):
-  private=module('private_build_integration',ROOT/'remote/TBox/TBox-remote/native/private_build_file.py')
+  private=module('private_build_integration',ROOT/'voyah-iran-remote/TBox/remote/TBox-remote/native/private_build_file.py')
   with tempfile.TemporaryDirectory() as d:
    box=Path(d);keys=box/'build-inputs/keys';keys.mkdir(parents=True)
    authority=keys/'authority.key';storage=keys/'storage-root.key'
@@ -161,7 +167,7 @@ class PrivateKeyTests(unittest.TestCase):
    self.assertEqual(authority.read_bytes(),b'a'*64)
    self.assertEqual(storage.read_bytes(),b's'*32)
  def test_windows_uses_acl_not_posix_mode(self):
-  private=module('private_build_win',ROOT/'remote/TBox/TBox-remote/native/private_build_file.py')
+  private=module('private_build_win',ROOT/'voyah-iran-remote/TBox/remote/TBox-remote/native/private_build_file.py')
   with tempfile.TemporaryDirectory() as d:
    key=Path(d)/'key';key.write_bytes(b'k'*32)
    with patch.object(private.os,'name','nt'),patch.object(private.subprocess,'run') as run:
@@ -172,7 +178,7 @@ class PrivateKeyTests(unittest.TestCase):
 class RadioCheckoutTests(unittest.TestCase):
  def test_only_hash_matching_line_ending_conversion_is_accepted(self):
   import hashlib
-  radio=module('radio',ROOT/'remote/TBox/TBox-remote/native/package-radio-prebuilt.py')
+  radio=module('radio',ROOT/'voyah-iran-remote/TBox/remote/TBox-remote/native/package-radio-prebuilt.py')
   expected=hashlib.sha256(b'line\n').hexdigest()
   self.assertEqual(radio.checked_bytes(b'line\r\n',expected,'file'),b'line\n')
   with self.assertRaises(ValueError):radio.checked_bytes(b'changed\r\n',expected,'file')

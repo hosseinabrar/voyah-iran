@@ -53,19 +53,19 @@ Desktop.ini
 /voyah-iran-installer/build/PayloadReuse.local.json
 
 # Offline design references live in parent work/remote-artwork-archive-20261120.
-/remote/client/vi-remote/artwork/
-/remote/TBox/TBox-remote/telemetry-payload/python-runtime.tar.gz
-remote/TBox/TBox-antenna.zip
+/voyah-iran-remote/client/web-app/vi-remote/artwork/
+/voyah-iran-remote/TBox/remote/TBox-remote/telemetry-payload/python-runtime.tar.gz
+voyah-iran-remote/TBox/antenna/TBox-antenna.zip
 # Generated signed install artifacts. Source firmware/private signing keys stay
 # in the parent work archive; build scripts regenerate these payload entries.
-/remote/TBox/TBox-remote/telemetry-payload/manifest.json
-/remote/TBox/TBox-remote/telemetry-payload/manifest.sig
-/remote/TBox/TBox-remote/telemetry-payload/sms-2.0.7.bin
-/remote/TBox/TBox-remote/telemetry-payload/sms-2.2.2.bin
-/remote/TBox/TBox-remote/telemetry-payload/radio-prebuilt.tar.gz
-/remote/TBox/TBox-remote/telemetry-payload/ivi-2.0.7.bin
-/remote/TBox/TBox-remote/telemetry-payload/ivi-2.2.2.bin
-remote/TBox/TBox-flash.zip
+/voyah-iran-remote/TBox/remote/TBox-remote/telemetry-payload/manifest.json
+/voyah-iran-remote/TBox/remote/TBox-remote/telemetry-payload/manifest.sig
+/voyah-iran-remote/TBox/remote/TBox-remote/telemetry-payload/sms-2.0.7.bin
+/voyah-iran-remote/TBox/remote/TBox-remote/telemetry-payload/sms-2.2.2.bin
+/voyah-iran-remote/TBox/remote/TBox-remote/telemetry-payload/radio-prebuilt.tar.gz
+/voyah-iran-remote/TBox/remote/TBox-remote/telemetry-payload/ivi-2.0.7.bin
+/voyah-iran-remote/TBox/remote/TBox-remote/telemetry-payload/ivi-2.2.2.bin
+voyah-iran-remote/tools/TBox-flash.zip
 
 /voyah-iran-installer/build/TBoxBuild.local.json
 /voyah-iran-installer/.build/

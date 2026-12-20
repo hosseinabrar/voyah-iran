@@ -1,0 +1,75 @@
+Remote PWA deployment access
+
+Host: 193.242.125.144; SSH user: root.
+On the owner's Mac the authorized SSH password is stored in macOS Keychain:
+  service: voyah-remote-ssh-193.242.125.144
+  account: root
+Retrieve with subprocess capture_output, never print or persist the returned value:
+  security find-generic-password -a root -s voyah-remote-ssh-193.242.125.144 -w
+Pass decoded stdout with only the final newline removed to deploy-static.py deploy().
+Check this entry before asking the owner for the password again. This is a local
+Keychain entry, not a portable secret; do not put the password in Git or artifacts.
+
+PWA-only publication: prepare-web-cache.py, stage client/web-app/vi-remote/src under
+client/web-app/vi-remote/dist/vi-remote excluding artwork/tests/README*, then deploy-static.py.
+The publisher computes SHA-256 manifests and inspects actual remote file hashes
+in one SSH request. Only changed/missing files are compressed into a single
+delta archive and uploaded. Unchanged artwork/fonts are never re-uploaded.
+The verified release snapshot is saved atomically outside Git at:
+  <Voyah parent>/work/remote-deploy/last-success.json
+This cache contains hashes/host/time only, never credentials. It reports changes
+since the last success; actual server hashes remain authoritative against drift,
+another laptop, interrupted publication, or a missing/stale local cache.
+
+The remote transaction validates the archive before mutation, takes an exclusive
+deployment lock, checks the server still matches the inspected inventory, backs
+up only replaced files, and publishes precache.js/sw.js after assets.
+It verifies all on-server hashes and HTTPS hashes of changed files plus cache
+entrypoints. Configuration checksums and gateway service state must remain
+unchanged. Failure restores replaced files and removes newly added files.
+The local snapshot is written only after successful verification. A dropped
+connection never marks it successful; the next run rescans the server.
+Only one rollback slot is kept: /root/vi-remote-previous. Each changed release
+replaces that slot after archive validation and concurrency checks. restore.json
+records newly added files to delete on rollback; files/ holds replaced originals.
+No-change publications keep the slot untouched. Temporary extraction and uploaded
+archives are removed after the transaction. Never accumulate timestamped backups.
+Old/unmanaged assets are retained for clients still using the previous SW cache.
+
+No-change release: no upload or backup; validate inventory and HTTPS cache
+entrypoints, then refresh local verification time.
+2026-11-29 live no-change test: 0/170 files uploaded, completed in2.2 seconds.
+Five isolated transaction tests cover delta-only writes, unchanged mtimes,
+corrupt archives, concurrent edits, HTTPS rollback and retained old assets.
+Do not deploy gateway/TBox for UI edits.
+
+Web Push is part of Remote Gateway. Publish via server/gateway/publish-gateway.py.
+After migration, from /var/lib/voyah-remote-push run:
+runuser -u voyah-remote -- /opt/voyah-remote/remote-gateway invite
+This replaces any pending invitation. 12 digits, single use, expires in one hour.
+In paired installed PWA tap Messages heading five times within 3.5 seconds,
+enter invitation and allow notifications. One fixed test is sent after 12 s.
+A new registration replaces the pilot. For a repeat test use the same command
+with test instead of invite. Provider 2xx is acceptance, not proof of display.
+The pair label is untrusted. Never send vehicle data using this registration.
+No vehicle events, access lifecycle synchronization or control paths in pilot.
+
+کانال‌های انتشار وب‌اپ از ۱۴ دسامبر ۲۰۲۶
+از پوشهٔ remote دستور python3 client/web-app/publish-vi-remote.py را اجرا کنید. گزینهٔ ۱ عمومی
+با تأیید PUBLIC و گزینهٔ ۲ بتاست. هر دو از فایل‌های فعلی client/web-app/vi-remote/src
+حتی تغییرات کامیت‌نشده ساخته می‌شوند. برای تست بدون انتشار --dry-run بدهید.
+این ابزار نسخهٔ تاریخی سایت عمومی را بازیابی نمی‌کند.
+
+فقط از پابلیشر وب استفاده کنید. اجرای مستقیم ابزارهای داخلی انتشار مجاز نیست.
+خروجی محلی در dist/vi-remote یا dist/vi-beta داخل پروژهٔ وب قرار می‌گیرد.
+انتشار گیت‌وی با server/gateway/publish-gateway.py مستقل از وب‌اپ است.
+در همان نصب، ده بار پیاپی روی تب خودرو بزنید و تأیید کنید. فاصلهٔ دو لمس حداکثر
+۱٫۵ ثانیه است. لمس دکمه‌ای دیگر شمارنده را صفر می‌کند. برای برگشت همین کار را تکرار کنید.
+بازیابی با /?stable=1 در همان فضای ذخیره‌سازی وب‌اپ ممکن است. مسیر /beta/ و کش
+vi-beta-static مستقل‌اند. شناسهٔ نصب، پایگاه جفت‌سازی و اشتراک Push در scope اصلی
+مشترک‌اند. این سوییچ مجوز دسترسی نیست. کد بتا به اندازهٔ عمومی مورد اعتماد است.
+تست node client/web-app/vi-remote/src/tests/channels.cjs پس از آماده‌سازی هر دو پوشهٔ dist اجرا شود.
+سرویس remote-gateway فقط باینری جدید می‌گیرد. کلیدهای VAPID قبلی حفظ شوند. مسیر departure
+نیازمند Bearer اشتراک معتبر است. پاسخ ۲۰۴ پذیرش، ۴۱۰ مقصد منقضی و ۴۰۱ رد احراز است.
+
+Remote navigation resolves shared map links through POST /v2/push/map on remote-gateway. Only allowlisted providers are contacted.

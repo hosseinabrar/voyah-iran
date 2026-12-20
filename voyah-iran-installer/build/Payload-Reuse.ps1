@@ -13,7 +13,7 @@ function Get-VoyahPayloadFingerprint([string]$AndroidRoot,[string]$InstallerRoot
     Get-ChildItem -LiteralPath $AndroidRoot -File | ForEach-Object { $files.Add($_) }
     foreach($dir in @('app','raha-core','raha-feedback','raha-runtime','gradle','Keystore','deployment')) { Add-InputTree (Join-Path $AndroidRoot $dir) }
     Add-InputTree (Join-Path $InstallerRoot 'tools')
-    $tboxBundle=Join-Path $AndroidRoot '../remote/TBox/TBox-remote/dist/headunit-payload.zip'
+    $tboxBundle=Join-Path $AndroidRoot '../voyah-iran-remote/TBox/remote/TBox-remote/dist/headunit-payload.zip'
     if (Test-Path -LiteralPath $tboxBundle) { $files.Add((Get-Item -LiteralPath $tboxBundle)) }
     Get-ChildItem -LiteralPath (Join-Path $InstallerRoot 'build') -File | Where-Object { $_.Extension -in @('.ps1','.py','.cmd','.bat') -or $_.Name -eq 'BuildSettings.local.json' } | ForEach-Object { $files.Add($_) }
     $lines=@($Identity)

@@ -69,6 +69,6 @@ gw_vin_frame_0x4FA_1 در گروه0 روی2 ثابت ماند. SOC خام613 ب�
 خاموش‌کردن موفق x_climate_power_off در تست قبلی یک فرمان تشخیصی جداگانه بود.
 cleanup شکست recipe نیز با پایان موفق/توقف عادی تهویه فرق دارد. بنابراین موفقیت
 آن تست به معنی اتصال خودکار قطع برق به مسیر توقف900:0/900:9 نیست.
-منابع: remote/internal/vehicle/climate.go، engine.go، native/compile-controls.py
-و telemetry-agent/control_schedule.go در remote/TBox/TBox-remote.
+منابع: voyah-iran-remote/TBox/remote/TBox-remote/internal/vehicle/climate.go، engine.go، native/compile-controls.py
+و telemetry-agent/control_schedule.go در voyah-iran-remote/TBox/remote/TBox-remote.
 طبق درخواست مالک فعلاً فقط مستند شد؛ در این نوبت کد، نسخه نصب‌شده و سرور تغییر نکرد.
