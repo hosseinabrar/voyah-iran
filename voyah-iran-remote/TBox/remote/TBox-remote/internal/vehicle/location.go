@@ -14,7 +14,7 @@ func ParseLocation(b []byte, now int64) (Object, error) {
 	stamp := int64(binary.LittleEndian.Uint64(b[8:]))
 	lat := math.Float64frombits(binary.LittleEndian.Uint64(b[24:]))
 	lon := math.Float64frombits(binary.LittleEndian.Uint64(b[40:]))
-	if flags&5 != 5 || math.IsNaN(lat) || math.IsNaN(lon) || math.IsInf(lat, 0) || math.IsInf(lon, 0) || math.Abs(lat) > 90 || math.Abs(lon) > 180 || stamp > now+5000 || stamp < now-86400000 {
+	if flags&5 != 5 || math.IsNaN(lat) || math.IsNaN(lon) || math.IsInf(lat, 0) || math.IsInf(lon, 0) || math.Abs(lat) > 90 || math.Abs(lon) > 180 || stamp > now+5000 || stamp <= 0 || (lat == 0 && lon == 0) {
 		return nil, fail("data_unavailable")
 	}
 	return Object{"latitude": lat, "longitude": lon, "at": stamp}, nil

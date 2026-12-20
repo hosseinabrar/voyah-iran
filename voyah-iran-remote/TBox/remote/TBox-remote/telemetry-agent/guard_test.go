@@ -33,7 +33,10 @@ func TestGuard(tst *testing.T) {
 	save("gps_unavailable")
 	p := &vehicleLocation{Latitude: 35, Longitude: 51, At: now.Add(-time.Minute).UnixMilli()}
 	svc.security.location = p
-	save("gps_unavailable")
+	save("ok")
+	if svc.guardFix(now) != nil {
+		tst.Fatal("old origin used as a live sample")
+	}
 	p.At = now.UnixMilli()
 	q.Radius = 150
 	save("invalid")

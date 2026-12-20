@@ -28,7 +28,7 @@ func TestOEMLocationValidation(tst *testing.T) {
 			tst.Fatal("invalid fix", v)
 		}
 	}
-	if parseRMC(nmea(body), now.Add(-time.Minute)) != nil || parseRMC(nmea(body), now.Add(25*time.Hour)) != nil {
+	if parseRMC(nmea(body), now.Add(-time.Minute)) != nil || parseRMC(nmea(body), now.Add(25*time.Hour)) == nil {
 		tst.Fatal("future/stale fix")
 	}
 	if !locationContract(`<node><interface name="gdbus.hcommon.location"><signal name="update_nmea_info"><arg type="i"/><arg type="s"/></signal></interface></node>`) {
@@ -79,7 +79,7 @@ func TestOEMLocationFreshness(t *testing.T) {
 	if !validOEMLocation(p, now) {
 		t.Fatal("fresh fix rejected")
 	}
-	for _, stamp := range []int64{0, now - 86400001, now + 5001} {
+	for _, stamp := range []int64{0, -1, now + 5001} {
 		p.At = stamp
 		if validOEMLocation(p, now) {
 			t.Fatal("invalid timestamp accepted", stamp)
@@ -89,5 +89,45 @@ func TestOEMLocationFreshness(t *testing.T) {
 	p.Latitude = 91
 	if validOEMLocation(p, now) {
 		t.Fatal("invalid coordinates accepted")
+	}
+}
+
+func TestLocationSurvivesParkingAndRestart(tst *testing.T) {
+	path := tst.TempDir() + "/state"
+	load := func() *service {
+		store, err := t.Load(path)
+		if err != nil {
+			tst.Fatal(err)
+		}
+		return &service{store: store}
+	}
+	s := load()
+	now := time.Now().Add(-72 * time.Hour)
+	p := vehicleLocation{Latitude: 35, Longitude: 51, At: now.UnixMilli()}
+	s.security.acceptLocation(p, p.At)
+	s.checkpointLocation(now, false)
+	p.Latitude = 35.1
+	p.At += 30000
+	s.security.acceptLocation(p, p.At)
+	s.checkpointLocation(now.Add(31*time.Second), false)
+	if s.store.State.LastLocation.At == p.At {
+		tst.Fatal("unthrottled write")
+	}
+	s.checkpointLocation(now.Add(45*time.Second), false)
+	s = load()
+	now = time.Now()
+	s.restoreLocation(now)
+	for _, bad := range []vehicleLocation{{At: now.UnixMilli()}, {Latitude: 36, Longitude: 52, At: p.At - 1}, {Latitude: 36, Longitude: 52, At: now.Add(time.Hour).UnixMilli()}} {
+		s.security.acceptLocation(bad, now.UnixMilli())
+	}
+	_, reply := s.security.execute("phone", t.Request{Action: "state"})
+	if got := reply["location"].(*vehicleLocation); got == nil || *got != p || s.guardFix(now) != nil {
+		tst.Fatal("parked fix missing, changed or treated as live")
+	}
+	p.At = now.UnixMilli()
+	p.Latitude = 36
+	s.security.acceptLocation(p, p.At)
+	if got := s.guardFix(now); got == nil || *got != p {
+		tst.Fatal("new GPS fix did not supersede cache")
 	}
 }

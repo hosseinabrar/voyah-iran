@@ -13,12 +13,7 @@ import (
 const photoMax = 1500000
 const photoChunk = 8192
 
-type vehicleLocation struct {
-	Latitude  float64 `json:"latitude"`
-	Longitude float64 `json:"longitude"`
-	At        int64   `json:"at"`
-	Accuracy  float64 `json:"accuracy,omitempty"`
-}
+type vehicleLocation = t.VehicleLocation
 type photoJob struct {
 	ID, Owner string
 	Camera    int

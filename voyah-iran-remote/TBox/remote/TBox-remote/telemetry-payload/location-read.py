@@ -23,7 +23,7 @@ def parse(raw, now):
     lon = struct.unpack_from('<d', raw, 40)[0]
     if flags & 5 != 5 or not all(not math.isnan(v) and not math.isinf(v) for v in (lat, lon)):
         return None
-    if abs(lat) > 90 or abs(lon) > 180 or stamp > now + 5000 or stamp < now - 86400000:
+    if abs(lat) > 90 or abs(lon) > 180 or stamp > now + 5000 or stamp <= 0 or (lat == 0 and lon == 0):
         return None
     return {'latitude': lat, 'longitude': lon, 'at': stamp}
 

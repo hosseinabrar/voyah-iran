@@ -80,7 +80,7 @@ func parseRMC(sentence string, now time.Time) *vehicleLocation {
 		return nil
 	}
 	stamp, e := time.Parse("020106150405", f[9]+f[1][:6])
-	if e != nil || stamp.After(now.Add(5*time.Second)) || stamp.Before(now.Add(-24*time.Hour)) {
+	if e != nil || stamp.After(now.Add(5*time.Second)) || stamp.UnixMilli() <= 0 {
 		return nil
 	}
 	return &vehicleLocation{Latitude: lat, Longitude: lon, At: stamp.UnixMilli()}
@@ -181,11 +181,7 @@ func (s *securityService) locationSession(ctx context.Context) error {
 			}
 			for _, line := range strings.Split(nmea, "\n") {
 				if p := parseRMC(line, time.Now()); p != nil {
-					s.mu.Lock()
-					if s.location == nil || p.At > s.location.At {
-						s.location = p
-					}
-					s.mu.Unlock()
+					s.acceptLocation(*p, time.Now().UnixMilli())
 				}
 			}
 		}
@@ -214,15 +210,8 @@ func (s *securityService) pollLocation(ctx context.Context) {
 		cancel()
 		var p vehicleLocation
 		now := time.Now().UnixMilli()
-		if err == nil && len(b) < 4096 && json.Unmarshal(b, &p) == nil && validOEMLocation(p, now) {
-			s.mu.Lock()
-			if s.location == nil {
-				log.Print("OEM shared-memory location fix acquired")
-			}
-			if s.location == nil || p.At > s.location.At {
-				s.location = &p
-			}
-			s.mu.Unlock()
+		if err == nil && len(b) < 4096 && json.Unmarshal(b, &p) == nil {
+			s.acceptLocation(p, now)
 		}
 		select {
 		case <-ctx.Done():
@@ -233,5 +222,78 @@ func (s *securityService) pollLocation(ctx context.Context) {
 }
 
 func validOEMLocation(p vehicleLocation, now int64) bool {
-	return !math.IsNaN(p.Latitude) && !math.IsNaN(p.Longitude) && math.Abs(p.Latitude) <= 90 && math.Abs(p.Longitude) <= 180 && p.At <= now+5000 && p.At >= now-86400000
+	return validLocation(&p, now) && (p.Latitude != 0 || p.Longitude != 0)
+}
+
+// A fix is immutable once published. Reading or restoring it never advances At.
+func (s *securityService) acceptLocation(p vehicleLocation, now int64) {
+	if !validOEMLocation(p, now) {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.location == nil || p.At > s.location.At || s.location.At > now+5000 {
+		s.location = &p
+	}
+}
+
+func (s *securityService) lastLocation(now int64) *vehicleLocation {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.location == nil || !validOEMLocation(*s.location, now) {
+		return nil
+	}
+	p := *s.location
+	return &p
+}
+
+func (s *service) restoreLocation(now time.Time) {
+	s.store.Mu.Lock()
+	defer s.store.Mu.Unlock()
+	if p := s.store.State.LastLocation; p != nil {
+		s.security.acceptLocation(*p, now.UnixMilli())
+	}
+}
+
+// Save one point in the protected store. Limit writes while moving and
+// checkpoint the final sample after GPS stops updating, even in a garage.
+func (s *service) checkpointLocation(now time.Time, force bool) {
+	p := s.security.lastLocation(now.UnixMilli())
+	s.store.Mu.Lock()
+	defer s.store.Mu.Unlock()
+	old := s.store.State.LastLocation
+	// At boot the clock may lag GPS. Retry restoration after clock sync.
+	if old != nil && (p == nil || old.At > p.At) {
+		s.security.acceptLocation(*old, now.UnixMilli())
+		return
+	}
+	if p == nil {
+		return
+	}
+	if old != nil {
+		if old.At == p.At {
+			return
+		}
+		if !force && p.At-old.At < 300000 && now.UnixMilli()-p.At < 10000 {
+			return
+		}
+	}
+	s.store.State.LastLocation = p
+	if err := s.store.Save(); err != nil {
+		s.store.State.LastLocation = old
+		log.Print("Last location checkpoint failed")
+	}
+}
+
+func (s *service) persistLocations(ctx context.Context) {
+	ticker := time.NewTicker(5 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case now := <-ticker.C:
+			s.checkpointLocation(now, false)
+		}
+	}
 }

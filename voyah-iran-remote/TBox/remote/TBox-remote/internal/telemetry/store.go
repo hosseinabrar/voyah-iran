@@ -49,7 +49,15 @@ type NoticeHistory struct {
 	Closed   bool `json:"closed,omitempty"`
 	Failures int  `json:"failures,omitempty"`
 }
+type VehicleLocation struct {
+	Latitude  float64 `json:"latitude"`
+	Longitude float64 `json:"longitude"`
+	At        int64   `json:"at"`
+	Accuracy  float64 `json:"accuracy,omitempty"`
+}
+
 type State struct {
+	LastLocation      *VehicleLocation `json:"lastLocation,omitempty"`
 	Departure         departure.State
 	NoticeHistory     NoticeHistory    `json:"noticeHistory,omitempty"`
 	VIN               string           `json:"vin,omitempty"`

@@ -7,9 +7,7 @@ import (
 )
 
 func (s *service) guardFix(now time.Time) *vehicleLocation {
-	s.security.mu.Lock()
-	defer s.security.mu.Unlock()
-	p := s.security.location
+	p := s.security.lastLocation(now.UnixMilli())
 	if p == nil || p.At <= 0 || p.At > now.UnixMilli()+1000 || now.UnixMilli()-p.At > 15000 {
 		return nil
 	}
@@ -33,7 +31,7 @@ func (s *service) setGuard(d t.Device, q t.Request, now time.Time) (string, map[
 	cfg := st.Phones[d.ID]
 	g := cfg.Guard
 	if *q.Enabled && !g.Enabled {
-		p := s.guardFix(now)
+		p := s.security.lastLocation(now.UnixMilli())
 		if p == nil {
 			return "gps_unavailable", nil
 		}

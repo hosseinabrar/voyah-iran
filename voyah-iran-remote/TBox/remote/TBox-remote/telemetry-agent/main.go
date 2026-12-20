@@ -535,6 +535,9 @@ func main() {
 		}
 	}()
 	s.initControlSchedule()
+	s.restoreLocation(time.Now())
+	defer func() { s.checkpointLocation(time.Now(), true) }()
+	go s.persistLocations(ctx)
 	s.initSMSWake(ctx)
 	go s.security.runLocation(ctx)
 	inbox, err := sms.Load(filepath.Join(filepath.Dir(*state), "messages.json"))
