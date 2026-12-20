@@ -1,6 +1,9 @@
 package main
 
-import "fmt"
+import (
+	"fmt"
+	"math"
+)
 
 // The remotecontrol/control_atoms.xml result predicates, not the generic
 // veh_common_stat defaults, define these OEM wire values. See README-telemetry.txt.
@@ -52,6 +55,12 @@ func normalize(raw map[string]float64, times map[string]int64, out *sample, now 
 				}
 			}
 		}
+	}
+	delete(out.Values, "chargeRemainingMinutes")
+	delete(out.FieldTimes, "chargeRemainingMinutes")
+	// The XML decoder already applied the 0.1 factor. Raw 0xff is unavailable.
+	if hours, ok := get("bms_remainChargeTime"); ok && out.Values["charging"] == true && hours >= 0 && hours < 25.5 {
+		put("chargeRemainingMinutes", math.Round(hours*10)*6, "bms_remainChargeTime")
 	}
 	if v, ok := get("bcm_doorFLLockSts"); ok && (v == 0 || v == 1) {
 		put("locked", v == 0, "bcm_doorFLLockSts")

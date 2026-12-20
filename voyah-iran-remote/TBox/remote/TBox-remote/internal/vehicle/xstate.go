@@ -9,14 +9,17 @@ import (
 	"time"
 )
 
+const remainingTimeSignal = "bms_remainChargeTime_0x514_1"
+
 type XState struct {
-	Read       func(string) *float64
-	Now        func() time.Time
-	previous   map[int][]float64
-	updated    map[int]time.Time
-	observed   map[int]int64
-	cached     map[string]float64
-	deliveries int64
+	hasRemainingTime bool
+	Read             func(string) *float64
+	Now              func() time.Time
+	previous         map[int][]float64
+	updated          map[int]time.Time
+	observed         map[int]int64
+	cached           map[string]float64
+	deliveries       int64
 }
 
 func NewXState(read func(string) *float64, lookup func(string) (int, bool)) (*XState, error) {
@@ -38,7 +41,8 @@ func NewXState(read func(string) *float64, lookup func(string) (int, bool)) (*XS
 			}
 		}
 	}
-	return &XState{Read: read, Now: time.Now, previous: map[int][]float64{}, updated: map[int]time.Time{}, observed: map[int]int64{}, cached: map[string]float64{}}, nil
+	group, found := lookup(remainingTimeSignal)
+	return &XState{Read: read, hasRemainingTime: found && group == 0, Now: time.Now, previous: map[int][]float64{}, updated: map[int]time.Time{}, observed: map[int]int64{}, cached: map[string]float64{}}, nil
 }
 func (s *XState) marker(g int) ([]float64, error) {
 	var r []float64
@@ -71,6 +75,13 @@ func (s *XState) Snapshot() (*Snapshot, error) {
 				missing = true
 			} else {
 				values[key] = *v
+			}
+		}
+		// Optional on older profiles. Never fail a control snapshot for an absent ETA.
+		if g == 0 && s.hasRemainingTime {
+			values["bms_remainChargeTime"] = 255
+			if raw := s.Read(remainingTimeSignal); raw != nil {
+				values["bms_remainChargeTime"] = *raw
 			}
 		}
 		after, e := s.marker(g)
@@ -115,6 +126,13 @@ func (s *XState) Snapshot() (*Snapshot, error) {
 	}
 	q := &Snapshot{Source: "x-oem-shared-groups", LastCANAt: min(s.observed[1], s.observed[3]), Raw: map[string]float64{}, RawTimes: map[string]int64{}}
 	for k, v := range s.cached {
+		if k == "bms_remainChargeTime" {
+			if at, ok := s.updated[0]; ok && s.Now().Sub(at) < 2*time.Second && v >= 0 && v < 255 {
+				q.Raw[k] = v
+				q.RawTimes[k] = s.observed[0]
+			}
+			continue
+		}
 		g := int(xSignals[k][1].(float64))
 		if at, ok := s.updated[g]; ok && s.Now().Sub(at) < 2*time.Second && !(k == "bcm_failCode" && v == 255) {
 			q.Raw[k] = v
@@ -226,6 +244,10 @@ func normalizeX(q *Snapshot) {
 			ft["charging"] = min(ft["_chargeState"], ft["chargeConnected"])
 			ft["chargeComplete"] = ft["charging"]
 		}
+	}
+	if ticks, ok := raw["bms_remainChargeTime"]; ok && v["charging"] == true && ticks >= 0 && ticks < 255 && times["bms_remainChargeTime"] > 0 {
+		v["chargeRemainingMinutes"] = ticks * 6
+		ft["chargeRemainingMinutes"] = times["bms_remainChargeTime"]
 	}
 	for _, k := range []string{"_acConnected", "_dcConnected", "_chargeState"} {
 		delete(v, k)

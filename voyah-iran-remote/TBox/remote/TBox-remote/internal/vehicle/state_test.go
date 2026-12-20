@@ -8,6 +8,24 @@ import (
 	"time"
 )
 
+func TestXChargeETA(t *testing.T) {
+	if err := loadData(); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		ticks, state float64
+		want         any
+	}{
+		{11, 1, 66.0}, {9, 2, 54.0}, {0, 1, 0.0}, {255, 1, nil}, {10, 4, nil},
+	} {
+		q := Snapshot{Raw: map[string]float64{"bms_acChargeConnection": 1, "bms_vehicleChargingSts": tc.state, "bms_remainChargeTime": tc.ticks}, RawTimes: map[string]int64{"bms_acChargeConnection": 1000, "bms_vehicleChargingSts": 1000, "bms_remainChargeTime": 1000}}
+		normalizeX(&q)
+		if got := q.Values["chargeRemainingMinutes"]; got != tc.want {
+			t.Fatalf("%+v got %v", tc, got)
+		}
+	}
+}
+
 func TestXFreshnessRequiresNewCounter(t *testing.T) {
 	if e := loadData(); e != nil {
 		t.Fatal(e)

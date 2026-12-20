@@ -18,6 +18,27 @@ func TestIntelOneBased(t *testing.T) {
 	}
 }
 
+func TestChargeETA(t *testing.T) {
+	s := sample{Values: map[string]any{}, FieldTimes: map[string]int64{}}
+	raw := map[string]float64{"bms_acChargeConnection": 1, "bms_vehicleChargingSts": 1}
+	times := map[string]int64{"bms_acChargeConnection": 100000, "bms_vehicleChargingSts": 100000}
+	for _, tc := range []struct {
+		hours, connected float64
+		at               int64
+		want             any
+	}{
+		{1.1, 1, 99000, 66.0}, {25.5, 1, 99000, nil}, {0, 1, 99000, 0.0}, {1, 1, 1, nil}, {1, 0, 99000, nil},
+	} {
+		raw["bms_acChargeConnection"] = tc.connected
+		raw["bms_remainChargeTime"] = tc.hours
+		times["bms_remainChargeTime"] = tc.at
+		normalize(raw, times, &s, 100000)
+		if got := s.Values["chargeRemainingMinutes"]; got != tc.want {
+			t.Fatalf("%+v got %v", tc, got)
+		}
+	}
+}
+
 func TestOEMEnumsAndFreshness(t *testing.T) {
 	s := sample{Values: map[string]any{}, FieldTimes: map[string]int64{}}
 	raw := map[string]float64{"bcm_doorFLLockSts": 0, "pot_tailgateOpenSts": 1, "bcm_sunroofSts": 0, "bcm_windowLFSts": 2, "BCM_FRWindowHorizontalSts": 10, "bcm_pepsPowerMode": 1}
