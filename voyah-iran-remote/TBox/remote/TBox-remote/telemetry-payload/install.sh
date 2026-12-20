@@ -8,6 +8,7 @@ mkdir /run/vi-remote-install.lock 2>/dev/null || { echo 'ERROR: I105'; exit 1; }
 cleanup_install() {
  result=$?
  trap - EXIT
+ if [ "$result" -ne 0 ] && [ -n "${step_error:-}" ]; then printf 'VI_STEP_ERROR %s\n' "$step_error"; fi
  /bin/sh ./install-guard.sh stop || { echo 'ERROR: I107'; result=1; }
  rmdir /run/vi-remote-install.lock
  exit "$result"
@@ -33,45 +34,65 @@ esac
 vi_checkpoint I111 6
 # SMS uses a verified reversible OEM process overlay; no modem/MCU flash or subscription changes.
 cd "${VI_INSTALL_STAGE:-/tmp/vi-remote-install}"
-sha256sum -c SHA256SUMS >/dev/null
+sha256sum -c SHA256SUMS >/dev/null || { echo 'ERROR: I102'; exit 1; }
 BASE=/data/vi-remote
-# Keep executable files in an app-owned bind mount when the small root userdata
-# volume cannot fit them. Never remount the factory data partition executable.
-mkdir -p /usr/local/lib/vi-remote
-if [ ! -d "$BASE/bin" ] && [ "$(df -k /data | awk 'NR==2 {print $4}')" -lt 51200 ]; then
- available=$(df -Pk /mnt/hirain_data | awk 'END {print $4}')
- case "$available" in ''|*[!0-9]*) echo 'ERROR: I113'; exit 1;; esac
- printf 'VI_DIAG storage_available_kib=%s storage_required_kib=51200\n' "$available"
- [ "$available" -ge 51200 ] || { echo 'ERROR: I112'; exit 1; }
- mkdir -p /mnt/hirain_data/vi-remote "$BASE"
- chmod 700 /mnt/hirain_data/vi-remote
- mountpoint -q "$BASE" || mount --bind /mnt/hirain_data/vi-remote "$BASE"
- mount -o remount,bind,rw,exec "$BASE"
- echo /mnt/hirain_data/vi-remote > /usr/local/lib/vi-remote/storage
+HOME_BASE=/usr/local/lib/vi-remote
+CODE=/mnt/hirain_extdata/vi-remote-$version
+step_error=I114
+mkdir -p "$HOME_BASE"
+mountpoint -q /mnt/hirain_extdata
+[ ! -L "$CODE" ] && [ ! -L "$CODE/bin" ] || exit 1
+mkdir -p "$CODE/bin"
+chmod 700 "$CODE" "$CODE/bin"
+if [ -f "$HOME_BASE/bin-storage" ]; then
+ [ "$(cat "$HOME_BASE/bin-storage")" = "$CODE/bin" ] || exit 1
 fi
+# Never move an existing state tree, even if it has no bin directory.
+[ ! -L "$BASE" ] || exit 1
+if [ ! -f "$HOME_BASE/storage" ] && [ ! -d "$BASE" ] && [ "$(df -Pk /data | awk 'END {print $4}')" -lt 51200 ]; then
+ mountpoint -q /mnt/hirain_data
+ [ ! -L /mnt/hirain_data/vi-remote ] || exit 1
+ mkdir -p /mnt/hirain_data/vi-remote
+ chmod 700 /mnt/hirain_data/vi-remote
+ vi_write_path /mnt/hirain_data/vi-remote "$HOME_BASE/storage"
+fi
+/bin/sh ./bootstrap.sh --state
+step_error=I115
+[ ! -L "$BASE" ] && [ ! -L "$BASE/bin" ] && [ ! -L "$BASE/units" ] || exit 1
 mkdir -p "$BASE/bin" "$BASE/units"
 chmod 700 "$BASE"
 # Native payload is verified by the signed installation manifest.
-for f in r1 r2 r4 r3 r7 native-check.sh uninstall.sh oem-env.sh r5 run-service install-status.sh factory-network.sh factory-domains.txt no-network-reboot.sh no-network-reboot.xml no-network-sysmonitor.xml; do
- vi_replace "$f" "$BASE/bin/$f" 755
+programs='r1 r2 r4 r3 r7 native-check.sh uninstall.sh oem-env.sh r5 run-service install-status.sh factory-network.sh factory-domains.txt no-network-reboot.sh no-network-reboot.xml no-network-sysmonitor.xml'
+resources='SECURITY-NOTICE.txt ivi-2.0.7.bin ivi-2.2.2.bin ivi-prebuilt.json sms-2.0.7.bin sms-2.2.2.bin sms-prebuilt.json'
+step_error=I119
+for name in $programs $resources; do
+ vi_clean_artifacts "$CODE/bin/$name"
 done
-# Retire only known files from the pre-native layout. Unknown entries must
-# still fail signed inventory verification; never weaken that allowlist.
-for legacy in climate_commands.py climate_commands.pyc control-plans.json control_engine.py control_engine.pyc control_parameters.py control_parameters.pyc location-read.py mpu_auth.py mpu_auth.pyc python-runtime sms-pdu.py sms-runtime.py vi-remote-agent vi-remote-collector vns-battery vns-battery.py vns-control vns-control.py x_state.py x_state.pyc; do
- if [ -f "$BASE/bin/$legacy" ]; then
-  if [ ! -e "$BASE/bin/$legacy.old" ]; then
-   mv "$BASE/bin/$legacy" "$BASE/bin/$legacy.old"
-  else
-   rm "$BASE/bin/$legacy"
-  fi
- fi
+legacy_files='climate_commands.py climate_commands.pyc control-plans.json control_engine.py control_engine.pyc control_parameters.py control_parameters.pyc location-read.py mpu_auth.py mpu_auth.pyc python-runtime sms-pdu.py sms-runtime.py vi-remote-agent vi-remote-collector vns-battery vns-battery.py vns-control vns-control.py x_state.py x_state.pyc'
+for name in $programs $resources $legacy_files; do
+ vi_clean_artifacts "$BASE/bin/$name"
 done
+vi_clean_artifacts "$BASE/package-manifest.json" "$BASE/package-manifest.sig"
+step_error=
+vi_check_space "$BASE" manifest.json manifest.sig
+vi_check_space "$CODE" $programs $resources
+step_error=I116
+for f in $programs; do
+ vi_replace "$f" "$CODE/bin/$f" 755
+done
+for f in $resources; do
+ vi_replace "$f" "$CODE/bin/$f" 600
+done
+step_error=I117
+vi_validate_bin "$CODE/bin" $programs $resources
+vi_validate_bin "$BASE/bin" $programs $resources $legacy_files
+# Probe the actual executable mount before committing the boot path.
+vi_activate_code
+step_error=I118
 vi_replace manifest.json "$BASE/package-manifest.json" 600
 vi_replace manifest.sig "$BASE/package-manifest.sig" 600
+step_error=
 vi_checkpoint I120 40
-for f in SECURITY-NOTICE.txt ivi-2.0.7.bin ivi-2.2.2.bin ivi-prebuilt.json sms-2.0.7.bin sms-2.2.2.bin sms-prebuilt.json; do
- vi_replace "$f" "$BASE/bin/$f" 600
-done
 "$BASE/bin/r5" r00 || { echo 'ERROR: I122'; exit 1; }
 # Side-by-side fallback only when the installed native dependency is absent.
 if [ ! -r /mnt/hirain_app/usr/lib/libvns.so ] || [ ! -r /mnt/hirain_app/usr/lib/libhcore.so ]; then
@@ -87,7 +108,8 @@ cat > "vi-remote-sms.service.new" <<'UNIT'
 [Unit]
 StartLimitIntervalSec=0
 Description=VI Remote OEM SMS initialization
-After=network.target hirain-boot.service TBox-antenna.service TBox-remote.service
+Requires=vi-remote-storage.service
+After=vi-remote-storage.service network.target hirain-boot.service TBox-antenna.service TBox-remote.service
 Before=vi-remote-agent.service
 [Service]
 # systemd 239 rejects Restart=on-failure for Type=oneshot.
@@ -110,7 +132,8 @@ cat > "vi-remote-agent.service.new" <<'UNIT'
 [Unit]
 StartLimitIntervalSec=0
 Description=VI Remote encrypted telemetry
-After=network.target vi-remote-sms.service
+Requires=vi-remote-storage.service
+After=vi-remote-storage.service network.target vi-remote-sms.service
 Wants=vi-remote-sms.service
 [Service]
 ExecStartPre=/bin/sh /data/vi-remote/bin/native-check.sh
@@ -132,7 +155,8 @@ cat > "vi-remote-collector.service.new" <<'UNIT'
 [Unit]
 StartLimitIntervalSec=0
 Description=VI Remote OEM telemetry collector
-After=network.target
+Requires=vi-remote-storage.service
+After=vi-remote-storage.service network.target
 [Service]
 ExecStart=/data/vi-remote/bin/run-service collector
 Restart=always
@@ -146,11 +170,19 @@ NoNewPrivileges=yes
 [Install]
 WantedBy=multi-user.target
 UNIT
-for unit in sms agent collector; do
+cat > "vi-remote-storage.service.new" <<'UNIT'
+[Unit]
+Description=VI Remote storage
+After=local-fs.target
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /usr/local/lib/vi-remote/bootstrap.sh --mount-only
+RemainAfterExit=yes
+UNIT
+for unit in storage sms agent collector; do
  vi_replace "vi-remote-$unit.service.new" "$BASE/units/vi-remote-$unit.service" 644
  rm "vi-remote-$unit.service.new"
 done
-vi_replace bootstrap.sh /usr/local/lib/vi-remote/bootstrap.sh 700
 touch /usr/local/lib/vi-remote/enabled
 if [ -w /etc/systemd/system ]; then
  for unit in "$BASE"/units/*.service; do vi_replace "$unit" "/etc/systemd/system/$(basename "$unit")" 644; done
@@ -186,7 +218,7 @@ echo 'DONE: Pairing data preserved; remote access defaults to disabled'
   case "$f" in *.old|*.new) continue;; esac
   [ ! -f "$f" ] || sha256sum "$f"
  done
- sha256sum /usr/local/lib/vi-remote/bootstrap.sh
+ sha256sum "$HOME_BASE/bootstrap.sh" "$HOME_BASE/bin-storage"
  sha256sum "$BASE"/units/*.service
 } > "$BASE/installed.sha256.new"
 mv "$BASE/installed.sha256.new" "$BASE/installed.sha256"
@@ -197,5 +229,8 @@ vi_checkpoint I140 85
 VI_INSTALL_FINISH=1 /bin/sh "$BASE/bin/install-status.sh"
 /bin/sh ./install-guard.sh stop || { echo 'ERROR: I107'; exit 1; }
 /bin/sh "$BASE/bin/no-network-reboot.sh" apply || { echo 'ERROR: I134'; exit 1; }
+step_error=I117
+vi_retire_bin $programs $resources $legacy_files
+step_error=
 vi_checkpoint I199 100
 echo 'SUCCESS: Installation complete; enable Remote Access on the subscription, then open Voyah Iran'

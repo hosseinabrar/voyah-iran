@@ -18,3 +18,17 @@ Feature runbooks: TBox/remote/TBox-remote/SECURITY.txt and SMS.txt, TBox/remote/
 Old v1 command-test installer/launchers/build entry were retired2026-11-21.
 Historical sources/evidence may remain for protocol research; they are not the
 production installation path. Old installer backup: parent work/remote-legacy-installer-20261121.
+
+Storage from 1.0.40 (USB and headunit)
+--------------------------------------
+On 2.0.7 and 2.2.2, program files live in /mnt/hirain_extdata/vi-remote-<firmware>/bin.
+Use the factory mount point, never a fixed partition number. The boot helper
+binds just that directory to /data/vi-remote/bin. User state stays in the
+original /data/vi-remote tree, including its existing hirain_data bind if used.
+Do not erase storage, bin-storage, pairing files or the device key on upgrade.
+If extdata is unavailable, restore the mount before retrying installation.
+The first migration keeps the covered executable files until service and
+installation checks pass, then removes only recognized program files.
+Hardware acceptance on each ROM: record paired phones and settings, upgrade,
+verify the same phones connect without re-pairing, reboot and repeat. Check
+df -Pk on /data/vi-remote and /data/vi-remote/bin separately.

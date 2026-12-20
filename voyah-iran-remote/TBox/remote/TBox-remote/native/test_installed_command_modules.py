@@ -5,7 +5,9 @@ class InstalledRuntime(unittest.TestCase):
  def test_runtime_contract(self):
   payload=Path(__file__).resolve().parents[1]/'telemetry-payload'
   script=(payload/'install.sh').read_text()
-  files=re.search(r'for f in (.+?); do\n vi_replace',script).group(1).split()
+  files=re.search(r"^programs='([^']+)'",script,re.M).group(1).split()
+  self.assertIn('for f in $programs; do\n vi_replace',script)
+  self.assertLess(script.index('vi_check_space "$BASE"'),script.index('for f in $programs'))
   self.assertIn('r7',files)
   self.assertFalse(any(n.endswith('.py') or n=='control-plans.json' for n in files))
   self.assertIn('"$BASE/bin/r5" r00',script)

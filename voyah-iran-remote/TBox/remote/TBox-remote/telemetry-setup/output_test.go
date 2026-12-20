@@ -26,3 +26,20 @@ func TestInstallUnknownErrorBounded(t *testing.T) {
 		t.Fatal("unbounded or fabricated code")
 	}
 }
+
+func TestUpgradeFailureCodes(t *testing.T) {
+	for message, want := range map[string]string{
+		"cp: No space left on device":    "I112",
+		"mkdir: Read-only file system":   "I141",
+		"cp: Permission denied":          "I142",
+		"mv: Input/output error":         "I143",
+		"unknown":                        "I116",
+		"Permission denied\nERROR: I107": "I107",
+	} {
+		w := &installOutput{destination: io.Discard}
+		w.Write([]byte(message + "\nVI_STEP_ERROR I116\n"))
+		if got := w.failureCode(); got != want {
+			t.Fatalf("%s: %s, expected %s", message, got, want)
+		}
+	}
+}

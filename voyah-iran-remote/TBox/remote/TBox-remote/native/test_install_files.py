@@ -12,7 +12,32 @@ class ReplacementTests(unittest.TestCase):
         return subprocess.run(['sh', '-c', '. "$1"; vi_replace "$2" "$3" 700',
                                'test', str(SCRIPT), str(source), str(target)], capture_output=True)
 
-    def test_repeat_keeps_original_and_checks_new_content(self):
+    def test_upgrade_preflight_and_cleanup(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root/'installed/bin/r1'
+            target.parent.mkdir(parents=True)
+            target.write_bytes(b'old')
+            (root/'r1').write_bytes(b'x'*8192)
+            def check(free):
+                return subprocess.run(['sh','-eu','-c', """
+                    . "$1"
+                    df() { echo "disk 4096 0 $free 0% /data"; }
+                    vi_check_space installed r1
+                    vi_replace r1 installed/bin/r1 755
+                """, 'sh',str(SCRIPT)],cwd=tmp,env={**os.environ,'free':free},text=True,capture_output=True)
+            low=check('1031')
+            self.assertNotEqual(low.returncode,0)
+            self.assertIn('ERROR: I112',low.stdout)
+            self.assertIn('storage_required_kib=1032',low.stdout)
+            self.assertEqual(target.read_bytes(),b'old')
+            self.assertIn('ERROR: I113',check('invalid').stdout)
+            target.with_suffix('.old').write_bytes(b'original')
+            self.assertEqual(check('1032').returncode,0)
+            self.assertFalse(target.with_suffix('.old').exists())
+            self.assertEqual(target.read_bytes(),(root/'r1').read_bytes())
+
+    def test_repeat_checks_new_content_without_backup(self):
         with tempfile.TemporaryDirectory() as tmp:
             source, target = Path(tmp)/'source', Path(tmp)/'target'
             target.write_bytes(b'factory')
@@ -20,8 +45,8 @@ class ReplacementTests(unittest.TestCase):
                 source.write_bytes(content)
                 self.assertEqual(self.run_copy(source,target).returncode,0)
                 self.assertEqual(target.read_bytes(),content)
-                self.assertEqual(Path(str(target)+'.old').read_bytes(),b'factory')
-            self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()),['source','target','target.old'])
+                self.assertFalse(Path(str(target)+'.old').exists())
+            self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()),['source','target'])
 
     def test_symlink_and_missing_source_do_not_touch_destination(self):
         with tempfile.TemporaryDirectory() as tmp:
