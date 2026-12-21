@@ -105,3 +105,42 @@ class StateVolumeTests(unittest.TestCase):
             retire()
             self.assertEqual(pairing.read_bytes(),b'phones')
             self.assertTrue((runtime/'PYTHON-LICENSE.txt').exists())
+
+class LowSpaceRetryTests(unittest.TestCase):
+    def simulate(self,free,after,files):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            (root/'installed/bin').mkdir(parents=True)
+            for name in files:
+                (root/name).write_bytes(b'x'*4096)
+                if name.startswith('r'):
+                    (root/'installed/bin'/name).write_bytes(b'y'*4096)
+            return subprocess.run(['sh','-eu','-c','''
+                . "$1"; shift
+                VI_ALLOW_PAUSE=1
+                sync() { :; }
+                df() { echo "disk 93000 92000 $available 0% /data"; }
+                systemctl() {
+                    case "$1" in
+                      is-active) test "$3" = vi-remote-agent.service;;
+                      stop) echo "stop $2"; available=$after;;
+                      *) exit 99;;
+                    esac
+                }
+                vi_check_space installed "$@"
+            ''','test',str(SCRIPT),*files],cwd=d,text=True,capture_output=True,
+                env={**os.environ,'available':str(free),'after':str(after)})
+
+    def test_running_old_binary_releases_space(self):
+        for free,after,success in [(0,40,True),(0,0,False),(40,40,True),('invalid',40,False)]:
+            p=self.simulate(free,after,['manifest.json','manifest.sig'])
+            self.assertEqual(p.returncode==0,success,p.stdout+p.stderr)
+            self.assertEqual('stop vi-remote-agent.service' in p.stdout,free==0)
+            self.assertEqual('ERROR: I112' in p.stdout,after==0)
+            self.assertNotIn('stop vi-remote-collector',p.stdout)
+
+    def test_peak_after_pause(self):
+        result=self.simulate(1028,1028,['r1','r2'])
+        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+        self.assertIn('storage_required_kib=1032',result.stdout)
+        self.assertIn('storage_required_kib=1028',result.stdout)

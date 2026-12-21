@@ -45,7 +45,30 @@ vi_file_kib() {
  echo $(((bytes + 4095) / 4096 * 4))
 }
 
-vi_check_space() (
+# Only pause our own active services when the first estimate does not fit.
+# A deleted executable still occupies blocks until its last process exits.
+vi_check_space() {
+ vi_estimate_space "$@" || {
+  rc=$?
+  [ "$rc" = 112 ] || return "$rc"
+  if [ "${VI_ALLOW_PAUSE:-}" = 1 ]; then
+   for service in vi-remote-agent.service vi-remote-collector.service; do
+    if systemctl is-active --quiet "$service"; then
+     vi_paused="${vi_paused:-} $service"
+     systemctl stop "$service" || return 1
+    fi
+   done
+   sync
+   vi_retry=yes vi_estimate_space "$@" && return 0
+   rc=$?
+   [ "$rc" = 112 ] || return "$rc"
+  fi
+  echo 'ERROR: I112'
+  return 1
+ }
+}
+
+vi_estimate_space() (
  set -eu
  volume=$1
  first=$2
@@ -68,9 +91,16 @@ vi_check_space() (
   used=$((used + size))
   if [ "$used" -gt "$peak" ]; then peak=$used; fi
   case "$name" in
-   r1|r2|r7) ;; # Old executable may still be mapped until service restart.
-   *) used=$((used - old));;
+   r1|r2|r7)
+    # On a low-space retry count only executables actually still mapped.
+    if [ "${vi_retry:-}" != yes ]; then continue; fi
+    pinned=no
+    for exe in /proc/[0-9]*/exe; do
+     if [ "$exe" -ef "$target" ]; then pinned=yes; break; fi
+    done
+    if [ "$pinned" = yes ]; then continue; fi;;
   esac
+  used=$((used - old))
  done
  # State needs four small service files, a units directory and two
  # receipts (one 4 KiB block each), plus the atomic manifest writes.
@@ -79,7 +109,7 @@ vi_check_space() (
   *) required=$((peak + 1024));;
  esac
  printf 'VI_DIAG storage_available_kib=%s storage_required_kib=%s\n' "$available" "$required"
- [ "$available" -ge "$required" ] || { echo 'ERROR: I112'; exit 1; }
+ [ "$available" -ge "$required" ] || exit 112
 )
 
 vi_validate_bin() (
@@ -135,6 +165,7 @@ vi_retire_bin() (
  original=$(stat -c '%d:%i' "$old")
  [ "$active" != "$original" ] || exit 1
  for name in "$@"; do
+  vi_clean_artifacts "$old/$name"
   if [ -f "$old/$name" ] && [ ! -L "$old/$name" ]; then rm "$old/$name"; fi
  done
 )

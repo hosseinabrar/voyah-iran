@@ -12,7 +12,7 @@ import shutil
 
 BOX = Path(__file__).resolve().parent
 REMOTE = BOX.parents[2]
-PAYLOAD = """SECURITY-NOTICE.txt bootstrap.sh install.sh install-files.sh install-status.sh install-guard.sh
+PAYLOAD = """SECURITY-NOTICE.txt bootstrap.sh install.sh install-files.sh log-retention.sh install-status.sh install-guard.sh
 native-check.sh native-libs-source.json native-libs.tar.gz oem-env.sh python-runtime
 run-service factory-network.sh factory-domains.txt no-network-reboot.sh no-network-reboot.xml no-network-sysmonitor.xml uninstall.sh ivi-2.0.7.bin ivi-2.2.2.bin ivi-prebuilt.json sms-2.0.7.bin sms-2.2.2.bin sms-prebuilt.json
 radio-prebuilt.tar.gz vi-setup vi-remote-agent vi-remote-collector

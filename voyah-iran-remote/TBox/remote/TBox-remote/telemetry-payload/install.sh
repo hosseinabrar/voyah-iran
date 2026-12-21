@@ -5,9 +5,13 @@ cd "${VI_INSTALL_STAGE:-/tmp/vi-remote-install}"
 sha256sum -c SHA256SUMS >/dev/null
 . ./install-files.sh
 mkdir /run/vi-remote-install.lock 2>/dev/null || { echo 'ERROR: I105'; exit 1; }
+vi_paused=
 cleanup_install() {
  result=$?
  trap - EXIT
+ if [ "$result" -ne 0 ] && [ -n "${vi_paused:-}" ]; then
+  systemctl start --no-block $vi_paused || :
+ fi
  if [ "$result" -ne 0 ] && [ -n "${step_error:-}" ]; then printf 'VI_STEP_ERROR %s\n' "$step_error"; fi
  /bin/sh ./install-guard.sh stop || { echo 'ERROR: I107'; result=1; }
  rmdir /run/vi-remote-install.lock
@@ -31,6 +35,7 @@ case "$version" in
   *) echo 'ERROR: I103'; exit 1 ;;
 esac
 /bin/sh ./install-guard.sh start || { echo 'ERROR: I106'; exit 1; }
+/bin/sh ./log-retention.sh install "$version" || { echo 'ERROR: I135'; exit 1; }
 vi_checkpoint I111 6
 # SMS uses a verified reversible OEM process overlay; no modem/MCU flash or subscription changes.
 cd "${VI_INSTALL_STAGE:-/tmp/vi-remote-install}"
@@ -73,8 +78,11 @@ for name in $programs $resources $legacy_files; do
  vi_clean_artifacts "$BASE/bin/$name"
 done
 vi_clean_artifacts "$BASE/package-manifest.json" "$BASE/package-manifest.sig"
+VI_ALLOW_PAUSE=1
+vi_checkpoint I111 10
 step_error=
 vi_check_space "$CODE" $programs $resources
+vi_checkpoint I111 15
 step_error=I116
 for f in $programs; do
  vi_replace "$f" "$CODE/bin/$f" 755
@@ -82,6 +90,7 @@ done
 for f in $resources; do
  vi_replace "$f" "$CODE/bin/$f" 600
 done
+vi_checkpoint I111 24
 step_error=I117
 vi_validate_bin "$CODE/bin" $programs $resources
 vi_validate_bin "$BASE/bin" $programs $resources $legacy_files
@@ -90,11 +99,18 @@ vi_activate_code
 # The new native code is running from extdata. Release legacy space before
 # measuring the data volume, including on retries after a partial migration.
 "$BASE/bin/r5" r00 || { echo 'ERROR: I122'; exit 1; }
+vi_checkpoint I111 28
 vi_retire_bin $programs $resources $legacy_files
 vi_retire_python
+vi_clean_artifacts "$BASE/installed.sha256" "$BASE/install-release"
+for unit in storage sms agent collector; do
+ vi_clean_artifacts "$BASE/units/vi-remote-$unit.service"
+done
 sync
+vi_checkpoint I111 32
 step_error=
 vi_check_space "$BASE" manifest.json manifest.sig
+vi_checkpoint I111 36
 step_error=I118
 mkdir -p "$BASE/units"
 vi_replace manifest.json "$BASE/package-manifest.json" 600
@@ -190,6 +206,7 @@ for unit in storage sms agent collector; do
  vi_replace "vi-remote-$unit.service.new" "$BASE/units/vi-remote-$unit.service" 644
  rm "vi-remote-$unit.service.new"
 done
+vi_replace log-retention.sh "$HOME_BASE/log-retention.sh" 700
 touch /usr/local/lib/vi-remote/enabled
 if [ -w /etc/systemd/system ]; then
  for unit in "$BASE"/units/*.service; do vi_replace "$unit" "/etc/systemd/system/$(basename "$unit")" 644; done
@@ -214,6 +231,7 @@ fi
 vi_checkpoint I130 75
 systemctl restart vi-remote-sms.service || { echo 'ERROR: I131'; exit 1; }
 systemctl restart vi-remote-agent.service vi-remote-collector.service
+vi_paused=
 sleep 3
 systemctl is-active --quiet vi-remote-agent.service || { echo 'ERROR: Remote service did not start'; exit 1; }
 systemctl is-active --quiet vi-remote-collector.service || { echo 'ERROR: Telemetry collector did not start'; exit 1; }
@@ -225,7 +243,7 @@ echo 'DONE: Pairing data preserved; remote access defaults to disabled'
   case "$f" in *.old|*.new) continue;; esac
   [ ! -f "$f" ] || sha256sum "$f"
  done
- sha256sum "$HOME_BASE/bootstrap.sh" "$HOME_BASE/bin-storage"
+ sha256sum "$HOME_BASE/log-retention.sh" "$HOME_BASE/bootstrap.sh" "$HOME_BASE/bin-storage"
  sha256sum "$BASE"/units/*.service
 } > "$BASE/installed.sha256.new"
 mv "$BASE/installed.sha256.new" "$BASE/installed.sha256"

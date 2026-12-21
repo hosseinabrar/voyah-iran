@@ -34,3 +34,20 @@ installation finishes. Retry the same signed package if interrupted.
 Hardware acceptance on each ROM: record paired phones and settings, upgrade,
 verify the same phones connect without re-pairing, reboot and repeat. Check
 df -Pk on /data/vi-remote and /data/vi-remote/bin separately.
+
+1.0.42 storage diagnostics (headunit progress)
+43% initial mount and artifact cleanup; 45% extdata preflight; 48% code copy;
+54% mount/probe and boot metadata; 56% legacy cleanup; 58% state preflight;
+61% state writes. I112 can also mean a write returned ENOSPC. On a low
+estimate only, stop active VI agent/collector services and measure again.
+Save tbox-install-device-error.txt before retrying an unsuccessful install.
+
+1.0.43 factory syslog retention (USB and headunit)
+After signed package, device and mount checks, retire only numbered messages
+archives on extdata (C: root, X: logs/). Keep the current log and crash dumps.
+Before space preflight, apply a volatile systemd override for busybox-syslog
+and verify the running arguments. I135 means retention setup failed.
+Boot reapplies the override without deleting archives. Uninstall removes it.
+The factory file stays unchanged. Rotation is 10 MiB plus two archives.
+An existing oversized current file may temporarily exceed the target until
+it rotates out. This budget does not include crash dumps or other OEM logs.

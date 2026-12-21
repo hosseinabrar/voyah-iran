@@ -14,7 +14,7 @@ class LegacyUpgradeTest(unittest.TestCase):
    self.assertIn('ERROR: I103',failed.stdout)
  def test_only_known_legacy_files_and_backups_retired(self):
   source=(pathlib.Path(__file__).resolve().parents[1]/'telemetry-payload/install.sh').read_text()
-  block=source[source.index("legacy_files="):source.index('step_error=\nvi_check_space')]
+  block=source[source.index("legacy_files="):source.index('VI_ALLOW_PAUSE=1')]
   with tempfile.TemporaryDirectory() as d:
    root=pathlib.Path(d); b=root/'bin';b.mkdir()
    for name,value in [('vns-control.py','legacy'),('vns-control.py.old','original'),('r1','native'),('r1.old','previous'),('r2.new','partial'),('vi-remote-agent.old','obsolete'),('unknown.old','keep'),('unknown.py','must-fail-inventory')]: (b/name).write_text(value)

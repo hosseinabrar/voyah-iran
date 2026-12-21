@@ -2,6 +2,9 @@
 set -eu
 # Deliberately retain pairings, inbox and blocked senders for reinstall.
 rm -f /data/vi-remote/sms-enabled /usr/local/lib/vi-remote/enabled
+if [ -f /usr/local/lib/vi-remote/log-retention.sh ]; then
+ /bin/sh /usr/local/lib/vi-remote/log-retention.sh restore
+fi
 stop_status=0
 systemctl disable --now vi-remote-agent.service vi-remote-collector.service vi-remote-sms.service || stop_status=$?
 /data/vi-remote/bin/r5 r03 --restore

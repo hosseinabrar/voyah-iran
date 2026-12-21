@@ -42,6 +42,10 @@ if [ "$mode" = --activate ] || [ -f "$HOME_BASE/bin-storage" ]; then
  mountpoint -q /mnt/hirain_extdata
  [ -d "$BASE" ] && [ ! -L "${code%/bin}" ] || exit 1
  bind_private "$code" "$BASE/bin"
+ if [ "$mode" != --activate ] && [ -f "$HOME_BASE/enabled" ] && [ -f "$HOME_BASE/log-retention.sh" ]; then
+  profile=${code%/bin}
+  /bin/sh "$HOME_BASE/log-retention.sh" boot "${profile##*vi-remote-}" || echo 'ERROR: I135 syslog retention not applied' >&2
+ fi
 elif [ ! -x "$BASE/bin/r7" ]; then
  exit 1
 fi
