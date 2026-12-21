@@ -27,8 +27,10 @@ binds just that directory to /data/vi-remote/bin. User state stays in the
 original /data/vi-remote tree, including its existing hirain_data bind if used.
 Do not erase storage, bin-storage, pairing files or the device key on upgrade.
 If extdata is unavailable, restore the mount before retrying installation.
-The first migration keeps the covered executable files until service and
-installation checks pass, then removes only recognized program files.
+From 1.0.41 the installer probes the new extdata executables before retiring
+known old binaries and the matching Python 2.7 runtime. It then measures free
+space for manifests, units and receipts. Service may be interrupted until
+installation finishes. Retry the same signed package if interrupted.
 Hardware acceptance on each ROM: record paired phones and settings, upgrade,
 verify the same phones connect without re-pairing, reboot and repeat. Check
 df -Pk on /data/vi-remote and /data/vi-remote/bin separately.

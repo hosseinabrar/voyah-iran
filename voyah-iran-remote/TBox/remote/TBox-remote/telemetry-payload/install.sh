@@ -59,7 +59,7 @@ fi
 /bin/sh ./bootstrap.sh --state
 step_error=I115
 [ ! -L "$BASE" ] && [ ! -L "$BASE/bin" ] && [ ! -L "$BASE/units" ] || exit 1
-mkdir -p "$BASE/bin" "$BASE/units"
+mkdir -p "$BASE/bin"
 chmod 700 "$BASE"
 # Native payload is verified by the signed installation manifest.
 programs='r1 r2 r4 r3 r7 native-check.sh uninstall.sh oem-env.sh r5 run-service install-status.sh factory-network.sh factory-domains.txt no-network-reboot.sh no-network-reboot.xml no-network-sysmonitor.xml'
@@ -74,7 +74,6 @@ for name in $programs $resources $legacy_files; do
 done
 vi_clean_artifacts "$BASE/package-manifest.json" "$BASE/package-manifest.sig"
 step_error=
-vi_check_space "$BASE" manifest.json manifest.sig
 vi_check_space "$CODE" $programs $resources
 step_error=I116
 for f in $programs; do
@@ -88,12 +87,20 @@ vi_validate_bin "$CODE/bin" $programs $resources
 vi_validate_bin "$BASE/bin" $programs $resources $legacy_files
 # Probe the actual executable mount before committing the boot path.
 vi_activate_code
+# The new native code is running from extdata. Release legacy space before
+# measuring the data volume, including on retries after a partial migration.
+"$BASE/bin/r5" r00 || { echo 'ERROR: I122'; exit 1; }
+vi_retire_bin $programs $resources $legacy_files
+vi_retire_python
+sync
+step_error=
+vi_check_space "$BASE" manifest.json manifest.sig
 step_error=I118
+mkdir -p "$BASE/units"
 vi_replace manifest.json "$BASE/package-manifest.json" 600
 vi_replace manifest.sig "$BASE/package-manifest.sig" 600
 step_error=
 vi_checkpoint I120 40
-"$BASE/bin/r5" r00 || { echo 'ERROR: I122'; exit 1; }
 # Side-by-side fallback only when the installed native dependency is absent.
 if [ ! -r /mnt/hirain_app/usr/lib/libvns.so ] || [ ! -r /mnt/hirain_app/usr/lib/libhcore.so ]; then
  mkdir -p "$BASE/native"
@@ -229,8 +236,5 @@ vi_checkpoint I140 85
 VI_INSTALL_FINISH=1 /bin/sh "$BASE/bin/install-status.sh"
 /bin/sh ./install-guard.sh stop || { echo 'ERROR: I107'; exit 1; }
 /bin/sh "$BASE/bin/no-network-reboot.sh" apply || { echo 'ERROR: I134'; exit 1; }
-step_error=I117
-vi_retire_bin $programs $resources $legacy_files
-step_error=
 vi_checkpoint I199 100
 echo 'SUCCESS: Installation complete; enable Remote Access on the subscription, then open Voyah Iran'

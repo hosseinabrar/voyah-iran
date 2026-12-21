@@ -85,3 +85,28 @@ vi_activate_code
             for failure in (False,True):
                 with self.subTest(version=version, failure=failure):
                     self.exercise(version,failure)
+
+    def test_retire_covered_bin_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for name in ('base/bin','covered/bin'):
+                (root/name).mkdir(parents=True)
+            sentinels={'base/bin/r7':'active','covered/bin/custom':'keep',
+                       'covered/paired':'phones','covered/settings':'prefs'}
+            for name,content in sentinels.items():
+                (root/name).write_text(content)
+            (root/'covered/bin/r7').write_text('legacy')
+            helpers=(PAYLOAD/'install-files.sh').read_text().replace('/run/vi-remote-legacy.',tmp+'/vi-remote-legacy.')
+            cmd=helpers+'''
+BASE=base
+mountpoint() { test "$2" = base/bin; }
+mount() { mv covered/bin "$3/bin"; }
+umount() { mv "$1/bin" covered/bin; }
+stat() { echo "$3"; }
+vi_retire_bin r7 r1
+vi_retire_bin r7 r1
+'''
+            subprocess.run(['sh','-eu','-c',cmd],cwd=root,check=True)
+            self.assertFalse((root/'covered/bin/r7').exists())
+            for name,content in sentinels.items():
+                self.assertEqual((root/name).read_text(),content)

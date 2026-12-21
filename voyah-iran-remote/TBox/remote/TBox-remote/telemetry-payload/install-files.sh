@@ -48,6 +48,7 @@ vi_file_kib() {
 vi_check_space() (
  set -eu
  volume=$1
+ first=$2
  shift
  available=$(df -Pk "$volume" | awk 'END {print $4}')
  case "$available" in ''|*[!0-9]*) echo 'ERROR: I113'; exit 1;; esac
@@ -71,7 +72,12 @@ vi_check_space() (
    *) used=$((used - old));;
   esac
  done
- required=$((peak + 1024))
+ # State needs four small service files, a units directory and two
+ # receipts (one 4 KiB block each), plus the atomic manifest writes.
+ case "$first" in
+  manifest.json) required=$((peak + 7 * 4));;
+  *) required=$((peak + 1024));;
+ esac
  printf 'VI_DIAG storage_available_kib=%s storage_required_kib=%s\n' "$available" "$required"
  [ "$available" -ge "$required" ] || { echo 'ERROR: I112'; exit 1; }
 )
@@ -131,4 +137,25 @@ vi_retire_bin() (
  for name in "$@"; do
   if [ -f "$old/$name" ] && [ ! -L "$old/$name" ]; then rm "$old/$name"; fi
  done
+)
+
+# Retire only the bundled 2.7 runtime. Match the sorted SHA256 inventory
+# of regular files under usr/ from python-runtime.tar.gz; never follow links or remove
+# the whole tree recursively. Extra files or changed contents leave it intact.
+vi_retire_python() (
+ set -eu
+ [ -d "$BASE/python" ] && [ ! -L "$BASE/python" ] || exit 0
+ cd "$BASE/python" || exit 1
+ [ -d usr ] && [ ! -L usr ] || exit 0
+ export LC_ALL=C
+ inventory=$(mktemp)
+ trap 'rm "$inventory"' EXIT
+ find usr -type f -print0 | xargs -0 sha256sum | sort > "$inventory"
+ digest=$(sha256sum "$inventory")
+ [ "${digest%% *}" = fcdb80c9535d95762f628b37808f8003771a123317e6be1f886fcd59d9c9135d ] || exit 0
+ cut -c 67- "$inventory" | xargs rm
+ if [ -L usr/lib64/libffi.so.6 ] && [ "$(readlink usr/lib64/libffi.so.6)" = libffi.so.6.0.4 ]; then
+  rm usr/lib64/libffi.so.6
+ fi
+ find usr -depth -type d -exec rmdir '{}' \; 2>/dev/null || :
 )

@@ -59,3 +59,49 @@ class ReplacementTests(unittest.TestCase):
             self.assertEqual(target.read_bytes(),b'original')
 
 if __name__ == '__main__': unittest.main()
+
+class StateVolumeTests(unittest.TestCase):
+    def test_old_volume_after_cutover(self):
+        install = (SCRIPT.parent/'install.sh').read_text()
+        steps = ['vi_check_space "$CODE"', 'vi_activate_code', 'vi_retire_bin ',
+                 'vi_retire_python', 'vi_check_space "$BASE"', 'vi_replace manifest.json']
+        positions = [install.index(step) for step in steps]
+        self.assertEqual(positions,sorted(positions))
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for name in ('manifest.json','manifest.sig'):
+                (root/name).write_bytes(b'new')
+            for free,ok in ((0,False),(35,False),(36,True),(512,True)):
+                result=subprocess.run(['sh','-eu','-c','''
+                  . "$1"
+                  df() { echo "disk 93000 92000 $free 0% /data"; }
+                  vi_check_space . manifest.json manifest.sig
+                ''','test',str(SCRIPT)],cwd=tmp,env={**os.environ,'free':str(free)},capture_output=True)
+                self.assertEqual(result.returncode==0,ok)
+                self.assertIn(b'storage_required_kib=36',result.stdout)
+
+    def test_retire_only_original_runtime(self):
+        archive=SCRIPT.parent/'python-runtime.tar.gz'
+        if not archive.exists():
+            self.skipTest("Local archived Python runtime unavailable")
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            runtime=root/'python'
+            runtime.mkdir()
+            subprocess.run(['tar','-xzf',str(archive),'-C',str(runtime)],check=True)
+            pairing=root/'paired'
+            pairing.write_bytes(b'phones')
+            def retire():
+                subprocess.run(['sh','-eu','-c','. "$1"; BASE="$2"; vi_retire_python',
+                                'test',str(SCRIPT),str(root)],check=True)
+            fn=runtime/'usr/bin/python2.7'
+            extra=runtime/'usr/custom'
+            extra.write_text('keep')
+            retire()
+            self.assertTrue(fn.exists())
+            extra.unlink()
+            retire()
+            self.assertFalse(fn.exists())
+            retire()
+            self.assertEqual(pairing.read_bytes(),b'phones')
+            self.assertTrue((runtime/'PYTHON-LICENSE.txt').exists())

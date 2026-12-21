@@ -7,7 +7,7 @@ class InstalledRuntime(unittest.TestCase):
   script=(payload/'install.sh').read_text()
   files=re.search(r"^programs='([^']+)'",script,re.M).group(1).split()
   self.assertIn('for f in $programs; do\n vi_replace',script)
-  self.assertLess(script.index('vi_check_space "$BASE"'),script.index('for f in $programs'))
+  self.assertLess(script.index('vi_check_space "$CODE"'),script.index('for f in $programs'))
   self.assertIn('r7',files)
   self.assertFalse(any(n.endswith('.py') or n=='control-plans.json' for n in files))
   self.assertIn('"$BASE/bin/r5" r00',script)
