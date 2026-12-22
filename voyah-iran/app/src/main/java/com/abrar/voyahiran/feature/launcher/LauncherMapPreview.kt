@@ -257,11 +257,13 @@ class LauncherMapPreview(private val context: Context, private val scope: Corout
         val remaining=1500L-(android.os.SystemClock.elapsedRealtime()-coveredAt)
         if(remaining>0) delay(remaining)
 
+        val probe = if (id == 0 && packageName == com.abrar.voyahiran.feature.navigation.NavigationPreferences.NESHAN)
+            "launcher-map-geometry" else "launcher-map-status"
         val started=android.os.SystemClock.elapsedRealtime()
         return withTimeoutOrNull(8000L) {
             while(!closed && (id==0 || active && embedded.displayId==id)) {
                 val status=withContext(Dispatchers.IO) {
-                    ProcessCommandRunner().run(listOf("su","0","launcher-map-status",packageName,id.toString()),4)
+                    ProcessCommandRunner().run(listOf("su","0",probe,packageName,id.toString()),4)
                 }
                 // Reveal on destination geometry. Rendering, drag and recenter must
                 // not keep the transfer cover up after the task has reached its size.

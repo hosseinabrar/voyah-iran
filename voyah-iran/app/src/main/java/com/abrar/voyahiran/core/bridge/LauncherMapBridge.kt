@@ -50,7 +50,10 @@ internal object LauncherMapBridge {
         }
         val candidates=stacks.filterNotNull().filter(::containsMap)
         // Prefer passenger ownership, including a background task, over starting another copy.
-        val stack = candidates.firstOrNull { it.javaClass.getField("displayId").getInt(it)==1 } ?: candidates.firstOrNull()
+        val stack = candidates.firstOrNull { it.javaClass.getField("displayId").getInt(it)==1 } ?: candidates.firstOrNull {
+            (it.javaClass.getField("topActivity").get(it) as? ComponentName)?.packageName == pkg &&
+                it.javaClass.getField("visible").getBoolean(it)
+        } ?: candidates.firstOrNull()
         if (args[0] == "launcher-map-clean") {
             check(BridgeSubscriptionSession.vipActive) { "VIP subscription inactive" }
             check(pkg != "com.abrar.voyahiran" && destination > 1)
@@ -81,11 +84,14 @@ internal object LauncherMapBridge {
             return releaseConfirmed()
         if(args[0]=="launcher-map-route") {
             check(BridgeSubscriptionSession.vipActive) { "VIP subscription inactive" }
-            check(candidates.any {
+            val routeStack = checkNotNull(candidates.firstOrNull {
                 it.javaClass.getField("displayId").getInt(it)==destination &&
                     (it.javaClass.getField("topActivity").get(it) as? ComponentName)?.packageName==pkg &&
                     it.javaClass.getField("visible").getBoolean(it)
             }) { "Map no longer visible on requested display" }
+            val routeTasks = routeStack.javaClass.getField("taskIds").get(routeStack) as IntArray
+            com.abrar.voyahiran.core.logging.AppLog.info("LauncherMap",
+                "route display=$destination tasks=${routeTasks.contentToString()} top=${routeStack.javaClass.getField("topActivity").get(routeStack)}")
             // The host app cannot launch a foreign activity on this virtual display.
             // Use the same privileged transport as embedding, without moving its stack.
             return ProcessCommandRunner(useBridge=false).run(listOf(
@@ -93,7 +99,7 @@ internal object LauncherMapBridge {
                 "-a", "android.intent.action.VIEW", "-d", "geo:${args[3].toDouble()},${args[4].toDouble()}",
                 "-p", pkg, "-f", "0x10000000"), 8)
         }
-        if(args[0] in listOf("launcher-map-status", "launcher-map-frame")) {
+        if(args[0] in listOf("launcher-map-status", "launcher-map-geometry", "launcher-map-frame")) {
             // Status queries prefer an actually visible map over a background copy.
             val visibleStack=candidates.firstOrNull {
                 (it.javaClass.getField("topActivity").get(it) as? ComponentName)?.packageName==pkg &&
@@ -107,8 +113,20 @@ internal object LauncherMapBridge {
                 val global = Class.forName("android.hardware.display.DisplayManagerGlobal")
                 val info = global.getMethod("getDisplayInfo", Int::class.javaPrimitiveType)
                     .invoke(global.getMethod("getInstance").invoke(null), current)
-                bounds.isEmpty || (bounds.width() >= info.javaClass.getField("logicalWidth").getInt(info) * .9 &&
-                    bounds.height() >= info.javaClass.getField("logicalHeight").getInt(info) * .9)
+                val width = info.javaClass.getField("logicalWidth").getInt(info)
+                val height = info.javaClass.getField("logicalHeight").getInt(info)
+                val stackFits = bounds.isEmpty || (bounds.width() >= width * .9 && bounds.height() >= height * .9)
+                if (args[0] != "launcher-map-geometry") stackFits
+                else if (!stackFits || current != destination || !top || !visible) false
+                else {
+                    val windows = ProcessCommandRunner(useBridge=false).run(
+                        listOf("/system/bin/dumpsys", "window", pkg), 2)
+                    val fits = windows.exitCode == 0 && !windows.timedOut &&
+                        MapWindowGeometry.fits(windows.output, pkg, current, width, height)
+                    com.abrar.voyahiran.core.logging.AppLog.changed("LauncherMapGeometry/$current",
+                        "stack=$bounds target=${width}x$height windowFits=$fits exit=${windows.exitCode}")
+                    fits
+                }
             }.getOrDefault(false) else false
             val frame = if(args[0]=="launcher-map-frame" && current==destination && top && visible && fitted) {
                 val result=ProcessCommandRunner(useBridge=false).run(
@@ -156,7 +174,7 @@ internal object LauncherMapBridge {
                 } else apiClass.getMethod("resizeTask",Int::class.javaPrimitiveType,android.graphics.Rect::class.java,Int::class.javaPrimitiveType)
                     .invoke(api,taskIds.single(),null,0)
                 apiClass.getMethod("setFocusedStack",Int::class.javaPrimitiveType).invoke(api,stackId)
-                com.abrar.voyahiran.core.logging.AppLog.info("LauncherMap","fit stack=$stackId resizeResult=$resized bounds=${live()?.let { it.javaClass.getField("bounds").get(it) }}")
+                com.abrar.voyahiran.core.logging.AppLog.info("LauncherMap","fit stack=$stackId task=${taskIds.single()} resizeResult=$resized bounds=${live()?.let { it.javaClass.getField("bounds").get(it) }}")
             }
             fun move(to:Int) {
                 val before=checkNotNull(live()) { "Map stack disappeared" }

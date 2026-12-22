@@ -303,6 +303,12 @@ public sealed class InstallEngine(IAdbClient adb, PayloadBundle bundle, SessionL
                     throw new IOException("نصب فایل سیستم تأیید نشد؛ خودرو ریبوت نشد.");
             }
             await VerifyHash("/system/framework/services.jar", patch.PatchedHash);
+            // Also apply on upgrades where the keyboard/display patch is already present.
+            const string resizeSetting = "force_resizable_activities";
+            await Root(15, "/system/bin/settings", "put", "global", resizeSetting, "1");
+            if (await Root(15, "/system/bin/settings", "get", "global", resizeSetting) != "1")
+                throw new IOException("فعال‌سازی تغییر اندازهٔ برنامه‌ها تأیید نشد.");
+            log.Write("Global activity resizing enabled and verified before reboot.");
             Done();
             // Remove staging while root is available, before deliberately disconnecting ADB.
             await Cleanup(stage, prefix); stageCreated = false;

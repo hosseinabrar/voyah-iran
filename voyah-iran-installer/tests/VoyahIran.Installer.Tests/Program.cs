@@ -313,6 +313,9 @@ using (var log = new SessionLog(Path.Combine(root, "success-logs")))
     Check(fake.Calls.Single(c => c[0] == "install").Contains("--no-streaming"), "Android 11 retains push installation");
     var installIndex = fake.Calls.FindIndex(c => c[0] == "install");
     var stopIndex = fake.Calls.FindIndex(c => c.SequenceEqual(new[] { "shell", "/system/bin/am", "force-stop", "--user", "0", "com.abrar.voyahiran" }));
+    var resizeWrite = fake.Calls.FindIndex(c => c.SequenceEqual(new[] { "shell", "/system/bin/settings", "put", "global", "force_resizable_activities", "1" }));
+    var resizeRead = fake.Calls.FindIndex(c => c.SequenceEqual(new[] { "shell", "/system/bin/settings", "get", "global", "force_resizable_activities" }));
+    Check(resizeWrite > installIndex && resizeRead > resizeWrite && resizeRead < fake.Calls.FindIndex(c => c[0] == "reboot"), "Enable and verify activity resizing before reboot");
     var leaseIndex = fake.Calls.FindIndex(c => c.SequenceEqual(new[] { "shell", "/system/bin/settings", "put", "global", "voyah_iran_launcher_lease", "0" }));
     var lastLeaseIndex = fake.Calls.FindLastIndex(c => c.SequenceEqual(new[] { "shell", "/system/bin/settings", "put", "global", "voyah_iran_launcher_lease", "0" }));
     Check(leaseIndex >= 0 && stopIndex > leaseIndex && lastLeaseIndex > stopIndex && installIndex > lastLeaseIndex, "Expire Home hook before stop and after pending heartbeat, before APK replacement");
@@ -558,7 +561,8 @@ sealed class FakeAdb(string failure, PayloadBundle bundle) : IAdbClient
                 (failure == "preview-stuck" || !Calls.Any(c=>c.Contains("force-stop") && c.Contains("org.rajman.neshan")) ? "Stack id=3 bounds=[0,0][800,600] displayId=7 userId=0\n taskId=4: org.rajman.neshan/.Main" : "Stack id=1 bounds=[0,0][1920,720] displayId=0 userId=0")));
         }
         string text = ""; var exit = 0;
-        if (args[0] == "devices") text = "CAR device";
+        if (args.Contains("force_resizable_activities") && args.Contains("get")) text = "1";
+        else if (args[0] == "devices") text = "CAR device";
         else if (args[0] == "remount") {
             remounts++;
             text = (failure == "remount-reboot" || ((failure == "remount-recover" || failure == "remount-recover-nonzero") && remounts == 1)) ? "remount succeeded; reboot required" : failure == "remount-empty" ? "" : "remount succeeded";
