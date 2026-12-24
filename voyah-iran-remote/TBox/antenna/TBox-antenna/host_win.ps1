@@ -18,12 +18,23 @@ try {
  foreach($line in (Invoke-Adb @('devices'))) {
   if("$line" -match '^(\S+)\s+device$') {
    $candidate=$Matches[1]
-   & $adb -s $candidate shell 'test -f /mnt/hirain_app/etc/software_versions.xml' 2>&1 | Out-File -Append $log
+   & $adb -s $candidate shell 'test -f /mnt/hirain_app/usr/etc/software_versions.xml || test -f /mnt/hirain_app/etc/software_versions.xml' 2>&1 | Out-File -Append $log
    if($LASTEXITCODE -eq 0){$targets+= $candidate}
   }
  }
  if($targets.Count -ne 1){throw 'Connect exactly one authorized T-box'}
  $serial=$targets[0]
+ Invoke-Adb @('-s',$serial,'push','detect.sh','/tmp/TBox-antenna-detect.sh') | Out-Null
+ $profileId=((Invoke-Adb @('-s',$serial,'shell','/bin/sh','/tmp/TBox-antenna-detect.sh')) -join "`n").Trim()
+ if($profileId -eq 'C222'){
+  Write-Host 'Detected H97C 2.2.2. Keep power and USB connected.'
+  Invoke-Adb @('-s',$serial,'push','radio-c/.','/tmp/TBox-antenna-c/') | Out-Null
+  $result=Invoke-Adb @('-s',$serial,'shell','/bin/sh','/tmp/TBox-antenna-c/apply.sh',$Action)
+  $result | Write-Host
+  if(-not ($result -match '^SUCCESS:')){throw 'Radio verification incomplete'}
+  exit 0
+ }
+ if($profileId -ne 'X207'){throw "Unsupported firmware: $profileId"}
  if($Action -eq 'uninstall') {
   Invoke-Adb @('-s',$serial,'shell','/bin/sh','/usr/local/lib/TBox-antenna/uninstall.sh') | Write-Host
   exit 0

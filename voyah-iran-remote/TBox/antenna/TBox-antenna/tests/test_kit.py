@@ -44,6 +44,7 @@ case "$1" in
 esac
 case "$*" in
  *software_versions.xml*) exit 0;;
+ *"shell /bin/sh /tmp/TBox-antenna-detect.sh"*) echo X207;;
  *install.sh*) [ "$MODE" != rejected ] || { echo 'ERROR: Wrong version'; exit 1; }; echo 'DONE: Installed';;
  *status.sh*) [ "$MODE" != failure ] && echo SUCCESS || echo FAILED;;
  *'cat /tmp/'*) echo 'DONE: Mock network';;

@@ -1,4 +1,4 @@
-TBox-antenna — prebuilt 2.0.7 patch kit
+TBox-antenna — standalone H97X 2.0.7 and H97C 2.2.2 radio kit
 
 USE
 1. Extract the whole folder. Connect the physical-SIM T-box directly by USB.
@@ -9,7 +9,15 @@ USE
    Initial network registration can take several minutes. If USB disconnects,
    reconnect and run again to inspect the device-side installation.
 
-The kit detects the T-box, not the Android headunit. Version 2.0.7 is required.
+Direct root ADB is required. The original version overrides the displayed version.
+H97C 2.2.2: with stable bench power, the installer checks the active bank and
+backs up changed modem partitions under /mnt/ota/TBox-antenna-C222 before
+writing md1img and md1dsp. Uninstall restores only this kit's verified backups
+for the active bank. Keep them on the same device. Reboot after changes.
+Success confirms image readback, not network registration. No Remote install.
+If interrupted, preserve backups and check device state before retrying.
+
+H97X 2.0.7 ONLY
 The included radio and signal binaries are prebuilt; no firmware is downloaded
 from the vehicle or patched on the host. Hash checks also reject an unexpected
 binary layout even if its version string is 2.0.7. Original firmware files stay
@@ -47,7 +55,7 @@ Other operators, cold power, sleep/wake, coverage recovery and eCall regression
 still require vehicle testing. This kit is not a full firmware recovery backup.
 
 CONTENTS
-install_* / uninstall_*: OS-specific double-click launchers.
+manage-antenna.*: OS-specific double-click launchers.
 host_*: USB transport; payload/: shared installation/network code and prebuilt ELF.
 tools/: bundled ADB for Windows and universal Intel/Apple Silicon macOS, with
 upstream notices. Distribute this entire folder, never just the launcher.

@@ -9,3 +9,6 @@ payload/*.sh text eol=lf
 payload/*.service text eol=lf
 payload/*.tsv text eol=lf
 payload/*.json text eol=lf
+
+*.img binary
+radio-c/SHA256SUMS text eol=lf

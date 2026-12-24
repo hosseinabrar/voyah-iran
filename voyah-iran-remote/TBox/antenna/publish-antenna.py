@@ -21,6 +21,12 @@ def publish():
         if Path(name).name != name or hashlib.sha256((BOX/"payload"/name).read_bytes()).hexdigest() != digest:
             sys.exit("Invalid antenna payload: " + name)
         files.append("payload/" + name)
+    files.extend(["detect.sh", "radio-c/apply.sh", "radio-c/SHA256SUMS"])
+    for entry in (BOX / "radio-c/SHA256SUMS").read_text().splitlines():
+        digest, name = entry.split()
+        if name not in ("md1dsp.img", "md1img.img") or hashlib.sha256((BOX/"radio-c"/name).read_bytes()).hexdigest() != digest:
+            sys.exit("Invalid C radio payload: " + name)
+        files.append("radio-c/" + name)
     target = BOX / "dist/TBox-antenna.zip"
     target.parent.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
