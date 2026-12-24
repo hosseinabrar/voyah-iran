@@ -4,6 +4,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AppDensityPreferencesTest {
+    @Test fun fullscreenDensityPrefersPackageThenGlobalThenDefault() {
+        fun dpi(raw: String?, global: Int) = AppDensityPreferences.effectiveDpi("test.map", raw, global)
+        assertEquals(200, dpi("-", 200))
+        assertEquals(140, dpi("test.other=120;test.map=140", 200))
+        assertEquals(180, dpi("test.map=180", 160))
+        assertEquals(200, dpi("test.map=999", 200))
+        assertEquals(160, dpi(null, 0))
+    }
     @Test fun packagePreferencesRoundTripAndRejectInvalidEntries() {
         val values = mapOf("org.neshan.traffic.tehran" to 120, "com.apple.android.music" to 200)
         assertEquals(values, AppDensityPreferences.parse(AppDensityPreferences.encode(values)))

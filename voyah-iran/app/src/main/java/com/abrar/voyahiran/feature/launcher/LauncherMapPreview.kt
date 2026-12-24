@@ -12,6 +12,7 @@ import kotlinx.coroutines.sync.withLock
 class LauncherMapPreview(private val context: Context, private val scope: CoroutineScope, private val onMessage: (String) -> Unit, private val view:SurfaceView) : SurfaceHolder.Callback {
     private var mapInCard=false
     private var recenteredDisplay: Int? = null
+    private var recenterAttempts = 0
     private var cardSeenAt = 0L
     private var recenterJob: Job? = null
     private var transferGeneration = 0L
@@ -158,7 +159,7 @@ class LauncherMapPreview(private val context: Context, private val scope: Corout
         }
         val h=holder ?: return false
         return try {
-            embedded.attach(h,surfaceWidth,surfaceHeight)
+            embedded.attach(h,surfaceWidth,surfaceHeight,packageName)
             embedded.active(active)
             com.abrar.voyahiran.core.logging.AppLog.info("LauncherMap","native surface attached display=${embedded.displayId} size=${surfaceWidth}x$surfaceHeight")
             true
@@ -193,7 +194,6 @@ class LauncherMapPreview(private val context: Context, private val scope: Corout
                     }
                     mask = LauncherTransferMask(context,packageName,view.display?.displayId ?: 0,cover)
                     check(mask!!.show()) { "Map transfer cover did not draw" }
-                    val coveredAt=android.os.SystemClock.elapsedRealtime()
                     val clean = !claim && id != 0 && packageName.isNotBlank() &&
                         LauncherMapWakeSession.pending &&
                         (context.applicationContext as com.abrar.voyahiran.VoyahIranApplication).subscriptions.vipAllowed &&
@@ -213,12 +213,12 @@ class LauncherMapPreview(private val context: Context, private val scope: Corout
                         com.abrar.voyahiran.core.logging.AppLog.info("LauncherMap",r.output)
                     } else if(id==0) {
                         fullscreen=true;initialAttempted=false;error(TRANSFER);done?.invoke()
-                        destinationReady=awaitMapReady(0,coveredAt)
+                        destinationReady=awaitMapReady(0)
                         com.abrar.voyahiran.core.logging.AppLog.info("LauncherMap", "central transfer fitted=$destinationReady")
                     }
                     else {
                         embedded.fitCard()
-                        check(awaitMapReady(id,coveredAt)) { "Map has not reached card size" }
+                        check(awaitMapReady(id)) { "Map has not reached card size" }
                         destinationReady=true
                         if(!closed && active && embedded.displayId == id) error("")
                         requestRecenter(id)
@@ -251,12 +251,7 @@ class LauncherMapPreview(private val context: Context, private val scope: Corout
             delay(150)
         }
     }
-    private suspend fun awaitMapReady(id:Int, coveredAt:Long):Boolean {
-        // Keep the committed black cover for at least 1.5 s in both directions.
-        // Transfer runs underneath; suspend only this coroutine, never the UI thread.
-        val remaining=1500L-(android.os.SystemClock.elapsedRealtime()-coveredAt)
-        if(remaining>0) delay(remaining)
-
+    private suspend fun awaitMapReady(id:Int):Boolean {
         val probe = if (id == 0 && packageName == com.abrar.voyahiran.feature.navigation.NavigationPreferences.NESHAN)
             "launcher-map-geometry" else "launcher-map-status"
         val started=android.os.SystemClock.elapsedRealtime()
@@ -281,6 +276,9 @@ class LauncherMapPreview(private val context: Context, private val scope: Corout
         if (closed || fullscreen || !active || embedded.displayId != id ||
             packageName != com.abrar.voyahiran.feature.navigation.NavigationPreferences.NESHAN ||
             recenteredDisplay == id || recenterJob?.isActive == true) return
+        if (cardSeenAt == 0L) recenterAttempts = 0
+        if (recenterAttempts >= 3) return
+        recenterAttempts++
         val arrival = android.os.SystemClock.elapsedRealtime()
         cardSeenAt = arrival
         recenterJob = scope.launch {
@@ -289,7 +287,7 @@ class LauncherMapPreview(private val context: Context, private val scope: Corout
             }
             if (closed || fullscreen || !active || embedded.displayId != id || cardSeenAt != arrival) return@launch
             val accepted = camera.exitCode == 0 && !camera.timedOut &&
-                (camera.output.startsWith("RECENTER_RESULT=applied ") || camera.output.startsWith("RECENTER_RESULT=accepted "))
+                (camera.output.startsWith("RECENTER_RESULT=applied ") || camera.output.startsWith("RECENTER_RESULT=native_invoked ") || camera.output.startsWith("RECENTER_RESULT=accepted "))
             if (accepted) recenteredDisplay = id
             com.abrar.voyahiran.core.logging.AppLog.info("NeshanRecenter",
                 "display=$id accepted=$accepted elapsedMs=${android.os.SystemClock.elapsedRealtime()-arrival}")

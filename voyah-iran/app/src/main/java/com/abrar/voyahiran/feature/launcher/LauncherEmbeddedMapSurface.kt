@@ -5,6 +5,8 @@ import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import com.abrar.voyahiran.core.bridge.AppDensityPreferences
+import com.abrar.voyahiran.feature.navigation.NavigationPreferences
 
 /** Same direct SurfaceHolder output as the vehicle-tested virtual-screen experiment.
  * No SurfaceControl reparenting and no input portal: card taps belong to the launcher.
@@ -65,13 +67,25 @@ internal class LauncherEmbeddedMapSurface(private val context:Context,private va
         display?.resize(bufferWidth,bufferHeight,160)
         renderBufferWidth=bufferWidth;renderBufferHeight=bufferHeight
     }
-    fun attach(holder:SurfaceHolder,width:Int,height:Int) {
+    private var attachedDpi = 0
+
+    // Android 11 relaunches Neshan when the card and fullscreen app densities differ.
+    private fun cardDpi(pkg: String): Int {
+        if (pkg != NavigationPreferences.NESHAN || android.os.Build.VERSION.SDK_INT < 30) return 160
+        val resolver = context.contentResolver
+        val overrides = android.provider.Settings.Global.getString(resolver, AppDensityPreferences.PACKAGES)
+        val global = android.provider.Settings.Global.getInt(resolver, AppDensityPreferences.GLOBAL, 160)
+        return AppDensityPreferences.effectiveDpi(pkg, overrides, global)
+    }
+
+    fun attach(holder:SurfaceHolder,width:Int,height:Int,pkg:String) {
+        val dpi = cardDpi(pkg)
         require(width>0 && height>0 && holder.surface.isValid)
         // surfaceCreated, surfaceChanged and onResume can report the same output.
         // Reconnecting it would tear down the relay's EGL window and discard its frame.
         // surfaceDestroyed clears attached even when Android reuses the Surface wrapper.
         if(attached && cardHolder===holder && cardSurface===holder.surface &&
-            bufferWidth==width && bufferHeight==height)return
+            bufferWidth==width && bufferHeight==height && attachedDpi==dpi)return
         cardHolder=holder
         val manager=context.getSystemService(DisplayManager::class.java)
         // H97A Android 9 creates container surfaces at 2 * max(display dimensions),
@@ -89,7 +103,7 @@ internal class LauncherEmbeddedMapSurface(private val context:Context,private va
         val scale = maxOf(1.0, minimumExtent.toDouble() / (2 * maxOf(width, height)))
         val renderWidth = kotlin.math.ceil(width * scale).toInt()
         val renderHeight = kotlin.math.ceil(height * scale).toInt()
-        val density = kotlin.math.round(160 * scale).toInt()
+        val density = kotlin.math.round(dpi * scale).toInt()
         renderBufferWidth=renderWidth;renderBufferHeight=renderHeight
         if(display==null) {
             display=manager.createVirtualDisplay("VoyahIran.MapPreview",renderWidth,renderHeight,density,relay?.source ?: holder.surface,
@@ -98,8 +112,9 @@ internal class LauncherEmbeddedMapSurface(private val context:Context,private va
             checkNotNull(display) {"Virtual display creation failed"}
         } else {
             display!!.surface=relay?.source ?: holder.surface
-            if(bufferWidth!=width || bufferHeight!=height) display!!.resize(renderWidth,renderHeight,density)
+            if(bufferWidth!=width || bufferHeight!=height || attachedDpi!=dpi) display!!.resize(renderWidth,renderHeight,density)
         }
+        attachedDpi=dpi
         bufferWidth=width;bufferHeight=height
         background?.close();background=null
         attached=true

@@ -51,6 +51,55 @@ function recenterCard(display,token,deadline) {
             });
         },ms);
     }
+    // AndroidX attaches its Fragment to the fragment view. Follow only visible
+    // views of this window; stale navigation sessions can survive in the heap.
+    function visibleController(native){
+        const tag=root.getResources().getIdentifier('fragment_container_view_tag','id',String(root.getContext().getPackageName()));
+        if(!tag)return null;
+        const C=Java.use(native.nativeControllerClass),Group=Java.use('android.view.ViewGroup');
+        const views=[root];
+        let found=null;
+        while(views.length){
+            const v=views.pop();
+            if(!v.isShown()||!v.isAttachedToWindow())continue;
+            const fragment=v.getTag.overload('int').call(v,tag);
+            if(fragment){
+                for(const field of fragment.getClass().getDeclaredFields()){
+                    if(!field.getType().isAssignableFrom(C.class)||(field.getModifiers()&8))continue;
+                    field.setAccessible(true);
+                    const value=field.get(fragment);
+                    if(value&&C.class.isInstance(value)){
+                        if(found&&!found.equals(value))return null;
+                        found=Java.cast(value,C);
+                    }
+                }
+            }
+            if(Group.class.isInstance(v)){
+                const group=Java.cast(v,Group);
+                for(let i=group.getChildCount()-1;i>=0;i--)views.push(group.getChildAt(i));
+            }
+        }
+        return found;
+    }
+    function refreshViewport(spec,adapters){
+        const V=Java.use('android.view.View');
+        for(const adapter of adapters){
+            // Obfuscated fields can share a name with a method. Resolve the field explicitly.
+            const field=adapter.getClass().getDeclaredField(spec.viewField);
+            field.setAccessible(true);
+            const raw=field.get(adapter);
+            if(!raw)continue;
+            const view=Java.cast(raw,V);
+            if(!view.isAttachedToWindow()||!view.isShown()||!root.equals(view.getRootView()))continue;
+            console.log('VI_NESHAN_RECENTER_TIMING '+token+' map='+view.getWidth()+'x'+view.getHeight()+' root='+root.getWidth()+'x'+root.getHeight());
+            if(view.isLayoutRequested()||root.isLayoutRequested()||view.getWidth()!==root.getWidth()||
+                view.getHeight()!==root.getHeight()||!view.getWidth()||!view.getHeight())return false;
+            call(adapter,spec.refresh);
+            console.log('VI_NESHAN_RECENTER_TIMING '+token+' viewport='+view.getWidth()+'x'+view.getHeight());
+            return true;
+        }
+        return false;
+    }
     function tick(){
         const started=Date.now();attempt++;
         if(!root){
@@ -72,18 +121,33 @@ function recenterCard(display,token,deadline) {
         if(native && native.nativeControllerClass && native.nativeRecenterMethod){
             // Locate an existing controller off Main. Never instantiate or alter its fields.
             setTimeout(function(){Java.perform(function(){
-                const matches=[];
-                Java.choose(native.nativeControllerClass,{
-                    onMatch:function(instance){matches.push(Java.retain(instance));if(matches.length>1)return 'stop';},
-                    onComplete:function(){Java.scheduleOnMainThread(function(){
+                const matches=[],adapters=[],spec=native.viewport;
+                function complete(){
+                    Java.scheduleOnMainThread(function(){
                         try{
                             if(finished)return;
                             const reason=valid();if(reason)return stop(reason);
-                            if(matches.length!==1)return stop(matches.length?'ambiguous_controller':'controller_missing');
-                            call(matches[0],native.nativeRecenterMethod);
+                            const controller=matches.length===1?matches[0]:matches.length&&spec?visibleController(native):null;
+                            if(!controller)return stop(matches.length?'ambiguous_controller':'controller_missing');
+                            if(spec&&!refreshViewport(spec,adapters)){
+                                console.log('VI_NESHAN_RECENTER_TIMING '+token+' adapters='+adapters.length);
+                                if(attempt<5)return schedule(tick,80);
+                                return stop('viewport_not_ready');
+                            }
+                            call(controller,native.nativeRecenterMethod);
                             stop('native_invoked');
-                        }catch(e){fail(e);}finally{matches.forEach(function(v){v.${'$'}dispose();});}
-                    });}
+                        }catch(e){fail(e);}finally{matches.concat(adapters).forEach(function(v){v.${'$'}dispose();});}
+                    });
+                }
+                Java.choose(native.nativeControllerClass,{
+                    onMatch:function(instance){matches.push(Java.retain(instance));if(matches.length>1)return 'stop';},
+                    onComplete:function(){
+                        if(!spec||!matches.length)return complete();
+                        Java.choose(spec.adapterClass,{
+                            onMatch:function(instance){adapters.push(Java.retain(instance));},
+                            onComplete:complete
+                        });
+                    }
                 });
             });},0);
             return;

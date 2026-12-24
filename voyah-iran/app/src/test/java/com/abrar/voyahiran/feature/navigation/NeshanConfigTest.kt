@@ -31,7 +31,16 @@ class NeshanConfigTest {
         for(i in 0 until doc.getJSONArray("profiles").length()) {
             val camera=doc.getJSONArray("profiles").getJSONObject(i).getJSONObject("cardRecenter")
             for(field in camera.keys().asSequence().toList()) {
-                val old=camera.getString(field)
+                if(field=="viewport") {
+                    val spec=camera.getJSONObject(field)
+                    for(name in spec.keys().asSequence().toList()) {
+                        val old=spec.getString(name)
+                        spec.put(name,"bad;command")
+                        rejects {NeshanConfig.verify(sign(doc),publicKey)}
+                        spec.put(name,old)
+                    }
+                }
+                val old=camera.get(field)
                 camera.put(field,"bad;command")
                 rejects {NeshanConfig.verify(sign(doc),publicKey)}
                 camera.put(field,old)

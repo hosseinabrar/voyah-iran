@@ -12,9 +12,13 @@ class MapWindowGeometryTest {
 
     @Test fun smallCardNeverRevealsOnCentralDisplay() {
         assertFalse(fits("mFrame=[0,0][871,654]"))
-        assertFalse(fits("Requested w=871 h=654 mFrame=[0,0][1920,720]"))
+        assertFalse(fits("Requested w=1920 h=720 mFrame=[145,50][1016,704]"))
         assertFalse(fits("mFrame=[0,0][0,0]"))
         assertFalse(fits("mParentFrame=[0,0][1920,720]"))
+    }
+
+    @Test fun staleCardRequestDoesNotHideAFullSizeWindow() {
+        assertTrue(fits("Requested w=871 h=654 mLayoutSeq=1225\nmFrame=[145,50][1920,720]"))
     }
 
     @Test fun acceptsAppWindowWithSystemInsets() {

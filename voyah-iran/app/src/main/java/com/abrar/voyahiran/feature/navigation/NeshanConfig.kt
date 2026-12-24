@@ -71,6 +71,14 @@ internal object NeshanConfig {
                 require(it.matches(Regex("[A-Za-z_][A-Za-z0-9_]{0,159}")))
             }
             p.optJSONObject("cardRecenter")?.let { native ->
+                if(native.has("viewport")) {
+                    val viewport = requireNotNull(native.optJSONObject("viewport"))
+                    for (name in listOf("adapterClass", "converterClass"))
+                        require(viewport.getString(name).matches(Regex("[A-Za-z_$][A-Za-z0-9_$.]{0,199}")))
+                    for (name in listOf("refresh","offsetField","cameraGetter","positionSource","viewField",
+                        "sourceField","valueGetter","pointGetter","convert","project","pixelX","pixelY"))
+                        require(viewport.getString(name).matches(Regex("[A-Za-z_$][A-Za-z0-9_$]{0,99}")))
+                }
                 if(native.has("nativeControllerClass") || native.has("nativeRecenterMethod")) {
                     require(native.getString("nativeControllerClass").matches(Regex("[A-Za-z_$][A-Za-z0-9_$.]{0,199}")))
                     require(native.getString("nativeRecenterMethod").matches(Regex("[A-Za-z_$][A-Za-z0-9_$]{0,99}")))

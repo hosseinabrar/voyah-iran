@@ -128,7 +128,7 @@ internal class NeshanHookManager {
                 reply.signal.await(1500, TimeUnit.MILLISECONDS)
                 val result = reply.result ?: "ack_timeout"
                 AppLog.info("NeshanRecenter", "request=$token display=$display result=$result")
-                CommandResult(if(result in listOf("applied", "accepted", "invoked", "already_driving", "active_route")) 0 else 75,
+                CommandResult(if(result in listOf("applied", "native_invoked", "invoked", "already_driving", "active_route")) 0 else 75,
                     "RECENTER_RESULT=$result request=$token")
             } finally { recenterReplies.remove(token) }
         }
@@ -282,7 +282,7 @@ internal class NeshanHookManager {
             line.startsWith("VI_NESHAN_RECENTER_BUTTON ") -> AppLog.info("NeshanRecenter", line.take(2000))
             line.startsWith("VI_NESHAN_RECENTER_RESULT ") || line.startsWith("VI_NESHAN_DRIVING_RESULT ") || line.startsWith("VI_NESHAN_ACTION_RESULT ") -> {
                 val parts = line.split(' ', limit=3)
-                if(parts.size==3) recenterReplies[parts[1]]?.takeIf { it.process === process }?.let {
+                if(parts.size==3 && parts[2]!="accepted") recenterReplies[parts[1]]?.takeIf { it.process === process }?.let {
                     it.result=parts[2];it.signal.countDown()
                 }
                 AppLog.info("NeshanRecenter",line.take(700))

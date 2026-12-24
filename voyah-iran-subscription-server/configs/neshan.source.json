@@ -1,7 +1,7 @@
 {
   "purpose": "voyah-iran-neshan-config",
   "schemaVersion": 1,
-  "revision": 16,
+  "revision": 17,
   "packageName": "org.rajman.neshan.traffic.tehran.navigator",
   "profiles": [
     {
@@ -29,7 +29,23 @@
         "applyMethod": "r0",
         "navigationButtonId": "back_to_navigation_button",
         "nativeControllerClass": "tl0.t0",
-        "nativeRecenterMethod": "y4"
+        "nativeRecenterMethod": "y4",
+        "viewport": {
+          "adapterClass": "x31.p0",
+          "refresh": "s0",
+          "offsetField": "f",
+          "cameraGetter": "l2",
+          "positionSource": "C",
+          "converterClass": "x31.v0",
+          "viewField": "b",
+          "sourceField": "a",
+          "valueGetter": "d",
+          "pointGetter": "e",
+          "convert": "a",
+          "project": "mapToScreen",
+          "pixelX": "getX",
+          "pixelY": "getY"
+        }
       },
       "versionName": "14.12.0.3",
       "versionCode": 70789,
@@ -138,7 +154,23 @@
         "applyMethod": "r0",
         "navigationButtonId": "back_to_navigation_button",
         "nativeControllerClass": "rt0.t0",
-        "nativeRecenterMethod": "z4"
+        "nativeRecenterMethod": "z4",
+        "viewport": {
+          "adapterClass": "vb1.q0",
+          "refresh": "u0",
+          "offsetField": "f",
+          "cameraGetter": "m2",
+          "positionSource": "y",
+          "converterClass": "vb1.w0",
+          "viewField": "b",
+          "sourceField": "a",
+          "valueGetter": "d",
+          "pointGetter": "e",
+          "convert": "a",
+          "project": "mapToScreen",
+          "pixelX": "getX",
+          "pixelY": "getY"
+        }
       },
       "versionName": "14.13.0.6",
       "versionCode": 70794,
@@ -247,7 +279,23 @@
         "applyMethod": "v0",
         "navigationButtonId": "back_to_navigation_button",
         "nativeControllerClass": "dv0.u0",
-        "nativeRecenterMethod": "z4"
+        "nativeRecenterMethod": "z4",
+        "viewport": {
+          "adapterClass": "up0.f0",
+          "refresh": "t0",
+          "offsetField": "g",
+          "cameraGetter": "m2",
+          "positionSource": "l",
+          "converterClass": "yp0.b",
+          "viewField": "b",
+          "sourceField": "a",
+          "valueGetter": "d",
+          "pointGetter": "e",
+          "convert": "a",
+          "project": "mapToScreen",
+          "pixelX": "getX",
+          "pixelY": "getY"
+        }
       },
       "versionName": "14.14.0.4",
       "versionCode": 70799,
