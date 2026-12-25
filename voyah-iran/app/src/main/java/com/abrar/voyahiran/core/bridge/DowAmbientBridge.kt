@@ -27,6 +27,8 @@ internal object DowAmbientBridge {
     // journal and lighting output. A new connection gets its own callback and sample.
     private class Source(val sdk: RahaVehicleBridge.OemSession) : Binder() {
         val inputs = DowInputs()
+        @Volatile var phase: DowAmbientBundle.Phase? = null
+        @Volatile var confirmed: DowAmbientBundle.Phase? = null
         val identity = sdk.stateIdentity("DOW_STATE")
         @Volatile var failure: Exception? = null
 
@@ -68,6 +70,13 @@ internal object DowAmbientBridge {
                     sdk.driverDoor().takeIf { it in 0..1 }))
             } catch (e: Exception) { current.failure = e }
             LockSupport.unpark(writer)
+            val phase = current.phase
+            if (phase != null && SystemClock.elapsedRealtime() - phase.sentAt in 0L..DowAmbientBundle.PHASE_VALID_MS) {
+                // Failure of optional light feedback must not disconnect CAN.
+                current.confirmed = try {
+                    phase.takeIf { it.matches { key -> current.sdk.vehicle("VEHICLE_AMBIENT_LIGHT_$key") } }
+                } catch (_: Exception) { null }
+            }
             LockSupport.parkNanos(200_000_000L)
         }
     }
@@ -210,24 +219,31 @@ internal object DowAmbientBridge {
         override fun snapshot() = AmbientSnapshot(
             session().vehicle(prefix + "SWITCH"), session().vehicle(prefix + "MUSICAL_RHYTHM_SWITCH"),
             DowAmbientSettings.read(), session().vehicle(prefix + "COLOR"), session().vehicle(prefix + "BRIGHTNESS_LEVEL"))
-        override fun normalRed(current: AmbientSnapshot?) {
+        override fun prepareRedWhileOff(current: AmbientSnapshot?) {
             val started = SystemClock.elapsedRealtime()
             check(BridgeSubscriptionSession.vipActive)
             // Driving synchronisation is an Android preference, not a CAN bundle field.
             if (current?.drive != 0) drive(0)
-            session().writeAmbientBundle(DowAmbientBundle.warning())
-            AppLog.info("DowAmbient", "normal red configured elapsedMs=${SystemClock.elapsedRealtime() - started}")
+            session().writeAmbientBundle(DowAmbientBundle.warning(0))
+            source?.phase = DowAmbientBundle.Phase(0, SystemClock.elapsedRealtime())
+            LockSupport.unpark(reader)
+            AppLog.info("DowAmbient", "red prepared while off elapsedMs=${SystemClock.elapsedRealtime() - started}")
         }
         override fun level(value: Int) {
             check(BridgeSubscriptionSession.vipActive)
             require(value == 0 || value == 10)
             val start = SystemClock.elapsedRealtime()
-            session().writeAmbientBundle(DowAmbientBundle.warning(value))
+            val current = checkNotNull(source)
+            val fields = DowAmbientBundle.pulse(value, current.phase, current.confirmed, start)
+            current.sdk.writeAmbientBundle(fields)
+            current.phase = DowAmbientBundle.Phase(value, SystemClock.elapsedRealtime())
+            LockSupport.unpark(reader)
             val elapsed = SystemClock.elapsedRealtime() - start
             if (elapsed >= 50) AppLog.info("DowAmbient", "slow pulse level=$value binderMs=$elapsed")
         }
         override fun restore(snapshot: AmbientSnapshot) {
             check(snapshot.valid())
+            source?.phase = null
             drive(snapshot.drive)
             session().writeAmbientBundle(DowAmbientBundle.restore(snapshot))
             AppLog.info("DowAmbient", "restore sent; awaiting feedback")

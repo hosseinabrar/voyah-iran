@@ -10,11 +10,11 @@ object DowContract {
     const val RED = 62 // OEM atm_color_62_01, #fa4550.
     fun warningAllowed(state: Int?, doorOnly: Boolean, driverDoor: Int?) =
         state == EXPERIMENTAL_WARNING && (!doorOnly || driverDoor == 1)
-    /** 250 ms on at full brightness, 250 ms completely off. */
-    const val HALF_PERIOD_MS = 250L
+    /** 350 ms completely off, then 350 ms on at full brightness. */
+    const val HALF_PERIOD_MS = 350L
     fun level(elapsed: Long): Int {
         val t = elapsed.coerceAtLeast(0) % (2 * HALF_PERIOD_MS)
-        return if (t < HALF_PERIOD_MS) 10 else 0
+        return if (t < HALF_PERIOD_MS) 0 else 10
     }
 }
 data class AmbientSnapshot(val power: Int, val music: Int, val drive: Int, val color: Int, val brightness: Int) {
@@ -28,7 +28,7 @@ interface AmbientStore {
 }
 interface AmbientPort {
     fun snapshot(): AmbientSnapshot
-    fun normalRed(current: AmbientSnapshot?)
+    fun prepareRedWhileOff(current: AmbientSnapshot?)
     fun level(value: Int)
     fun restore(snapshot: AmbientSnapshot)
     fun confirmed(snapshot: AmbientSnapshot): Boolean
@@ -92,10 +92,10 @@ class DowAmbientEngine(
                 if (!stillActive()) return // restore the journal on the next pass
                 restoreOnActivation = acc != 2
                 try {
-                    port.normalRed(if (baseline == null) before else null)
-                    // normalRed already sends ON at full brightness.
+                    port.prepareRedWhileOff(if (baseline == null) before else null)
+                    // Start the first dark interval after the setup command returns.
                     began = elapsedMs?.invoke() ?: now
-                    flashing = true; lastLevel = 10
+                    flashing = true; lastLevel = 0
                     return
                 } catch (e: Exception) { blockedWarning = true; throw e }
             }

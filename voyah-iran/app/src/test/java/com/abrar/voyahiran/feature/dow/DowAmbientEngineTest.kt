@@ -32,18 +32,18 @@ class DowAmbientEngineTest {
         var fail = false
         var onNormal: () -> Unit = {}
         override fun snapshot() = current
-        override fun normalRed(current: AmbientSnapshot?) { onNormal(); calls += "normal-red"; check(!fail) }
+        override fun prepareRedWhileOff(current: AmbientSnapshot?) { onNormal(); calls += "red-off"; check(!fail) }
         override fun level(value: Int) { calls += "level:" + value; check(!fail) }
         override fun restore(snapshot: AmbientSnapshot) { calls += "restore"; check(!fail); if (confirm) current = snapshot }
         override fun confirmed(snapshot: AmbientSnapshot) = confirm && current == snapshot
     }
     @Test fun experimentalValueIsNotFaultAndCurveIsBoundedAndPeriodic() {
         assertNotEquals(4, DowContract.EXPERIMENTAL_WARNING)
-        assertEquals(10, DowContract.level(0)); assertEquals(10, DowContract.level(249))
-        assertEquals(0, DowContract.level(250)); assertEquals(0, DowContract.level(499))
+        assertEquals(0, DowContract.level(0)); assertEquals(0, DowContract.level(349))
+        assertEquals(10, DowContract.level(350)); assertEquals(10, DowContract.level(699))
         for (t in 0L..2000) {
             assertTrue(DowContract.level(t) in listOf(0, 10))
-            assertEquals(DowContract.level(t), DowContract.level(t + 500))
+            assertEquals(DowContract.level(t), DowContract.level(t + 700))
         }
     }
     @Test fun durablySavesBeforeFirstWriteAndOnlyOnceDuringWarning() {
@@ -51,7 +51,7 @@ class DowAmbientEngineTest {
         port.onNormal = { assertEquals(AmbientJournal(original, true), store.journal) }
         val engine = DowAmbientEngine(port, store)
         for (t in 0L..2000 step 25) engine.tick(t, true, 2, 3)
-        assertTrue(engine.flashing); assertEquals(1, port.calls.count { it == "normal-red" })
+        assertTrue(engine.flashing); assertEquals(1, port.calls.count { it == "red-off" })
         assertEquals(original, store.journal!!.snapshot); assertTrue(store.journal!!.pending)
         assertTrue(port.calls.contains("level:10")); assertTrue(port.calls.contains("level:0"))
         assertFalse(port.calls.contains("level:1"))
@@ -142,19 +142,19 @@ class DowAmbientEngineTest {
         val port = Port(original)
         val engine = DowAmbientEngine(port, Store()) { 135L }
         engine.tick(0,true,2,3)
-        assertEquals(250L, engine.waitMs(135))
-        engine.tick(384,true,2,3)
-        assertEquals(listOf("normal-red"),port.calls)
-        engine.tick(385,true,2,3)
+        assertEquals(350L, engine.waitMs(135))
+        engine.tick(484,true,2,3)
+        assertEquals(listOf("red-off"),port.calls)
+        engine.tick(485,true,2,3)
+        assertEquals(listOf("red-off","level:10"),port.calls)
+        assertEquals(260L,engine.waitMs(575))
+        engine.tick(835,true,2,3)
         assertEquals("level:0",port.calls.last())
-        assertEquals(160L,engine.waitMs(475))
-        engine.tick(635,true,2,3)
-        assertEquals("level:10",port.calls.last())
         // Miss two edges: never replay missed pulses in a burst.
-        engine.tick(1185,true,2,3)
+        engine.tick(1585,true,2,3)
         assertEquals(3,port.calls.size)
-        assertEquals(200L,engine.waitMs(1185))
-        assertEquals(0L,engine.waitMs(1400))
+        assertEquals(300L,engine.waitMs(1585))
+        assertEquals(0L,engine.waitMs(1900))
     }
 
     @Test fun secondWarningRestoresImmediatelyAfterFirstWasConfirmed() {
@@ -165,7 +165,7 @@ class DowAmbientEngineTest {
             engine.tick(start+200,true,2,1)
             assertFalse(engine.journal!!.pending)
         }
-        assertEquals(listOf("normal-red","restore","normal-red","restore"),port.calls)
+        assertEquals(listOf("red-off","restore","red-off","restore"),port.calls)
     }
 
     @Test fun noLateRedWhenWarningClearsDuringStorage() {
@@ -182,7 +182,7 @@ class DowAmbientEngineTest {
         val port = Port(original.copy(color=8))
         val engine = DowAmbientEngine(port,Store(AmbientJournal(original,false)))
         engine.tick(0,true,2,3)
-        assertEquals(listOf("normal-red"),port.calls)
+        assertEquals(listOf("red-off"),port.calls)
         engine.tick(50,true,2,1)
         assertEquals(original,port.current)
     }
