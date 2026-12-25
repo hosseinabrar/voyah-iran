@@ -22,7 +22,7 @@ object RahaMediaControl {
         var browser: android.media.browse.MediaBrowser?=null
         var windowToken:String?=null
         var windowJob:kotlinx.coroutines.Job?=null
-        var launched=false
+        var windowAttemptComplete=false
         suspend fun window(action:String, token:String):CommandResult = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             com.abrar.voyahiran.core.shell.ProcessCommandRunner().run(listOf("su","0","music-launch-window",action,token),3)
         }
@@ -71,15 +71,25 @@ object RahaMediaControl {
                             .putExtra(android.content.Intent.EXTRA_KEY_EVENT,android.view.KeyEvent(action,android.view.KeyEvent.KEYCODE_MEDIA_PLAY)))
                     }
                 }
-                // Give the session/browser a chance before an Activity fallback.
-                if(attempt>=2 && !factory && !launched && target?.let(::playing)!=true) {
-                    launched=true
+                // A cold player may take several seconds to start audio. Opening its UI
+                // while the session handles Play can replace that session mid-track.
+                fun needsWindow(): Boolean {
+                    val active=sessions()
+                    if(!allowed() || prefs.musicPlayer!=selection || active.any(::playing))return false
+                    val controller=active.firstOrNull {it.packageName==pkg} ?: target
+                    return controller?.let(::playing)!=true &&
+                        MusicAutomationPolicy.windowDue(attempt,controller!=null)
+                }
+                if(attempt>=2 && !factory && !windowAttemptComplete && needsWindow()) {
                     val prepared=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         com.abrar.voyahiran.core.shell.ProcessCommandRunner().run(listOf("su","0","music-launch-window","begin",pkg,displayId.toString()),3)
                     }
                     windowToken=prepared.output.lineSequence().firstOrNull {it.startsWith("TOKEN=")}?.removePrefix("TOKEN=")
+                    // Exit 75 means the bridge ran no command. Retry only on a later
+                    // Play iteration, after checking the current session again.
+                    windowAttemptComplete=prepared.exitCode!=75 || windowToken!=null || prepared.timedOut
                     AppLog.info("RahaMedia","background prepare display=$displayId exit=${prepared.exitCode} ${prepared.output}")
-                    if(prepared.exitCode==0 && windowToken!=null) {
+                    if(prepared.exitCode==0 && windowToken!=null && needsWindow()) {
                         val intent=context.packageManager.getLaunchIntentForPackage(pkg) ?: error("No launcher for $pkg")
                         intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_NEW_DOCUMENT or android.content.Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
                         val options=android.app.ActivityOptions.makeTaskLaunchBehind().apply {setLaunchDisplayId(displayId)}
@@ -97,7 +107,17 @@ object RahaMediaControl {
                 AppLog.info("RahaMedia","default play package=$pkg attempt=$attempt session=${target!=null}")
                 kotlinx.coroutines.delay(1000)
             }
-            check(target?.playbackState?.state==PlaybackState.STATE_PLAYING) {"Default player did not start playback"}
+            // A cold player can replace its session after the final Play. Observe only.
+            val confirmed=MusicAutomationPolicy.awaitPlayback({ kotlinx.coroutines.delay(it) }) {
+                if(!allowed() || prefs.musicPlayer!=selection)return@withContext
+                val current=sessions()
+                if(current.any {it.packageName!=pkg && playing(it)})return@withContext
+                val matches=current.filter {it.packageName==pkg}
+                if(factory || matches.isEmpty())target?.playbackState?.state==PlaybackState.STATE_PLAYING
+                else matches.any {it.playbackState?.state==PlaybackState.STATE_PLAYING}
+            }
+            if(confirmed)AppLog.info("RahaMedia","default playback confirmed package=$pkg after retries")
+            else AppLog.info("RahaMedia","default playback unconfirmed package=$pkg after retries")
         } finally {
             try {
                 windowJob?.cancel()
