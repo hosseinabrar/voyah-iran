@@ -4,7 +4,11 @@ from __future__ import print_function
 import ctypes as C, os, sys, json, hashlib, struct, time, threading
 MODE=sys.argv[1]
 KEY='/mnt/ota/vi-c-flash/key.private.bin'
-assert MODE in ('read','restore','probe')
+if MODE not in ('read','restore','probe','eol-read','eol-restore'):
+ raise ValueError('Unknown operation')
+EOL=MODE.startswith('eol-')
+DID,LENGTH=(0xf010,8) if EOL else (0xf1a0,16)
+if EOL: KEY='/mnt/ota/vi-c-flash/eol.private.bin'
 P=C.c_void_p; I=C.c_int; B=C.c_ubyte
 PROFILES={
  ('c12b887d5981052f1b44f3c583e5e60953d674596676b45e6b78f6f49d75729c','543c6fdb1b70921bc17ac71ad7738e4d5772d187d29cdd5abd0565354b2c3b72'):(32,False),
@@ -33,18 +37,18 @@ def run():
  def data(a,s,t,p,u):
   if C.cast(t,C.POINTER(I))[0]==45:
    q=p+384
-   if C.c_uint.from_address(q+4).value==0xf1a0:
+   if C.c_uint.from_address(q+4).value==DID:
     setresult.append({'nativeResult':C.c_ubyte.from_address(q).value,'error':C.c_ushort.from_address(q+2).value});written.set()
   if C.cast(t,C.POINTER(I))[0]==(44 if old else 43):
    q=p+(392 if old else 0x228)
    did=C.c_uint.from_address(q+4).value
-   if did!=0xf1a0:return
+   if did!=DID:return
    ptr=C.c_void_p.from_address(q+(8 if old else 16)).value
    result.append({'did':did,'nativeResult':C.c_ubyte.from_address(q).value,'error':C.c_ushort.from_address(q+2).value})
    if ptr:
     size=fn(core,'_ZNK6hirain9ByteArray4sizeEv',[P],I)(ptr)
     result[-1]['length']=size
-    if size==16:
+    if size==LENGTH:
      addr=fn(core,'_ZN6hirain9ByteArray4dataEv',[P],P)(ptr)
      raw=C.string_at(addr,size)
      rawread.append(raw)
@@ -67,8 +71,15 @@ def run():
  mask=(C.c_ulonglong*7)(0,0,0,0,0xffffffffffffffff,0,0) if old else (C.c_ulonglong*8)(0x7ff,0x1f,0x7f,0xfe,0x7fff,7,1,15)
  fn(v,'_ZN8ProxyLib8VnsProxy26vnsSetSubscribeMcuDataMaskEPvRK17__mcu_data_mask__',[P,P,P],B)(obj,session,mask)
  time.sleep(.3)
- code=fn(v,'_ZN8ProxyLib8VnsProxy13vnsGetTboxDidEPvi',[P,P,I],B)(obj,session,0xf1a0)
+ code=fn(v,'_ZN8ProxyLib8VnsProxy13vnsGetTboxDidEPvi',[P,P,I],B)(obj,session,DID)
  if not receipt.wait(5):return {'status':'failed','reason':'DID response timeout','submission':int(code)}
+ if EOL:
+  if len(result)!=1 or result[0]['nativeResult']!=1 or len(rawread)!=1:
+   raise RuntimeError('No valid eight-byte MCU F010 response')
+  if MODE=='eol-read':
+   return {'status':'ready','eol':list(bytearray(rawread[0]))}
+  if not old or rawread[0]!=b'\xff'*8:
+   raise RuntimeError('Expected an erased F010 on C; refusing write')
  if MODE=='probe':
   assert result[-1]['nativeResult']==1 and rawread and len(rawread[-1])==16, 'Invalid DID readiness response'
   return {'status':'ready'}
@@ -78,27 +89,31 @@ def run():
   os.chmod(KEY,0o600)
   return {'status':'ready','allZero':result[-1]['allZero']}
  if not old:raise RuntimeError('Restore only supports audited C ABI')
- if result[-1].get('matchesBackup'):return {'status':'ready','unchanged':True}
- assert result[-1]['nativeResult']==1 and result[-1].get('allZero') and len(rawread[-1])==16, 'Current key changed; refusing write'
- with open('/mnt/ota/vi-c-flash/key-before-restore.private.bin','wb') as f:f.write(rawread[-1]);f.flush();os.fsync(f.fileno())
- os.chmod('/mnt/ota/vi-c-flash/key-before-restore.private.bin',0o600)
+ if not EOL:
+  if result[-1].get('matchesBackup'):return {'status':'ready','unchanged':True}
+  assert result[-1]['nativeResult']==1 and result[-1].get('allZero') and len(rawread[-1])==16, 'Current key changed; refusing write'
+  with open('/mnt/ota/vi-c-flash/key-before-restore.private.bin','wb') as f:f.write(rawread[-1]);f.flush();os.fsync(f.fileno())
+  os.chmod('/mnt/ota/vi-c-flash/key-before-restore.private.bin',0o600)
  with open(KEY,'rb') as f:key=f.read()
- assert len(key)==16 and any(bytearray(key)), 'Backup invalid'
+ if len(key)!=LENGTH or not any(bytearray(key)) or key==b'\xff'*LENGTH:
+  raise RuntimeError('Backup invalid')
  libc=C.CDLL(None);libc.malloc.argtypes=[C.c_size_t];libc.malloc.restype=P
  ba=libc.malloc(40)
  if not ba:raise RuntimeError('Allocation failed')
  buf=C.create_string_buffer(key)
- fn(core,'_ZN6hirain9ByteArrayC1EPKcib',[P,P,I,B],None)(ba,buf,16,1)
+ fn(core,'_ZN6hirain9ByteArrayC1EPKcib',[P,P,I,B],None)(ba,buf,LENGTH,1)
  fn(core,'_ZNK6hirain7RefBase9incStrongEPKv',[P,P],None)(ba+24,ba)
  addr=fn(core,'_ZN6hirain9ByteArray4dataEv',[P],P)(ba)
- assert C.string_at(addr,16)==key, 'ByteArray mismatch'
+ if C.string_at(addr,LENGTH)!=key:raise RuntimeError('ByteArray mismatch')
  sp=P(ba)
- print('VI_WRITE beginning F1A0 only; no automatic retry');sys.stdout.flush()
- code=fn(v,'_ZN8ProxyLib8VnsProxy13vnsSetTboxDidEPviRN6hirain2spINS2_9ByteArrayEEE',[P,P,I,P],B)(obj,session,0xf1a0,C.byref(sp))
+ print('VI_WRITE beginning %04X only; no automatic retry'%DID);sys.stdout.flush()
+ code=fn(v,'_ZN8ProxyLib8VnsProxy13vnsSetTboxDidEPviRN6hirain2spINS2_9ByteArrayEEE',[P,P,I,P],B)(obj,session,DID,C.byref(sp))
  got=written.wait(5)
  print('VI_WRITE '+json.dumps({'submission':int(code),'ack':setresult,'ackReceived':got}));sys.stdout.flush()
+ if EOL and (not got or len(setresult)!=1 or setresult[0]['nativeResult']!=1):
+  raise RuntimeError('F010 acknowledgement missing or negative; do not retry blindly')
  receipt.clear();result[:]=[];rawread[:]=[]
- fn(v,'_ZN8ProxyLib8VnsProxy13vnsGetTboxDidEPvi',[P,P,I],B)(obj,session,0xf1a0)
+ fn(v,'_ZN8ProxyLib8VnsProxy13vnsGetTboxDidEPvi',[P,P,I],B)(obj,session,DID)
  if not receipt.wait(5):return {'status':'failed','reason':'Post-write read timeout; do not retry blindly'}
  return {'status':'ready' if result[-1].get('matchesBackup') and result[-1]['nativeResult']==1 else 'failed','readback':result,'ack':setresult}
 

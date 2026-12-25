@@ -1,3 +1,4 @@
+import gzip
 import base64,hashlib,json,os,re,shlex,threading,time,uuid,subprocess,xml.etree.ElementTree as ET
 from .common import ROOT, Stop, require, sha, save_json, parse_mtd,target_plan
 from .adb import Adb
@@ -14,13 +15,13 @@ def device_identity(a):
     require(re.fullmatch(r'[0-9a-f]{32}',cid) is not None and int(cid,16)!=0,'No stable eMMC identity')
     return 'emmc:'+cid
 
-def prepare_python(a,upload=False):
+def prepare_python(a,upload=False,stage=D):
     if upload:
         runtime=ROOT/'tools/python-runtime.tar.gz'
         require(runtime.is_file() and sha(runtime)==PYTHON_SHA,'Python runtime missing or damaged')
-        a.push(runtime,D+'/python-runtime.tar.gz')
-    require(a.shell('sha256sum '+D+'/python-runtime.tar.gz',log=False).split()[0]==PYTHON_SHA,'Device Python runtime mismatch')
-    a.shell('mkdir -p /run/vi-flash-python; tar -xzf '+D+'/python-runtime.tar.gz -C /run/vi-flash-python',log=False)
+        a.push(runtime,stage+'/python-runtime.tar.gz')
+    require(a.shell('sha256sum '+stage+'/python-runtime.tar.gz',log=False).split()[0]==PYTHON_SHA,'Device Python runtime mismatch')
+    a.shell('mkdir -p /run/vi-flash-python; tar -xzf '+stage+'/python-runtime.tar.gz -C /run/vi-flash-python',log=False)
     a.shell(PYTHON_CMD+' -c '+shlex.quote('import ctypes,json,hashlib,threading'),log=False)
 
 def firmware_identity(raw):
@@ -124,6 +125,99 @@ def wait_for_job(a,log,boot,timeout=1200):
             return
     raise Stop('Flash status timeout; do not retry or remove power while job is active')
 
+EOL_NAME='eol-f010'
+ERASED_EOL=b'\xff'*8
+
+def read_eol(a,helper=D+'/key.py',timeout=60):
+    # A new VNS session for each read. Never use sysService or the XML cache.
+    deadline=time.monotonic()+timeout
+    while True:
+        try:
+            output=a.shell(PYTHON_CMD+' '+helper+' eol-read',timeout=15,log=False)
+            rows=[json.loads(line[10:]) for line in output.splitlines() if line.startswith('VI_RESULT ')]
+        except (Stop,ValueError,subprocess.TimeoutExpired):
+            rows=[]
+        if len(rows)==1 and isinstance(rows[0],dict) and rows[0].get('status')=='ready':
+            data=rows[0].get('eol')
+            require(isinstance(data,list) and len(data)==8 and all(type(n) is int and 0<=n<=255 for n in data),
+                    'Invalid MCU F010 response')
+            return bytes(data)
+        require(time.monotonic()<deadline,'MCU F010 read unavailable; no automatic write')
+        time.sleep(2)
+
+def saved_eol(store):
+    require(store.existing(EOL_NAME),'Original F010 backup missing')
+    with gzip.open(store.folder/(EOL_NAME+'.private.gz'),'rb') as f:
+        data=f.read(9)
+    require(len(data)==8 and any(data) and data!=ERASED_EOL,'Invalid F010 backup')
+    return data
+
+def backup_eol(store,current):
+    require(len(current)==8 and any(current),'Empty or invalid F010; refusing flash')
+    if EOL_NAME not in store.data['files']:
+        require(current!=ERASED_EOL,'F010 erased and no original backup for this device; refusing flash')
+        store.bytes(EOL_NAME,current)
+    original=saved_eol(store)
+    require(current in (original,ERASED_EOL),'F010 differs from original backup; refusing flash')
+    return original
+
+def backup_before_mcu(log):
+    a=Adb(log);a.choose()
+    require(a.shell('id -u',log=False)=='0' and a.shell('uname -m',log=False)=='aarch64','Root TBox USB required')
+    identity=device_identity(a)
+    store=Backup(log.backup_path/'mpu',identity=identity)
+    stage='/run/vi-eol-'+uuid.uuid4().hex
+    a.shell('mkdir -m 700 '+stage,log=False)
+    try:
+        prepare_python(a,upload=True,stage=stage)
+        a.push(ROOT/'device/key.py',stage+'/key.py')
+        current=read_eol(a,stage+'/key.py')
+        require(device_identity(a)==identity,'Device changed during backup')
+        backup_eol(store,current)
+        log.phase('eol-backup-verified')
+    finally:
+        a.shell('rm -rf '+stage,log=False)
+
+def restore_eol(a,store,expected,log):
+    require(saved_eol(store)==expected,'F010 backup changed')
+    current=read_eol(a)
+    if current==expected:
+        log.say('MCU F010 retained; no write needed')
+        return
+    require(current==ERASED_EOL,'Unexpected non-erased MCU F010; refusing overwrite')
+    remote=D+'/eol.private.bin'
+    tmp=log.path/'eol-restore.private.bin'
+    try:
+        tmp.write_bytes(expected)
+        a.push(tmp,remote)
+        require(a.shell('chmod 600 '+remote+'; sha256sum '+remote,log=False).split()[0]==hashlib.sha256(expected).hexdigest(),
+                'F010 restore payload mismatch')
+        # One submission only. The device helper rechecks erased state before writing.
+        output=a.shell(PYTHON_CMD+' '+D+'/key.py eol-restore',timeout=25)
+        rows=[json.loads(line[10:]) for line in output.splitlines() if line.startswith('VI_RESULT ')]
+        require(len(rows)==1 and rows[0].get('status')=='ready','F010 restore not confirmed')
+        require(read_eol(a)==expected,'Independent MCU F010 readback mismatch')
+    finally:
+        tmp.unlink(missing_ok=True)
+        a.shell('rm -f '+remote+'; sync',log=False)
+
+def verify_eol_reboot(a,old,identity,nonce,target,expected,log):
+    log.phase('reboot-to-verify-eol')
+    require(a.shell('cat /proc/sys/kernel/random/boot_id',log=False)==old,'Unexpected reboot before verification')
+    try:a.shell('sync; reboot',timeout=5,log=False)
+    except (Stop,subprocess.TimeoutExpired):pass
+    new=a.wait_new_boot(old)
+    require(new and new!=old and device_identity(a)==identity and
+            a.shell('cat '+D+'/device-nonce',log=False)==nonce,'F010 verification boot or device mismatch')
+    require(int(a.shell('cat /sys/class/ubi/ubi0/mtd_num',log=False))==(37 if target else 33),'Wrong verification bank')
+    require(firmware_identity(a.shell('cat /mnt/hirain_app/usr/etc/software_versions.xml',log=False))==
+            ('H97C3630812BP','2.2.2'),'Wrong verification firmware')
+    prepare_python(a)
+    log.phase('verify-eol-after-reboot')
+    require(read_eol(a)==expected,'F010 did not persist across reboot; no automatic retry')
+    require(a.shell('cat /proc/sys/kernel/random/boot_id',log=False)==new,'Reboot during F010 verification')
+    return new
+
 def flash(log,manifest,folder):
     a=Adb(log);a.choose();require(a.shell('id -u',log=False)=='0','Root required')
     require(a.shell('uname -m',log=False)=='aarch64','Not an audited TBox')
@@ -192,6 +286,8 @@ def flash(log,manifest,folder):
         log.phase('backup-device-parameters')
         backup=log.backup_path/'mpu'
         store=Backup(backup,identity=hardware_identity)
+        log.phase('backup-eol-f010')
+        eol=backup_eol(store,read_eol(a))
         for name in IDENTITY:
             require(name in layout,'Missing identity partition '+name)
             if store.existing(name):continue
@@ -235,6 +331,7 @@ def flash(log,manifest,folder):
         require(a.shell('cat /proc/sys/kernel/random/boot_id',log=False)==boot,'Reboot before write')
         a.shell('rm -f '+D+'/job-exit '+D+'/ALL_14_VERIFIED',log=False)
         validate_bcm_backup(original)
+        require(saved_eol(store)==eol,'Original F010 backup changed before flash')
         log.phase('writing-inactive-bank');writer=True
         a.shell(launch_job_command(),log=False)
         wait_for_job(a,log,boot)
@@ -265,6 +362,12 @@ def flash(log,manifest,folder):
         # Timeout means unavailable, NOT an erased key. Only explicit all-zero
         # successful DID response allows a single write of this device's backup.
         restore_bcm(a,original,log)
+        fota_check=a.shell('fotainfo --get-all',log=False)
+        require('FOTA STAT:SUCCEED (0)' in fota_check and re.search(r'swcount:\s*0\b',fota_check),
+                'First boot FOTA state not clean; no EOL write or verification reboot')
+        log.phase('verify-or-restore-eol')
+        restore_eol(a,store,eol,log)
+        new=verify_eol_reboot(a,new,hardware_identity,nonce,target,eol,log)
         a.shell('rm -f '+D+'/key.private.bin '+D+'/key-before-restore.private.bin '+D+'/config.private.tgz; sync',log=False)
         fota_after=a.shell('fotainfo --get-all',log=False)
         (log.path/'fota-after.txt').write_text(fota_after)

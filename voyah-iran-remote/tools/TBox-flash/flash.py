@@ -13,9 +13,9 @@ def main():
     vin=None if args.check_package else prompt_vin()
     action=None
     if args.stage=='mcu' and not args.check_package:
-        print('1. Back up MCU (no flash)\n2. Flash MCU using saved backup\n3. Recover interrupted MCU flash using original backup')
-        while action not in ('1','2','3'):action=input('Select 1, 2 or 3: ').strip()
-    log=Log(args.stage+('-backup' if action=='1' else '-flash' if action=='2' else '-recovery' if action=='3' else ''),vin)
+        print('1. Back up MCU (no flash)\n2. Flash MCU using saved backup\n3. Recover interrupted MCU flash using original backup\n4. Back up EOLData over TBox USB before MCU flash (no flash)')
+        while action not in ('1','2','3','4'):action=input('Select 1, 2, 3 or 4: ').strip()
+    log=Log('eol-backup' if action=='4' else args.stage+('-backup' if action=='1' else '-flash' if action=='2' else '-recovery' if action=='3' else ''),vin)
     try:
         require(sys.version_info>=(3,8),'Python 3.8+ required')
         require(sys.maxsize>2**32,'64-bit Python required')
@@ -28,6 +28,10 @@ def main():
                 require(path.is_file() and sha(path)==digest,'Damaged package file: '+name)
         manifest,folder=firmware()
         if args.check_package:log.phase('package-verified-no-device-access');return 0
+        if action=='4':
+            from lib.mpu import backup_before_mcu
+            backup_before_mcu(log)
+            return 0
         log.say('Keep bench supply and cables connected. MCU first, then MPU; this tool does not install VI Remote or radio patches.')
         if args.stage=='mcu':
             from lib.mcu import flash,backup_only
