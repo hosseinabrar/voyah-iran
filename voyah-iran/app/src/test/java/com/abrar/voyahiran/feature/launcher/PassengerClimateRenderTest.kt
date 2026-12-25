@@ -28,7 +28,7 @@ class PassengerClimateRenderTest {
         val view=PassengerClimateView(RuntimeEnvironment.getApplication());view.layout(0,0,770,370);view.update(sample())
         PassengerClimateView::class.java.getDeclaredField("airflowTime").apply{isAccessible=true}.setLong(view,1400L)
         val output=File("build/reports/passenger-climate").apply{mkdirs()}
-        for(light in listOf(false,true)) for(mode in listOf(0,2,4,3)) {
+        for(light in listOf(false,true)) for(mode in listOf(0,2,4,3,6)) {
             view.light=light
             view.update(sample().put("getAirSupplyStatus",mode))
             val b=Bitmap.createBitmap(770,370,Bitmap.Config.ARGB_8888)

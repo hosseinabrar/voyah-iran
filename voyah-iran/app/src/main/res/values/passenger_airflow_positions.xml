@@ -29,13 +29,13 @@
     <integer name="air_window_width">404</integer>
     <integer name="air_window_height">132</integer>
 
-    <integer name="air_foot_left_x">123</integer>
-    <integer name="air_foot_left_y">225</integer>
+    <integer name="air_foot_left_x">80</integer>
+    <integer name="air_foot_left_y">217</integer>
     <integer name="air_foot_left_width">243</integer>
     <integer name="air_foot_left_height">123</integer>
 
-    <integer name="air_foot_right_x">435</integer>
-    <integer name="air_foot_right_y">224</integer>
+    <integer name="air_foot_right_x">478</integer>
+    <integer name="air_foot_right_y">216</integer>
     <integer name="air_foot_right_width">243</integer>
     <integer name="air_foot_right_height">123</integer>
 </resources>
