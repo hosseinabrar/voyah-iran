@@ -28,7 +28,9 @@ final class MapFrameRelay {
     private Runnable ready;
     private final java.util.Map<String,Integer> uniforms=new java.util.HashMap<>();
     private int position;
-    private int cardGeneration;
+    private volatile int cardGeneration;
+    private int connectedGeneration;
+    private Surface cardWindow;
     private ClusterMapCalibration calibration;
     private long calibrationAt;
     private final float[] matrix = new float[16];
@@ -43,11 +45,37 @@ final class MapFrameRelay {
     }
     Surface getSource(){return source;}
     void resize(int w,int h){post(()->{width=w;height=h;input.setDefaultBufferSize(w,h);});}
-    void card(Surface s,int w,int h){post(()->{
+    // Called by the UI thread. Invalidate queued draws/retries before SurfaceView
+    // can recycle its Surface, then fence any swap already running on the GL thread.
+    void card(Surface s,int w,int h){
         int generation=++cardGeneration;
-        destroy(card);card=null;cardW=w;cardH=h;
-        if(s!=null&&s.isValid())connectCard(s,generation,0);
-    });}
+        if(s==null){
+            CountDownLatch detached=new CountDownLatch(1);
+            if(!handler.postAtFrontOfQueue(()->{
+                try { if(generation==cardGeneration)disconnectCard(); }
+                finally { detached.countDown(); }
+            }))return;
+            try {
+                if(!detached.await(250,TimeUnit.MILLISECONDS))
+                    android.util.Log.w("ClusterMap","Card detach timed out");
+            } catch(InterruptedException e){Thread.currentThread().interrupt();}
+            return;
+        }
+        post(()->{
+            if(generation!=cardGeneration)return;
+            disconnectCard();cardW=w;cardH=h;
+            if(s.isValid())connectCard(s,generation,0);
+        });
+    }
+    private void disconnectCard(){
+        EGLSurface old=card;
+        card=null;cardWindow=null;
+        if(old!=null)cleanup(()->destroy(old));
+    }
+    private boolean cardReady(){
+        return card!=null && connectedGeneration==cardGeneration && cardWindow!=null
+                && cardWindow.isValid();
+    }
     // VirtualDisplay.setSurface returns before SurfaceFlinger releases the old producer.
     // Retry only this transient handoff; keep the GL thread free to consume map frames.
     private void connectCard(Surface s,int generation,int attempt){
@@ -61,7 +89,7 @@ final class MapFrameRelay {
             }
             throw new IllegalStateException("Card EGL connection failed error=0x"+Integer.toHexString(error)+" attempts="+(attempt+1));
         }
-        card=candidate;draw();
+        card=candidate;cardWindow=s;connectedGeneration=generation;draw();
     }
     // Full-opacity input: the SINGLE final drawable owns the crossfade of both inputs.
     void cluster(Surface s,int w,int h,Runnable ready){post(()->{destroy(cluster);cluster=null;this.ready=ready;clusterW=w;clusterH=h;if(s!=null&&s.isValid())cluster=window(s);draw();});}
@@ -99,7 +127,7 @@ final class MapFrameRelay {
     }
     private void draw(){
         if(!frame)return;
-        if(card!=null)try{render(card,cardW,cardH,false);}catch(IllegalStateException e){destroy(card);card=null;android.util.Log.w("ClusterMap","Card surface lost",e);}
+        if(cardReady())try{render(card,cardW,cardH,false);}catch(IllegalStateException e){disconnectCard();android.util.Log.w("ClusterMap","Card surface lost",e);}
         if(cluster!=null)try{render(cluster,clusterW,clusterH,true);Runnable callback=ready;ready=null;if(callback!=null)callback.run();}catch(IllegalStateException e){destroy(cluster);cluster=null;ready=null;android.util.Log.w("ClusterMap","Cluster surface lost",e);}
         current(scratch);
     }
@@ -130,7 +158,9 @@ final class MapFrameRelay {
                 GLES20.glUniform4f(uniform("ringRect"),t.getMaskLeft()-5f,t.getMaskTop()-5f,sw+10f,sh+10f);
             }
         }else{GLES20.glUniform4f(uniform("mapRect"),0,0,w,h);GLES20.glUniform4f(uniform("maskRect"),0,0,w,h);}
-        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP,0,4);require(EGL14.eglSwapBuffers(egl,target),"eglSwapBuffers");
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP,0,4);
+        if(!masked && !cardReady())return;
+        require(EGL14.eglSwapBuffers(egl,target),"eglSwapBuffers");
     }
     private int uniform(String n){return uniforms.get(n);}
     private static int shader(int type,String code){int s=GLES20.glCreateShader(type);GLES20.glShaderSource(s,code);GLES20.glCompileShader(s);int[] ok=new int[1];GLES20.glGetShaderiv(s,GLES20.GL_COMPILE_STATUS,ok,0);require(ok[0]!=0,GLES20.glGetShaderInfoLog(s));return s;}
