@@ -41,6 +41,8 @@ internal class PassengerSeatsView(context:Context):View(context) {
         withContext(Dispatchers.IO){
         load("seat_bg_high_level_97c")
         load("seat_day_baked")
+        load("seat_contact_shadow")
+        load("seat_back_shadow")
         for(side in listOf("left","right"))for(kind in listOf("vent","hot"))load("seat_effect_${kind}_${side}")
         for(s in listOf("left","right"))for(f in listOf("vent","heat","massage"))for(level in 0..3){
             val name="seat_${s}_${f}_${level}_normal";control(name,false);control(name,true)
@@ -105,6 +107,13 @@ internal class PassengerSeatsView(context:Context):View(context) {
     override fun onDraw(c:Canvas){
         super.onDraw(c);paint.color=Color.WHITE;paint.style=Paint.Style.FILL;paint.colorFilter=null;c.save();c.scale(width/556f,height/228f);c.clipPath(Path().apply{addRoundRect(RectF(0f,0f,556f,228f),16f,16f,Path.Direction.CW)})
         staticArtwork.draw(c,"seats-${if(light)"light"else "dark"}",RectF(0f,0f,556f,228f))
+        image(c,"seat_back_shadow",RectF(74f,0f,218f,172f))
+        image(c,"seat_contact_shadow",RectF(72f,134f,204f,174f))
+        c.save()
+        c.scale(-1f,1f,419f,154f)
+        image(c,"seat_back_shadow",RectF(355f,0f,499f,172f))
+        image(c,"seat_contact_shadow",RectF(353f,134f,485f,174f))
+        c.restore()
         for(side in 0..1){c.save();c.translate(side*278f+25.02f,0f);c.scale(.82f,.82f);seat(c,side);c.restore()}
         paint.color=if(light)0x2271839e else 0x22bfc9de;c.drawRect(277.5f,178f,278.5f,213f,paint);c.restore()
     }
