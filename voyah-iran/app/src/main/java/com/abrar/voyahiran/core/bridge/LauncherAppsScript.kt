@@ -79,42 +79,47 @@ Java.perform(function () {
                 return String(Java.use('android.util.Base64').encodeToString(output.toByteArray(),2));
             } finally {drawable.setBounds(old);bitmap.recycle();output.close();}
         }
-        let previous='';
-        function request() {
-            Java.scheduleOnMainThread(function () {
-                const raw=String(Global.getString(ctx.getContentResolver(),'voyah_iran_drawer_request')||'');
-                if(raw===previous)return;previous=raw;
-                const parts=raw.split(':'), action=parts[0],nonce=parts[1],subtype=parts[2];
-                const screen=parts.length===4 ? Number(parts[3]) : 0;
-                if((parts.length!==3 && parts.length!==4) || (screen!==0 && screen!==1) || !/^[a-f0-9]{32}$/.test(nonce))return;
-                try {
-                    if(!allowed())throw new Error('Drawer disabled or VIP expired');
-                    const all=beans();
-                    if(action==='open') {
-                        if(!all.some(function(item){return item.subtype===subtype;}))throw new Error('OEM tile unavailable');
-                        Launch.startAppBySubType(ctx,subtype,screen);
-                        send(nonce,{opened:true});
-                        console.log('VI_DRAWER_OPEN '+subtype);
-                    } else if(action==='catalog' && subtype==='all') {
-                        const skin=Skin.getInstance(ctx), items=[];
-                        for(const item of all) {
-                            const bean=item.bean;
-                            const label=Number(bean.getNameRes())>0?String(ctx.getString(bean.getNameRes())):String(bean.getAppName());
-                            items.push({subtype:item.subtype,label:label,icon:icon(skin.getDrawable(bean.getIcon()))});
+        function observeRequest(key, className) {
+            let previous='';
+            function request() {
+                Java.scheduleOnMainThread(function () {
+                    const raw=String(Global.getString(ctx.getContentResolver(),key)||'');
+                    if(raw===previous)return;previous=raw;
+                    const parts=raw.split(':'), action=parts[0],nonce=parts[1],subtype=parts[2];
+                    if(key==='voyah_iran_drawer_catalog' && action!=='catalog')return;
+                    const screen=parts.length===4 ? Number(parts[3]) : 0;
+                    if((parts.length!==3 && parts.length!==4) || (screen!==0 && screen!==1) || !/^[a-f0-9]{32}$/.test(nonce))return;
+                    try {
+                        if(!allowed())throw new Error('Drawer disabled or VIP expired');
+                        const all=beans();
+                        if(action==='open') {
+                            if(!all.some(function(item){return item.subtype===subtype;}))throw new Error('OEM tile unavailable');
+                            Launch.startAppBySubType(ctx,subtype,screen);
+                            send(nonce,{opened:true});
+                            console.log('VI_DRAWER_OPEN '+subtype);
+                        } else if(action==='catalog' && subtype==='all') {
+                            const skin=Skin.getInstance(ctx), items=[];
+                            for(const item of all) {
+                                const bean=item.bean;
+                                const label=Number(bean.getNameRes())>0?String(ctx.getString(bean.getNameRes())):String(bean.getAppName());
+                                items.push({subtype:item.subtype,label:label,icon:icon(skin.getDrawable(bean.getIcon()))});
+                            }
+                            const value={items:items,light:String(Java.use('android.os.SystemProperties').get('persist.sys.qg.currenttheme','default'))==='simple'};
+                            if(JSON.stringify(value).length>350000)throw new Error('OEM icon catalog exceeds transaction limit');
+                            send(nonce,value);
+                            console.log('VI_DRAWER_CATALOG count='+items.length+' light='+value.light);
                         }
-                        const value={items:items,light:String(Java.use('android.os.SystemProperties').get('persist.sys.qg.currenttheme','default'))==='simple'};
-                        if(JSON.stringify(value).length>350000)throw new Error('OEM icon catalog exceeds transaction limit');
-                        send(nonce,value);
-                        console.log('VI_DRAWER_CATALOG count='+items.length+' light='+value.light);
-                    }
-                } catch(e) {send(nonce,{error:String(e)});console.log('VI_DRAWER_ERROR '+e);}
-            });
+                    } catch(e) {send(nonce,{error:String(e)});console.log('VI_DRAWER_ERROR '+e);}
+                });
+            }
+            const Observer=Java.registerClass({name:className,
+                superClass:Java.use('android.database.ContentObserver'),
+                methods:{__DOLLAR__init:[{returnType:'void',argumentTypes:['android.os.Handler'],implementation:function(handler){this.__DOLLAR__super.__DOLLAR__init(handler);}}],onChange:[{returnType:'void',argumentTypes:['boolean'],implementation:function(){request();}}]}});
+            const observer=Java.retain(Observer.__DOLLAR__new(Java.use('android.os.Handler').__DOLLAR__new(Java.use('android.os.Looper').getMainLooper())));
+            ctx.getContentResolver().registerContentObserver(Global.getUriFor(key),false,observer);
         }
-        const Observer=Java.registerClass({name:'com.abrar.voyahiran.bridge.DrawerRequestObserver',
-            superClass:Java.use('android.database.ContentObserver'),
-            methods:{__DOLLAR__init:[{returnType:'void',argumentTypes:['android.os.Handler'],implementation:function(handler){this.__DOLLAR__super.__DOLLAR__init(handler);}}],onChange:[{returnType:'void',argumentTypes:['boolean'],implementation:function(){request();}}]}});
-        const observer=Java.retain(Observer.__DOLLAR__new(Java.use('android.os.Handler').__DOLLAR__new(Java.use('android.os.Looper').getMainLooper())));
-        ctx.getContentResolver().registerContentObserver(Global.getUriFor('voyah_iran_drawer_request'),false,observer);
+        observeRequest('voyah_iran_drawer_catalog','com.abrar.voyahiran.bridge.DrawerCatalogObserver');
+        observeRequest('voyah_iran_drawer_request','com.abrar.voyahiran.bridge.DrawerRequestObserver');
         globalThis.VI_OPEN_DRAWER=function (context) {
             if(!allowed())return false;
             const intent=Intent.__DOLLAR__new();

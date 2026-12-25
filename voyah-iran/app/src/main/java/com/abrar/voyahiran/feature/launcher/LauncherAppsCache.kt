@@ -100,7 +100,10 @@ internal object LauncherAppsCache {
             } catch(e:Exception) {
                 if(e !is CancellationException) {
                     AppLog.error("LauncherApps","background preparation failed",e)
-                    scope.launch {delay(5000);warm(c)}
+                    scope.launch {
+                        delay(if(e is java.util.concurrent.TimeoutException)500L else 2000L)
+                        if(revision==generation)warm(c)
+                    }
                 }
                 throw e
             }
@@ -132,7 +135,11 @@ internal object LauncherAppsCache {
         } else try {
             val sent=withContext(Dispatchers.IO) {ProcessCommandRunner().run(listOf("su","0","launcher-drawer","catalog",nonce,"all"),5)}
             check(sent.exitCode==0 && !sent.timedOut){sent.output}
-            withTimeout(8000){response.await()}.also {check(!it.has("error")){it.optString("error")}}
+            // A missing bridge reply is retryable. Keep cancellation from invalidate() intact.
+            val reply=withTimeoutOrNull(2000){response.await()}
+                ?: throw java.util.concurrent.TimeoutException("Catalog response timed out")
+            check(!reply.has("error")){reply.optString("error")}
+            reply
         } finally {pending.remove(nonce);chunks.remove(nonce)}
         return withContext(Dispatchers.IO) {
             val resources=context.resources

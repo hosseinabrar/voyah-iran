@@ -16,6 +16,9 @@ import org.robolectric.annotation.Config
 @Config(sdk=[30],application=Application::class)
 class LauncherAppsLayoutTest {
     @Test fun twentySevenTilesPerPageAndIndependentPages() {
+        // The test device has no OEM AVM binder.
+        org.robolectric.Shadows.shadowOf(org.robolectric.RuntimeEnvironment.getApplication())
+            .declareActionUnbindable("com.qinggan.systempolicy.SystemPolicyService")
         val controller=Robolectric.buildActivity(LauncherAppsActivity::class.java).create()
         val activity=controller.get()
         val rows=(1..55).map {LauncherAppsEntry("app$it","App $it",ColorDrawable(Color.BLUE),null)}

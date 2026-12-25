@@ -4,12 +4,12 @@ const policy=fs.readFileSync(path.join(base,'feature/launcher/LauncherAppsPolicy
 const hidden=[...policy.split('setOf(')[1].split(')')[0].matchAll(/"([^"]+)"/g)].map(m=>m[1]);
 const source=fs.readFileSync(path.join(base,'core/bridge/LauncherAppsScript.kt'),'utf8').split('"""')[1].replaceAll('__DOLLAR__','$').replace('__EXCLUDED__',JSON.stringify(hidden));
 for(const legacy of [false,true]) {
- let now=1000,opens=0,observer,launched=[];const sent=[];
+ let now=1000,opens=0,observers={},launched=[];const sent=[];
  const settings={voyah_iran_launcher_home:1,voyah_iran_launcher_lease:2000,voyah_iran_launcher_vip_lease:2000};
  const all=[...hidden,'Music','Seat','APP_RDS','custom.user'];
  const beans=all.map(subtype=>({getClass:()=>({getName:()=> 'Bean'}),getSubType:()=>subtype,isDynamicApp:()=>subtype==='custom.user',getNameRes:()=>1,getIcon:()=>1}));
  const list={size:()=>beans.length,get:i=>beans[i]};
- const ctx={getContentResolver:()=>({registerContentObserver(u,b,o){observer=o}}),getString:()=> 'OEM label',sendBroadcast:i=>sent.push(i),startActivity:()=>opens++};
+ const ctx={getContentResolver:()=>({registerContentObserver(u,b,o){observers[u]=o}}),getString:()=> 'OEM label',sendBroadcast:i=>sent.push(i),startActivity:()=>opens++};
  const intent=()=>({extras:{},setPackage(){},setClassName(){},addFlags(){},putExtra:{overload:()=>({call(i,k,v){i.extras[k]=v}})}});
  const legacyClick={call(){},implementation:null};
  const classes={
@@ -32,11 +32,22 @@ for(const legacy of [false,true]) {
   legacyClick.implementation.call(bar,view);assert.equal(opens,2);
   bar.mScreenId.value=1;legacyClick.implementation.call(bar,view);assert.equal(opens,2,'passenger is untouched');
  }
- let serial=0;function request(action,id){settings.voyah_iran_drawer_request=action+':'+(++serial).toString(16).padStart(32,'0')+':'+id;observer.onChange();return JSON.parse(sent.at(-1).extras.payload)}
+ let serial=0;function request(action,id){const key=action==="catalog"?"voyah_iran_drawer_catalog":"voyah_iran_drawer_request";settings[key]=action+':'+(++serial).toString(16).padStart(32,'0')+':'+id;observers[key].onChange();return JSON.parse(sent.at(-1).extras.payload)}
  assert.deepEqual(request('catalog','all').items.map(i=>i.subtype),['Music','Seat','APP_RDS']);
  assert.equal(request('catalog','all').light,true);
  assert.equal(request('open','Seat').opened,true);assert.deepEqual(launched,[['Seat',0]]);
  assert.ok(request('open','Navigation').error);assert.ok(request('open','not.installed').error);
+ // Both settings may be written before either observer runs.
+ const before=sent.length;
+ settings.voyah_iran_drawer_catalog='catalog:'+('a'.repeat(32))+':all';
+ settings.voyah_iran_drawer_request='open:'+('b'.repeat(32))+':Seat:1';
+ observers.voyah_iran_drawer_request.onChange();
+ observers.voyah_iran_drawer_catalog.onChange();
+ observers.voyah_iran_drawer_request.onChange();
+ assert.equal(sent.length,before+2);
+ assert.equal(sent[before].extras.nonce,'b'.repeat(32));
+ assert.equal(sent[before+1].extras.nonce,'a'.repeat(32));
+ assert.deepEqual(launched.at(-1),['Seat',1]);
  settings.voyah_iran_launcher_vip_lease=0;assert.equal(sandbox.VI_OPEN_DRAWER(ctx),false);assert.ok(request('open','Music').error);
  settings.voyah_iran_launcher_vip_lease=2000;settings.voyah_iran_launcher_home=0;assert.equal(sandbox.VI_OPEN_DRAWER(ctx),false);
 }
