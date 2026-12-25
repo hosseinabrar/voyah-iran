@@ -11,9 +11,10 @@ object DowContract {
     fun warningAllowed(state: Int?, doorOnly: Boolean, driverDoor: Int?) =
         state == EXPERIMENTAL_WARNING && (!doorOnly || driverDoor == 1)
     /** 250 ms on at full brightness, 250 ms completely off. */
+    const val HALF_PERIOD_MS = 250L
     fun level(elapsed: Long): Int {
-        val t = elapsed.coerceAtLeast(0) % 500
-        return if (t < 250) 10 else 0
+        val t = elapsed.coerceAtLeast(0) % (2 * HALF_PERIOD_MS)
+        return if (t < HALF_PERIOD_MS) 10 else 0
     }
 }
 data class AmbientSnapshot(val power: Int, val music: Int, val drive: Int, val color: Int, val brightness: Int) {
@@ -27,14 +28,18 @@ interface AmbientStore {
 }
 interface AmbientPort {
     fun snapshot(): AmbientSnapshot
-    fun normalRed()
+    fun normalRed(current: AmbientSnapshot?)
     fun level(value: Int)
     fun restore(snapshot: AmbientSnapshot)
     fun confirmed(snapshot: AmbientSnapshot): Boolean
 }
 
 /** Serialized by bridge execution lock. Cleanup is allowed even after entitlement expires. */
-class DowAmbientEngine(private val port: AmbientPort, private val store: AmbientStore) {
+class DowAmbientEngine(
+    private val port: AmbientPort,
+    private val store: AmbientStore,
+    private val elapsedMs: (() -> Long)? = null
+) {
     var journal = store.read(); private set
     var flashing = false; private set
     private var began = 0L
@@ -46,7 +51,15 @@ class DowAmbientEngine(private val port: AmbientPort, private val store: Ambient
     private var previousAcc: Int? = null
     private var blockedWarning = false
 
-    fun tick(now: Long, allowed: Boolean, acc: Int?, dow: Int?) {
+    // Schedule from absolute edges. Slow Binder calls must not shift all later pulses.
+    fun waitMs(now: Long): Long {
+        if (!flashing) return if (journal?.pending == true) 50L else 200L
+        val elapsed = (now - began).coerceAtLeast(0)
+        if (DowContract.level(elapsed) != lastLevel) return 0
+        return DowContract.HALF_PERIOD_MS - elapsed % DowContract.HALF_PERIOD_MS
+    }
+
+    fun tick(now: Long, allowed: Boolean, acc: Int?, dow: Int?, stillActive: () -> Boolean = { true }) {
         if (acc == 0) restoreOnActivation = true
         if (acc == 2 && previousAcc == 0) restoreOnActivation = true
         previousAcc = acc
@@ -59,7 +72,8 @@ class DowAmbientEngine(private val port: AmbientPort, private val store: Ambient
             return
         }
         if (!allowed) return
-        if (restoreOnActivation && acc == 2 && !flashing) {
+        val activating = restoreOnActivation && acc == 2 && !flashing
+        if (activating && !hazard) {
             restoreOnActivation = false
             journal?.let {
                 save(it.copy(pending = true))
@@ -69,18 +83,24 @@ class DowAmbientEngine(private val port: AmbientPort, private val store: Ambient
         }
         if (hazard && !blockedWarning) {
             if (!flashing) {
-                val before = port.snapshot()
+                // At power-on the saved normal state would otherwise be restored
+                // immediately, then overwritten by red. Defer that restore until clear.
+                val baseline = if (activating) journal?.snapshot else null
+                val before = baseline ?: port.snapshot()
                 check(before.valid()) { "Ambient snapshot unavailable" }
                 save(AmbientJournal(before, true)) // Fsync before any physical write.
+                if (!stillActive()) return // restore the journal on the next pass
+                restoreOnActivation = acc != 2
                 try {
-                    port.normalRed()
-                    began = -1; flashing = true; lastLevel = -1
-                    return // Begin timing on the next tick, after slow OEM setup finishes.
+                    port.normalRed(if (baseline == null) before else null)
+                    // normalRed already sends ON at full brightness.
+                    began = elapsedMs?.invoke() ?: now
+                    flashing = true; lastLevel = 10
+                    return
                 } catch (e: Exception) { blockedWarning = true; throw e }
             }
-            if (began < 0) began = now
             val level = DowContract.level(now - began)
-            if (level != lastLevel) {
+            if (level != lastLevel && stillActive()) {
                 try { port.level(level); lastLevel = level }
                 catch (e: Exception) { flashing = false; blockedWarning = true; throw e }
             }
@@ -103,7 +123,7 @@ class DowAmbientEngine(private val port: AmbientPort, private val store: Ambient
         val sent = restoreSent ?: return
         if (port.confirmed(saved.snapshot)) {
             save(saved.copy(pending = false))
-            restoreSent = null; nextSample = now + 2000
+            nextRestore = 0L; restoreSent = null; nextSample = now + 2000
         } else if (now - sent >= 2000) restoreSent = null
     }
     fun connectionLost() {

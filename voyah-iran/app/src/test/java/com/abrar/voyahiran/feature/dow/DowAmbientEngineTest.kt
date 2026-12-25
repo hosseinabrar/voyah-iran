@@ -32,7 +32,7 @@ class DowAmbientEngineTest {
         var fail = false
         var onNormal: () -> Unit = {}
         override fun snapshot() = current
-        override fun normalRed() { onNormal(); calls += "normal-red"; check(!fail) }
+        override fun normalRed(current: AmbientSnapshot?) { onNormal(); calls += "normal-red"; check(!fail) }
         override fun level(value: Int) { calls += "level:" + value; check(!fail) }
         override fun restore(snapshot: AmbientSnapshot) { calls += "restore"; check(!fail); if (confirm) current = snapshot }
         override fun confirmed(snapshot: AmbientSnapshot) = confirm && current == snapshot
@@ -136,5 +136,72 @@ class DowAmbientEngineTest {
             val port = Port(original); val engine = DowAmbientEngine(port, Store())
             engine.tick(0, allowed, acc, state); assertFalse(engine.flashing); assertTrue(port.calls.isEmpty())
         }
+    }
+
+    @Test fun slowSetupAndWritesDoNotAccumulateDriftOrRepeatOn() {
+        val port = Port(original)
+        val engine = DowAmbientEngine(port, Store()) { 135L }
+        engine.tick(0,true,2,3)
+        assertEquals(250L, engine.waitMs(135))
+        engine.tick(384,true,2,3)
+        assertEquals(listOf("normal-red"),port.calls)
+        engine.tick(385,true,2,3)
+        assertEquals("level:0",port.calls.last())
+        assertEquals(160L,engine.waitMs(475))
+        engine.tick(635,true,2,3)
+        assertEquals("level:10",port.calls.last())
+        // Miss two edges: never replay missed pulses in a burst.
+        engine.tick(1185,true,2,3)
+        assertEquals(3,port.calls.size)
+        assertEquals(200L,engine.waitMs(1185))
+        assertEquals(0L,engine.waitMs(1400))
+    }
+
+    @Test fun secondWarningRestoresImmediatelyAfterFirstWasConfirmed() {
+        val port = Port(original)
+        val engine = DowAmbientEngine(port, Store())
+        for (start in listOf(0L,500L)) {
+            engine.tick(start,true,2,3)
+            engine.tick(start+200,true,2,1)
+            assertFalse(engine.journal!!.pending)
+        }
+        assertEquals(listOf("normal-red","restore","normal-red","restore"),port.calls)
+    }
+
+    @Test fun noLateRedWhenWarningClearsDuringStorage() {
+        val port = Port(original)
+        val engine = DowAmbientEngine(port, Store())
+        engine.tick(0,true,2,3) { false }
+        assertTrue(port.calls.isEmpty())
+        engine.tick(25,true,2,1)
+        assertFalse(engine.flashing)
+        assertFalse(engine.journal!!.pending)
+    }
+
+    @Test fun warningAtWakeUsesSavedBaselineWithoutIntermediateRestore() {
+        val port = Port(original.copy(color=8))
+        val engine = DowAmbientEngine(port,Store(AmbientJournal(original,false)))
+        engine.tick(0,true,2,3)
+        assertEquals(listOf("normal-red"),port.calls)
+        engine.tick(50,true,2,1)
+        assertEquals(original,port.current)
+    }
+
+    @Test fun callbacksWinOverInFlightReadButCannotRenewStaleDoor() {
+        val input = DowInputs()
+        val sample = DowInputs.Sample(0,2,1,1)
+        input.warning(3, 0)
+        input.publish(0,sample)
+        assertEquals(3,input.fresh(1)?.state)
+        val revision = input.revision
+        input.warning(1, 0)
+        input.publish(revision,sample.copy(state=3))
+        assertEquals(1,input.fresh(1)?.state)
+        input.warning(3, 0)
+        assertNull(input.fresh(751))
+        input.publish(input.revision,sample.copy(at=800))
+        assertEquals(1,input.fresh(800)?.state)
+        input.warning(255, 801)
+        assertNull(input.fresh(801)?.state)
     }
 }
