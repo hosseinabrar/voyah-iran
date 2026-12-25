@@ -11,7 +11,7 @@ const heartbeat=manager.split('var retry=30_000L')[1].split('// Independent of n
 assert(heartbeat.includes('updateRuntimeSession()'));assert(!heartbeat.includes('repository.renew('));
 assert(heartbeat.includes('retry=1000L'));
 const bridge=read('core/bridge/BridgeServer.kt');
-const lock=bridge.indexOf('operationLock.tryLock()');
+const lock=bridge.indexOf('else if (!acquire())');
 assert(lock>=0);assert(bridge.indexOf('command.first() == "subscription-session"')<lock);
 const home=read('feature/launcher/VoyahLauncherActivity.kt');
 assert(home.indexOf('setContentView(container)')<home.indexOf('dashboard=LauncherDashboard(this)'));
