@@ -6,7 +6,6 @@ import android.graphics.Bitmap
 import android.media.AudioManager
 import android.os.Bundle
 import android.os.SystemClock
-import android.view.KeyEvent
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -235,9 +234,13 @@ class PassengerLauncherActivity : ComponentActivity() {
                     lifecycleScope.launch {try {com.abrar.voyahiran.feature.media.RahaMediaControl.playDefault(this@PassengerLauncherActivity,1)}catch(e:CancellationException){throw e}catch(e:Exception){error(e)}}
                     return
                 }
-                val key=when(value){"previous"->88;"next"->87;"play"->if(media.playing)127 else 126;else->return};val c=media.controller
-                if(c!=null)when(key){88->c.transportControls.skipToPrevious();87->c.transportControls.skipToNext();127->c.transportControls.pause();else->c.transportControls.play()}
-                else {audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN,key));audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP,key))}
+                val button = when (value) {
+                    "previous" -> 0
+                    "play" -> 1
+                    "next" -> 2
+                    else -> return
+                }
+                media.dispatchButton(this, button)
             }
             "source" -> LauncherSourceLaunch.open(this,media,1)
         }
