@@ -1,6 +1,7 @@
 package com.abrar.voyahiran.feature.remote.install
 
 import android.content.Context
+import com.abrar.voyahiran.feature.subscription.SubscriptionRepository
 import com.jcraft.jsch.ChannelExec
 import com.jcraft.jsch.ChannelSftp
 import com.jcraft.jsch.JSch
@@ -160,34 +161,75 @@ internal class TBoxTransport(private val context:Context):java.io.Closeable {
                 }
                 Regex("VI_INSTALL (I[0-9]+) ([0-9]+)").findAll(log).lastOrNull()?.let {progress(minOf(95,40+it.groupValues[2].toInt()*59/100),TBoxInstallStage.checkpoint(it.groupValues[1]))}
                 check(!log.contains("VI_INSTALL_ERROR") && !log.contains("ERROR:")){Regex("ERROR: (I[0-9]{3})").find(log)?.groupValues?.get(1) ?: Regex("VI_INSTALL_ERROR (I[0-9]{3})").find(log)?.groupValues?.get(1) ?: "I190"}
-                if(log.contains("VI_INSTALL_REBOOT")) {
-                    progress(96,TBoxInstallStage.REBOOTING);close();Thread.sleep(5000)
-                    val rebootDeadline=minOf(deadline,android.os.SystemClock.elapsedRealtime()+6*60*1000L)
+                val radioReboot=log.contains("VI_INSTALL_REBOOT")
+                if(radioReboot || log.contains("\"complete\":true")) {
+                    close()
+                    if(radioReboot) {
+                        progress(96,TBoxInstallStage.REBOOTING)
+                        Thread.sleep(5000)
+                    }
+                    var rebootDeadline=minOf(deadline,android.os.SystemClock.elapsedRealtime()+6*60*1000L)
+                    var fixRebootFrom:String?=null
                     var lastCode="I208"
                     while(android.os.SystemClock.elapsedRealtime()<rebootDeadline) {
                         var fixesFailed=false
+                        var vinUnavailable=false
                         val state=try {
                             connect()
-                            val (rc,boot)=exec("cat /data/vi-remote/radio/reboot-from && echo && cat /proc/sys/kernel/random/boot_id")
-                            val ids=boot.trim().split(Regex("\\s+"))
-                            if(rc!=0 || ids.size!=2 || ids[0]==ids[1]) null else {
-                                // r11 reads the original OEM identifier even when C is displayed as X.
-                                val (result,oemId)=exec(
-                                    "if [ -f /mnt/hirain_app/usr/etc/software_versions.xml ]; then " +
-                                    "/data/vi-remote/bin/r7 r11 /mnt/hirain_app/usr/etc/software_versions.xml; " +
-                                    "else /data/vi-remote/bin/r7 r11 /mnt/hirain_app/etc/software_versions.xml; fi"
-                                )
-                                if(result==0 && oemId.trim().startsWith("H97C")) {
-                                    progress(96,TBoxInstallStage.POST_REBOOT)
-                                    Thread.sleep(10_000)
-                                    fixesFailed=exec("/bin/sh /data/vi-remote/bin/x-to-c-fixes.sh").first!=0
-                                }
-                                if(fixesFailed) null else {
+                            val previousBoot=fixRebootFrom
+                            if(previousBoot!=null) {
+                                val (status,current)=exec("cat /proc/sys/kernel/random/boot_id")
+                                if(status!=0 || current.trim().isEmpty() || current.trim()==previousBoot) null else {
                                     progress(98,TBoxInstallStage.CHECKING)
                                     info()
                                 }
+                            } else {
+                                val bootCommand=if(radioReboot)
+                                    "cat /data/vi-remote/radio/reboot-from && echo && cat /proc/sys/kernel/random/boot_id"
+                                else "cat /proc/sys/kernel/random/boot_id"
+                                val (rc,boot)=exec(bootCommand)
+                                val ids=boot.trim().split(Regex("\\s+"))
+                                val ready=rc==0 && boot.isNotBlank() && (if(radioReboot)
+                                    ids.size==2 && ids.first()!=ids.last() else ids.size==1)
+                                if(!ready) null else {
+                                    // r11 reads the original OEM identifier even when C is displayed as X.
+                                    val (result,oemId)=exec(
+                                        "if [ -f /mnt/hirain_app/usr/etc/software_versions.xml ]; then " +
+                                        "/data/vi-remote/bin/r7 r11 /mnt/hirain_app/usr/etc/software_versions.xml; " +
+                                        "else /data/vi-remote/bin/r7 r11 /mnt/hirain_app/etc/software_versions.xml; fi"
+                                    )
+                                    val family=oemId.trim().take(4)
+                                    if(result!=0 || family !in setOf("H97C","H97X")) {
+                                        lastCode="I103"
+                                        throw IllegalStateException(lastCode)
+                                    }
+                                    if(family=="H97C") {
+                                        progress(96,TBoxInstallStage.POST_REBOOT)
+                                        Thread.sleep(10_000)
+                                        // readVin validates the 17-character VIN alphabet before shell interpolation.
+                                        val vin=runCatching { SubscriptionRepository(context).readVin() }.getOrNull()
+                                        vinUnavailable=vin==null
+                                        if(vin!=null) {
+                                            fixesFailed=exec("/bin/sh /data/vi-remote/bin/x-to-c-fixes.sh '$vin'").first!=0
+                                            if(!fixesFailed) {
+                                                // Record before dispatch: a lost connection may mean reboot already started.
+                                                fixRebootFrom=ids.last()
+                                                lastCode="I316"
+                                                rebootDeadline=minOf(deadline,android.os.SystemClock.elapsedRealtime()+6*60*1000L)
+                                                progress(97,TBoxInstallStage.REBOOTING)
+                                                val (code,_)=exec("nohup /bin/sh -c 'sleep 3; /sbin/reboot' </dev/null >/dev/null 2>&1 &")
+                                                if(code==0) lastCode="I208"
+                                            }
+                                        }
+                                    }
+                                    if(vinUnavailable || fixesFailed || fixRebootFrom!=null) null else {
+                                        progress(98,TBoxInstallStage.CHECKING)
+                                        info()
+                                    }
+                                }
                             }
                         } catch(_:Exception){null}finally {close()}
+                        check(!vinUnavailable){"I137"}
                         check(!fixesFailed){"I136"}
                         if(state!=null) {
                             if(state.optBoolean("complete")){progress(100,TBoxInstallStage.CHECKING);return}
@@ -199,7 +241,6 @@ internal class TBoxTransport(private val context:Context):java.io.Closeable {
                     }
                     error(lastCode)
                 }
-                if(log.contains("\"complete\":true")) {check(info().optBoolean("complete")){"I205"};progress(100,TBoxInstallStage.CHECKING);return}
             }
             error("I303")
         } finally {sftp.disconnect();zip.delete()}
