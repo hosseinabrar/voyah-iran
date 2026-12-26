@@ -9,6 +9,7 @@ internal enum class TBoxInstallStage(val label:String) {
     INSTALLING("در حال نصب برنامه"),
     STARTING("در حال راه‌اندازی سرویس‌ها"),
     RADIO("در حال آماده‌سازی ارتباط موبایل"),
+    POST_REBOOT("در حال تکمیل تنظیمات تی‌باکس"),
     REBOOTING("منتظر راه‌اندازی دوبارهٔ تی‌باکس"),
     CHECKING("در حال بررسی نهایی نصب");
 

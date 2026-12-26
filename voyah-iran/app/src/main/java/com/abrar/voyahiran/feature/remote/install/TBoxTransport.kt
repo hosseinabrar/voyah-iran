@@ -165,9 +165,23 @@ internal class TBoxTransport(private val context:Context):java.io.Closeable {
                     val rebootDeadline=minOf(deadline,android.os.SystemClock.elapsedRealtime()+6*60*1000L)
                     var lastCode="I208"
                     while(android.os.SystemClock.elapsedRealtime()<rebootDeadline) {
-                        val state=try {connect();info()}catch(_:Exception){null}finally {close()}
+                        var fixesFailed=false
+                        val state=try {
+                            connect()
+                            val (rc,boot)=exec("cat /data/vi-remote/radio/reboot-from && echo && cat /proc/sys/kernel/random/boot_id")
+                            val ids=boot.trim().split(Regex("\\s+"))
+                            if(rc!=0 || ids.size!=2 || ids[0]==ids[1]) null else {
+                                progress(96,TBoxInstallStage.POST_REBOOT)
+                                Thread.sleep(10_000) // Allow TBox services to finish starting after reboot.
+                                fixesFailed=exec("/bin/sh /data/vi-remote/bin/x-to-c-fixes.sh").first!=0
+                                if(fixesFailed) null else {
+                                    progress(98,TBoxInstallStage.CHECKING)
+                                    info()
+                                }
+                            }
+                        } catch(_:Exception){null}finally {close()}
+                        check(!fixesFailed){"I136"}
                         if(state!=null) {
-                            if(state.optString("statusCode")!="I208")progress(96,TBoxInstallStage.CHECKING)
                             if(state.optBoolean("complete")){progress(100,TBoxInstallStage.CHECKING);return}
                             state.optString("statusCode").takeIf {Regex("I[0-9]{3}").matches(it)}?.let {lastCode=it}
                             // Terminal service failure is not a slow reconnect. Surface it now.

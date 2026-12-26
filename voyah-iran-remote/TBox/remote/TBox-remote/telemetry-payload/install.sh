@@ -67,7 +67,7 @@ step_error=I115
 mkdir -p "$BASE/bin"
 chmod 700 "$BASE"
 # Native payload is verified by the signed installation manifest.
-programs='r1 r2 r4 r3 r7 native-check.sh uninstall.sh oem-env.sh r5 run-service install-status.sh factory-network.sh factory-domains.txt no-network-reboot.sh no-network-reboot.xml no-network-sysmonitor.xml'
+programs='r1 r2 r4 r3 r7 native-check.sh uninstall.sh oem-env.sh r5 run-service install-status.sh x-to-c-fixes.sh factory-network.sh factory-domains.txt no-network-reboot.sh no-network-reboot.xml no-network-sysmonitor.xml'
 resources='SECURITY-NOTICE.txt ivi-2.0.7.bin ivi-2.2.2.bin ivi-prebuilt.json sms-2.0.7.bin sms-2.2.2.bin sms-prebuilt.json'
 step_error=I119
 for name in $programs $resources; do
