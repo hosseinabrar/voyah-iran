@@ -118,22 +118,23 @@ func restoreSMS() error {
 	return restart(filepath.Base(s.Target))
 }
 func deviceVersion() (string, error) {
-	var p string
-	for _, v := range []string{"/mnt/hirain_app/usr/etc/software_versions.xml", "/mnt/hirain_app/etc/software_versions.xml"} {
-		if exists(v) {
-			p = v
-			break
-		}
-	}
-	b, e := os.ReadFile(p)
+	_, v, e := deviceProfile()
+	return v, e
+}
+func deviceProfile() (string, string, error) {
+	path, e := versionPath()
 	if e != nil {
-		return "", e
+		return "", "", e
 	}
-	v, e := firmwareversion.Version(b)
+	raw, e := os.ReadFile(path)
 	if e != nil {
-		return "", fail("I103")
+		return "", "", e
 	}
-	return v, nil
+	family, v, e := firmwareversion.Profile(raw)
+	if e != nil {
+		return "", "", fail("I103")
+	}
+	return family, v, nil
 }
 func prepareSMS() error {
 	if e := os.MkdirAll(overlayBase, 0700); e != nil {

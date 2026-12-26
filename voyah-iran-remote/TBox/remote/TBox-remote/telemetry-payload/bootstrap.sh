@@ -43,8 +43,10 @@ if [ "$mode" = --activate ] || [ -f "$HOME_BASE/bin-storage" ]; then
  [ -d "$BASE" ] && [ ! -L "${code%/bin}" ] || exit 1
  bind_private "$code" "$BASE/bin"
  if [ "$mode" != --activate ] && [ -f "$HOME_BASE/enabled" ] && [ -f "$HOME_BASE/log-retention.sh" ]; then
-  profile=${code%/bin}
-  /bin/sh "$HOME_BASE/log-retention.sh" boot "${profile##*vi-remote-}" || echo 'ERROR: I135 syslog retention not applied' >&2
+  versions=/mnt/hirain_app/usr/etc/software_versions.xml
+  [ -f "$versions" ] || versions=/mnt/hirain_app/etc/software_versions.xml
+  oem=$("$BASE/bin/r7" r11 "$versions") || oem=
+  /bin/sh "$HOME_BASE/log-retention.sh" boot "$oem" || echo 'ERROR: I135 syslog retention not applied' >&2
  fi
 elif [ ! -x "$BASE/bin/r7" ]; then
  exit 1

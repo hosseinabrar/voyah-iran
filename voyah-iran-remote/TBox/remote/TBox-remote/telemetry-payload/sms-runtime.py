@@ -49,7 +49,9 @@ def prepare():
  items=ET.parse(version_path).getroot().findall('Item')
  name='TBOX_Software_Version_orig' if any(x.get('name')=='TBOX_Software_Version_orig' for x in items) else 'TBOX_Software_Version'
  versions=[x.get('value') for x in items if x.get('name')==name]
- if len(versions)!=1 or versions[0] not in ('2.0.7','2.2.2'):raise ValueError('I103')
+ name='OEM_Software_Version_orig' if any(x.get('name')=='OEM_Software_Version_orig' for x in items) else 'OEM_Software_Version'
+ oem=[x.get('value','') for x in items if x.get('name')==name]
+ if len(oem)!=1 or len(versions)!=1 or not versions[0] or {'H97X':'2.0.7','H97C':'2.2.2'}.get(oem[0][:4])!=versions[0]:raise ValueError('I103')
  profile=json.loads(read('/data/vi-remote/bin/sms-prebuilt.json').decode())[versions[0]]
  if os.path.basename(target)!=profile['target']:raise ValueError('I132')
  result=read('/data/vi-remote/bin/'+profile['file'])

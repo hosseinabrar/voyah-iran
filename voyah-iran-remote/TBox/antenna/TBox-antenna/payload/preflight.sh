@@ -6,6 +6,10 @@ versions=/mnt/hirain_app/usr/etc/software_versions.xml
 version_key=TBOX_Software_Version
 if grep -q 'name="TBOX_Software_Version_orig"' "$versions"; then version_key=TBOX_Software_Version_orig; fi
 version=$(sed -n "s/.*name=\"$version_key\"[[:space:]]*value=\"\([^\"]*\)\".*/\1/p" "$versions")
+oem_key=OEM_Software_Version
+if grep -q 'name="OEM_Software_Version_orig"' "$versions"; then oem_key=OEM_Software_Version_orig; fi
+oem=$(sed -n "s/.*name=\"$oem_key\"[[:space:]]*value=\"\([^\"]*\)\".*/\1/p" "$versions")
+case "$oem" in H97X*) ;; *) exit 1;; esac
 [ "$version" = 2.0.7 ] || { echo 'ERROR: T-box version must be 2.0.7'; exit 1; }
 for tool in busctl systemctl mount umount sha256sum ip iptables pidof; do
  command -v "$tool" >/dev/null || { echo "ERROR: Missing device tool: $tool"; exit 1; }

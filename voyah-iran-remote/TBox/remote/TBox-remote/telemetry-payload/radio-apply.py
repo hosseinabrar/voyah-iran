@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 """Apply signed, prepared radio files. No MCU/NVRAM or runtime binary patches."""
 from __future__ import print_function
+import xml.etree.ElementTree as ET
 import hashlib, json, os, re, shutil, subprocess, sys, tarfile
 
 BASE='/data/vi-remote/radio'
@@ -32,7 +33,15 @@ def partitions(text,active):
     return result
 
 def main(stage,version):
-    if version not in ('2.0.7','2.2.2'):raise ValueError('I103')
+    path=next((p for p in ['/mnt/hirain_app/usr/etc/software_versions.xml','/mnt/hirain_app/etc/software_versions.xml'] if os.path.isfile(p)),None)
+    items=ET.parse(path).getroot().findall('Item')
+    def original(key):
+        if any(x.get('name')==key+'_orig' for x in items):key+='_orig'
+        values=[x.get('value') for x in items if x.get('name')==key]
+        if len(values)!=1 or not values[0]:raise ValueError('I103')
+        return values[0]
+    family=original('OEM_Software_Version')[:4]
+    if version!=original('TBOX_Software_Version') or {'H97X':'2.0.7','H97C':'2.2.2'}.get(family)!=version:raise ValueError('I103')
     if not os.path.isdir(BASE):os.makedirs(BASE,0o700)
     unpack=BASE+'/prepared'
     if os.path.isdir(unpack):shutil.rmtree(unpack)
@@ -41,7 +50,7 @@ def main(stage,version):
         for item in tar.getmembers():
             if not item.isfile() or item.name.startswith('/') or '..' in item.name.split('/'):raise ValueError('I102')
         tar.extractall(unpack)
-    if version=='2.0.7':
+    if family=='H97X':
         target='/usr/local/lib/TBox-antenna'
         if not os.path.isdir(target):os.makedirs(target,0o700)
         source=unpack+'/2.0.7'

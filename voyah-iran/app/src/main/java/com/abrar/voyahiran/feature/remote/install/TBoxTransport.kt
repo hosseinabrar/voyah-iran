@@ -171,9 +171,17 @@ internal class TBoxTransport(private val context:Context):java.io.Closeable {
                             val (rc,boot)=exec("cat /data/vi-remote/radio/reboot-from && echo && cat /proc/sys/kernel/random/boot_id")
                             val ids=boot.trim().split(Regex("\\s+"))
                             if(rc!=0 || ids.size!=2 || ids[0]==ids[1]) null else {
-                                progress(96,TBoxInstallStage.POST_REBOOT)
-                                Thread.sleep(10_000) // Allow TBox services to finish starting after reboot.
-                                fixesFailed=exec("/bin/sh /data/vi-remote/bin/x-to-c-fixes.sh").first!=0
+                                // r11 reads the original OEM identifier even when C is displayed as X.
+                                val (result,oemId)=exec(
+                                    "if [ -f /mnt/hirain_app/usr/etc/software_versions.xml ]; then " +
+                                    "/data/vi-remote/bin/r7 r11 /mnt/hirain_app/usr/etc/software_versions.xml; " +
+                                    "else /data/vi-remote/bin/r7 r11 /mnt/hirain_app/etc/software_versions.xml; fi"
+                                )
+                                if(result==0 && oemId.trim().startsWith("H97C")) {
+                                    progress(96,TBoxInstallStage.POST_REBOOT)
+                                    Thread.sleep(10_000)
+                                    fixesFailed=exec("/bin/sh /data/vi-remote/bin/x-to-c-fixes.sh").first!=0
+                                }
                                 if(fixesFailed) null else {
                                     progress(98,TBoxInstallStage.CHECKING)
                                     info()

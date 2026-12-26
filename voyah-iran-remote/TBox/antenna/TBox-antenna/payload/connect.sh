@@ -6,6 +6,10 @@ versions=/mnt/hirain_app/usr/etc/software_versions.xml
 version_key=TBOX_Software_Version
 if grep -q 'name="TBOX_Software_Version_orig"' "$versions"; then version_key=TBOX_Software_Version_orig; fi
 version=$(sed -n "s/.*name=\"$version_key\"[[:space:]]*value=\"\([^\"]*\)\".*/\1/p" "$versions")
+oem_key=OEM_Software_Version
+if grep -q 'name="OEM_Software_Version_orig"' "$versions"; then oem_key=OEM_Software_Version_orig; fi
+oem=$(sed -n "s/.*name=\"$oem_key\"[[:space:]]*value=\"\([^\"]*\)\".*/\1/p" "$versions")
+case "$oem" in H97X*) ;; *) exit 1;; esac
 [ "$version" = 2.0.7 ] || exit 1
 BASE=/usr/local/lib/TBox-antenna
 . "$BASE/common.sh"
@@ -15,7 +19,7 @@ if [ -f /data/vi-remote/sms-runtime/mount.json ]; then /data/vi-remote/bin/r5 r0
 rm -f "$BASE/ready"
 [ "$(hash "$BASE/libvendor-ril-test.so")" = 1ec44b63fd7dd2a5d0cc88a06fe82c802f2ec415aff87861611b6ed95c6ef201 ] || fail 'Radio payload hash mismatch'
 [ "$(hash "$BASE/hrild-signal")" = 0396fb7a3d1cf19866e4d02bb6043590dd433873fc38d3650b8def21e647654a ] || fail 'Signal payload hash mismatch'
-# Profile selection is the reported 2.0.7 version (owner policy).
+# The X radio payload also requires an exact binary version match.
 # Validate packaged replacements above, not the original factory-file hash.
 for item in radio signal; do
  if [ "$item" = radio ]; then target=/lib64/libvendor-ril.so; replacement="$BASE/libvendor-ril-test.so"; expected=1ec44b63fd7dd2a5d0cc88a06fe82c802f2ec415aff87861611b6ed95c6ef201

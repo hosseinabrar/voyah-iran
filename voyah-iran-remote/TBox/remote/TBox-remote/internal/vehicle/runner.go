@@ -145,7 +145,7 @@ func Run(args []string, in io.Reader, out, errOut io.Writer) (code int) {
 			fmt.Fprintln(out, "DONE: Version presentation ready")
 			return 0
 		}
-	case "r10":
+	case "r10", "r11":
 		if len(args) != 1 {
 			err = fail("I103")
 		} else {
@@ -153,7 +153,11 @@ func Run(args []string, in io.Reader, out, errOut io.Writer) (code int) {
 			raw, err = os.ReadFile(args[0])
 			if err == nil {
 				var v string
-				v, err = firmwareversion.Version(raw)
+				if mode == "r11" {
+					v, err = firmwareversion.Value(raw, firmwareversion.OEM)
+				} else {
+					_, v, err = firmwareversion.Profile(raw)
+				}
 				if err == nil {
 					fmt.Fprintln(out, v)
 					return 0

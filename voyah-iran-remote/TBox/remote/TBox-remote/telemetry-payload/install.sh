@@ -30,12 +30,13 @@ versions=/mnt/hirain_app/usr/etc/software_versions.xml
 # vi-setup has authenticated the payload. Transfers need not preserve Unix modes.
 chmod 700 ./r7 || { echo 'ERROR: I104'; exit 1; }
 version=$(./r7 r10 "$versions") || { echo 'ERROR: I103'; exit 1; }
+oem=$(./r7 r11 "$versions") || { echo 'ERROR: I103'; exit 1; }
 case "$version" in
   2.0.7|2.2.2) ;;
   *) echo 'ERROR: I103'; exit 1 ;;
 esac
 /bin/sh ./install-guard.sh start || { echo 'ERROR: I106'; exit 1; }
-/bin/sh ./log-retention.sh install "$version" || { echo 'ERROR: I135'; exit 1; }
+/bin/sh ./log-retention.sh install "$oem" || { echo 'ERROR: I135'; exit 1; }
 vi_checkpoint I111 6
 # SMS uses a verified reversible OEM process overlay; no modem/MCU flash or subscription changes.
 cd "${VI_INSTALL_STAGE:-/tmp/vi-remote-install}"

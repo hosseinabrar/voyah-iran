@@ -71,3 +71,16 @@ func TestInvalidOriginalDoesNotFallBack(t *testing.T) {
 		}
 	}
 }
+
+func TestFamilyCompatibility(t *testing.T) {
+	for _, tc := range []struct{ oem, version, want string }{
+		{"H97X3630812AF", "2.0.7", "H97X"}, {"H97C3630812BP", "2.2.2", "H97C"},
+		{"H97C", "2.0.7", ""}, {"H97X", "2.2.2", ""}, {"H97A", "2.0.7", ""}, {"", "2.2.2", ""},
+	} {
+		raw := []byte(`<versions><Item name="OEM_Software_Version" value="H97X"/><Item name="OEM_Software_Version_orig" value="` + tc.oem + `"/><Item name="TBOX_Software_Version_orig" value="` + tc.version + `"/></versions>`)
+		got, _, err := Profile(raw)
+		if got != tc.want || (err == nil) != (tc.want != "") {
+			t.Errorf("%+v got %q %v", tc, got, err)
+		}
+	}
+}

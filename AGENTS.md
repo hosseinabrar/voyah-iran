@@ -45,8 +45,19 @@ Before continuing T-box radio/network/signal integration, read `docs/tbox-enable
 
 ### Unified TBox installer policy (owner, 2026-11-30)
 The owner now authorizes product integration of preparation/install from USB and
-the entitled headunit remote-control page. For this installer, select prepared
-payloads by reported firmware version: X 2.0.7 and C 2.2.2. Do not require source
+the entitled headunit remote-control page.
+For every TBox installer, boot hook and runtime operation, determine the firmware
+family first from the original OEM_Software_Version prefix (H97X or H97C).
+Read the exact TBOX_Software_Version within that family for version-specific
+actions and binary compatibility. For both XML keys prefer the _orig field,
+falling back to the base field only when the original field is absent.
+Never infer family from a numeric version or a displayed identity.
+Keep shared behavior at family level. Explicitly validate each supported
+binary pairing (currently H97X 2.0.7 and H97C 2.2.2). Skip family-specific
+actions on unknown identity and reject incompatible payloads. Test masked,
+unknown and mismatched identities when adding support for a new release.
+
+Do not require source
 file hashes to match the original research device as an additional compatibility
 gate. This supersedes the earlier hash-specific product-integration deferral;
 it does not make other firmware versions supported.

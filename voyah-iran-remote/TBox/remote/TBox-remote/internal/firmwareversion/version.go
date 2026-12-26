@@ -6,6 +6,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"io"
+	"strings"
 )
 
 const OEM = "OEM_Software_Version"
@@ -131,4 +132,23 @@ func Mask(raw []byte) ([]byte, error) {
 		return nil, e
 	}
 	return out.Bytes(), nil
+}
+
+// Profile selects the original OEM family, then validates binary compatibility.
+func Profile(raw []byte) (family, version string, err error) {
+	oem, e := Value(raw, OEM)
+	if e != nil {
+		return "", "", Err
+	}
+	v, e := Version(raw)
+	if e != nil {
+		return "", "", Err
+	}
+	switch {
+	case strings.HasPrefix(oem, "H97X") && v == "2.0.7":
+		return "H97X", v, nil
+	case strings.HasPrefix(oem, "H97C") && v == "2.2.2":
+		return "H97C", v, nil
+	}
+	return "", "", Err
 }

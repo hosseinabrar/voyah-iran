@@ -168,7 +168,8 @@ type RadioImage struct {
 }
 
 func applyRadio(stage, version string) (reboot bool, resultErr error) {
-	if version != "2.0.7" && version != "2.2.2" {
+	family, installed, profileErr := deviceProfile()
+	if profileErr != nil || installed != version {
 		return false, fail("I103")
 	}
 	if e := os.MkdirAll(radioBase, 0700); e != nil {
@@ -178,7 +179,7 @@ func applyRadio(stage, version string) (reboot bool, resultErr error) {
 	// the workspace on the read-only root when the expected volume is absent.
 	volume := "/mnt/ota"
 	volumeCode := "ota"
-	if version == "2.0.7" {
+	if family == "H97X" {
 		volume = "/mnt/hirain_extdata"
 		volumeCode = "extdata"
 	}
@@ -212,7 +213,7 @@ func applyRadio(stage, version string) (reboot bool, resultErr error) {
 	if e := unpackRadio(stage+"/radio-prebuilt.tar.gz", unpack); e != nil {
 		return false, e
 	}
-	if version == "2.0.7" {
+	if family == "H97X" {
 		target := "/usr/local/lib/TBox-antenna"
 		if e := os.MkdirAll(target, 0700); e != nil {
 			return false, e

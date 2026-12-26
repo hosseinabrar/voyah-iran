@@ -29,8 +29,8 @@ case "$1" in
  *) exit 1;;
 esac
 case "$2" in
- 2.0.7) logs=$root/logs; last=29;;
- 2.2.2) logs=$root; last=22;;
+ H97X*) logs=$root/logs; last=29;;
+ H97C*) logs=$root; last=22;;
  *) exit 1;;
 esac
 mountpoint -q "$root"

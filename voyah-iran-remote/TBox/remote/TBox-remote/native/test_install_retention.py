@@ -13,12 +13,12 @@ class Retention(unittest.TestCase):
         self.assertIn('log-retention.sh restore',(PAYLOAD/'uninstall.sh').read_text())
 
     def test_profiles(self):
-        for version,count,flags in [('2.0.7',30,'-C128 -f /etc/syslog/syslog.conf -S -D'),
-                                    ('2.2.2',23,'-C10000 -f /etc/syslog/syslog.conf')]:
+        for version,count,flags in [('H97X3630812AF',30,'-C128 -f /etc/syslog/syslog.conf -S -D'),
+                                    ('H97C3630812BP',23,'-C10000 -f /etc/syslog/syslog.conf')]:
             with self.subTest(version=version), tempfile.TemporaryDirectory() as d:
                 r=Path(d).resolve()
                 mount=r/'mnt/hirain_extdata'
-                logs=mount/'logs' if version=='2.0.7' else mount
+                logs=mount/'logs' if version=='H97X3630812AF' else mount
                 logs.mkdir(parents=True)
                 for name in ['etc/default','run','proc/99']:
                     (r/name).mkdir(parents=True,exist_ok=True)
